@@ -214,8 +214,6 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
 
         private @Nullable SafeCloseable mSettingCacheSafeCloseable;
 
-        protected boolean mDeveloperOptionsEnabled = false;
-
         private boolean mRestartOnResume = false;
 
         private String mHighLightKey;
@@ -254,12 +252,6 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
             setPreferencesFromResource(R.xml.launcher_preferences, rootKey);
 
             PreferenceScreen screen = getPreferenceScreen();
-            for (int i = screen.getPreferenceCount() - 1; i >= 0; i--) {
-                Preference preference = screen.getPreference(i);
-                if (!initPreference(preference)) {
-                    screen.removePreference(preference);
-                }
-            }
 
             // If the target preference is not in the current preference screen, find the parent
             // preference screen that contains the target preference and set it as the preference
@@ -295,7 +287,7 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
         /**
          * Finds the parent preference screen for the given target key.
          *
-         * @param parent    the parent preference screen
+         * @param parent the parent preference screen
          * @param targetKey the key of the preference to find
          * @return the parent preference screen that contains the target preference
          */
