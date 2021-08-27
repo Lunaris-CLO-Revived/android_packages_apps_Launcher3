@@ -340,6 +340,7 @@ object TaskOverlayModule {
             TaskShortcutFactory.PIN,
             TaskShortcutFactory.INSTALL,
             TaskShortcutFactory.UNINSTALL,
+            TaskShortcutFactory.LOCK_APP,
             TaskShortcutFactory.FLOATING,
             TaskShortcutFactory.FREE_FORM,
             desktopShortcutFactory,
