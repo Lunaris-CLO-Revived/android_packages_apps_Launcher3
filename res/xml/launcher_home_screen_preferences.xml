@@ -24,6 +24,15 @@
         android:title="@string/general_category_title">
 
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_workspace_lock"
+            android:persistent="true"
+            android:title="@string/settings_lock_layout_title"
+            android:summaryOn="@string/settings_lock_layout_summary_on"
+            android:summaryOff="@string/settings_lock_layout_summary_off"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
             android:key="pref_add_icon_to_home"
             android:title="@string/auto_add_shortcuts_label"
             android:summary="@string/auto_add_shortcuts_description"
@@ -31,6 +40,49 @@
             android:persistent="true"
             launcher:logIdOn="613"
             launcher:logIdOff="614"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_sleep_gesture"
+            android:title="@string/pref_sleep_gesture_title"
+            android:summary="@string/pref_sleep_gesture_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_sleep_gesture_haptic"
+            android:title="@string/pref_sleep_gesture_haptic_title"
+            android:summary="@string/pref_sleep_gesture_haptic_summary"
+            android:defaultValue="true"
+            android:persistent="true"
+            android:dependency="pref_sleep_gesture"
+            launcher:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/interface_category_title">
+
+        <SwitchPreferenceCompat
+            android:key="pref_enable_minus_one"
+            android:title="@string/title_show_google_app"
+            android:summary="@string/pref_show_google_now_summary"
+            android:defaultValue="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_desktop_show_labels"
+            android:title="@string/desktop_show_labels"
+            android:defaultValue="true"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_show_hotseat_bg"
+            android:title="@string/hotseat_bg_title"
+            android:summary="@string/hotseat_bg_summary"
+            android:defaultValue="false"
             launcher:iconSpaceReserved="false" />
 
     </PreferenceCategory>
