@@ -29,6 +29,7 @@ import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
@@ -91,13 +92,13 @@ public class Hotseat extends CellLayout implements Insettable {
     private Workspace<?> mWorkspace;
     private boolean mSendTouchToWorkspace;
     private final MultiValueAlpha mIconsAlphaChannels;
-    private final @Nullable MultiValueAlpha mQsbAlphaChannels;
+    private final MultiValueAlpha mQsbAlphaChannels;
 
     private @Nullable MultiProperty mQsbTranslationX;
 
     private final MultiPropertyFactory mIconsTranslationXFactory;
 
-    private final @Nullable View mQsb;
+    private final View mQsb;
 
     public Hotseat(Context context) {
         this(context, null);
@@ -110,19 +111,20 @@ public class Hotseat extends CellLayout implements Insettable {
     public Hotseat(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
 
-        if (Flags.enableQsbOnHotseat()) {
-            mQsb = LauncherComponentProvider.get(context).getQsbWidgetFactory().createView(this);
-            addView(mQsb);
-            if (mQsb instanceof Reorderable qsbReorderable) {
-                mQsbTranslationX = qsbReorderable.getTranslateDelegate()
-                        .getTranslationX(MultiTranslateDelegate.INDEX_NAV_BAR_ANIM);
-            }
-            mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
-            mQsbAlphaChannels.setUpdateVisibility(true);
+        // TODO: Disable touch events on QSB otherwise it can crash.
+        if (Utilities.showQSB(context)) {
+            mQsb = LayoutInflater.from(context).inflate(R.layout.search_container_hotseat, this,
+                    false);
         } else {
-            mQsb = null;
-            mQsbAlphaChannels = null;
+            mQsb = LayoutInflater.from(context).inflate(R.layout.empty_view, this, false);
         }
+        addView(mQsb);
+        if (mQsb instanceof Reorderable qsbReorderable) {
+            mQsbTranslationX = qsbReorderable.getTranslateDelegate()
+                    .getTranslationX(MultiTranslateDelegate.INDEX_NAV_BAR_ANIM);
+        }
+        mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
+        mQsbAlphaChannels.setUpdateVisibility(true);
 
         mIconsAlphaChannels = new MultiValueAlpha(getShortcutsAndWidgets(),
                 ALPHA_CHANNEL_CHANNELS_COUNT);
