@@ -132,6 +132,7 @@ import com.android.quickstep.util.RecentsAtomicAnimationFactory
 import com.android.quickstep.util.RecentsWindowProtoLogProxy
 import com.android.quickstep.util.SurfaceTransactionApplier
 import com.android.quickstep.util.TraceStateLoggerHelper
+import com.android.quickstep.views.MemInfoView
 import com.android.quickstep.views.OverviewActionsView
 import com.android.quickstep.views.RecentsView
 import com.android.quickstep.views.RecentsViewContainer
@@ -209,6 +210,7 @@ constructor(
     private var windowView: LauncherRootView? = null
     private var actionsView: OverviewActionsView<*>? = null
     private var scrimView: ScrimView? = null
+    private var memInfoView: MemInfoView? = null
 
     private var callbacks: RecentsAnimationCallbacks? = null
 
@@ -376,6 +378,12 @@ constructor(
             actionsView = it.findViewById(R.id.overview_actions_view)
             val emptyRecentsMessageView =
                 it.findViewById<ViewGroup?>(R.id.empty_recents_message_view)
+            val memInfoView = it.findViewById<MemInfoView>(R.id.meminfo)
+            this.memInfoView = memInfoView
+            memInfoView.setDp(getDeviceProfile())
+            memInfoView.updateVerticalMargin(
+                DisplayController.getNavigationMode(this@RecentsWindowManager)
+            )
             recentsView =
                 (it.findViewById<ViewStub>(R.id.overview_panel)
                         .apply { layoutResource = R.layout.fallback_window_recents_view }
@@ -392,6 +400,7 @@ constructor(
                             ),
                             SurfaceTransactionApplier(rootView),
                             emptyRecentsMessageView,
+                            memInfoView,
                         )
                     }
             actionsView?.apply {
@@ -998,4 +1007,8 @@ constructor(
 
     override fun getDepthController(): DepthController<RecentsState, RecentsWindowManager>? =
         depthController
+
+    override fun getMemInfoView(): MemInfoView? {
+        return memInfoView
+    }
 }

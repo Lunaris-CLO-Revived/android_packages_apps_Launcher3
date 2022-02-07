@@ -122,7 +122,8 @@ public class OverviewState extends LauncherState {
         boolean clearAll = launcher != null
                 ? LauncherPrefs.getPrefs(launcher).getBoolean("pref_recents_clear_all", true)
                 : true;
-        int elements = OVERVIEW_ACTIONS | (!clearAll ? CLEAR_ALL_BUTTON : 0) | ADD_DESK_BUTTON;
+        int elements = OVERVIEW_ACTIONS | MEMINFO | (!clearAll ? CLEAR_ALL_BUTTON : 0)
+                | ADD_DESK_BUTTON;
         boolean showFloatingSearch;
         DeviceProfile dp = launcherUiState.getDeviceProfileRef().getValue();
         if (dp.getDeviceProperties().isPhone()) {

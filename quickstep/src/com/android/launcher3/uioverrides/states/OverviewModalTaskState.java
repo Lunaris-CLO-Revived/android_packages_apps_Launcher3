@@ -50,7 +50,7 @@ public class OverviewModalTaskState extends OverviewState {
         boolean clearAll = launcher != null
                 ? LauncherPrefs.getPrefs(launcher).getBoolean("pref_recents_clear_all", true)
                 : true;
-        return OVERVIEW_ACTIONS | (!clearAll ? CLEAR_ALL_BUTTON : 0);
+        return OVERVIEW_ACTIONS | MEMINFO | (!clearAll ? CLEAR_ALL_BUTTON : 0);
     }
 
     @Override
