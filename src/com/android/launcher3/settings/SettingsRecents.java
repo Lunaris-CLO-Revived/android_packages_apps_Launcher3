@@ -52,6 +52,7 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.util.SettingsCache;
+import com.android.launcher3.util.VibratorWrapper;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 import com.android.settingslib.widget.SettingsBasePreferenceFragment;
@@ -75,6 +76,7 @@ public class SettingsRecents extends CollapsingToolbarBaseActivity
 
     private static final String RECENTS_CATEGORY_ACTION = "recents_category_actions";
     private static final String RECENTS_STYLE_PREF = "pref_recents_style";
+    private static final String RECENTS_SCROLL_VIBRATE_PREF = "pref_recents_scroll_vibrate";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -295,8 +297,13 @@ public class SettingsRecents extends CollapsingToolbarBaseActivity
             }
 
             LauncherDisplayInfo info = DisplayController.INSTANCE.get(getContext()).getInfo();
-            if (key.equals(RECENTS_CATEGORY_ACTION) || key.equals(RECENTS_STYLE_PREF)) {
+            if (key.equals(RECENTS_CATEGORY_ACTION) || key.equals(RECENTS_STYLE_PREF)
+                    || key.equals(RECENTS_SCROLL_VIBRATE_PREF)) {
                 return !info.isLargeScreen(info.realBounds);
+            }
+
+            if (key.equals(RECENTS_SCROLL_VIBRATE_PREF)) {
+                return VibratorWrapper.INSTANCE.get(getContext()).hasVibrator();
             }
 
             return true;
