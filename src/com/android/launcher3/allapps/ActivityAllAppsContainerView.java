@@ -131,6 +131,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private static final boolean DEBUG_HEADER_PROTECTION = false;
     /** Context of an activity or window that is inflating this container. */
 
+    protected final Context mContext;
     protected final T mActivityContext;
     protected final List<AdapterHolder> mAH;
     protected final Predicate<ItemInfo> mPersonalMatcher;
@@ -200,6 +201,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     public ActivityAllAppsContainerView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        mContext = context;
         mActivityContext = ActivityContext.lookupContext(context);
         UserManager userManager = mActivityContext.getSystemService(UserManager.class);
         mPersonalMatcher = ItemInfoMatcher.ofCurrentOrDualUser(userManager, Process.myUserHandle());
@@ -845,9 +847,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     protected int getHeaderColor(float blendRatio) {
+        float alpha = blendRatio * LauncherPrefs.APP_DRAWER_OPACITY.get(getContext()) / 100;
         return isBackgroundBlurEnabled()
-                ? ColorUtils.setAlphaComponent(mHeaderProtectionColor, (int) (blendRatio * 255))
-                : ColorUtils.blendARGB(getBackgroundColor(), mHeaderProtectionColor, blendRatio);
+                ? ColorUtils.setAlphaComponent(mHeaderProtectionColor, (int) (alpha * 255))
+                : ColorUtils.blendARGB(getBackgroundColor(), mHeaderProtectionColor, alpha);
     }
 
     int getBackgroundColor() {
