@@ -23,10 +23,13 @@ public class AssistantIconView extends ImageView {
     public void setListener(Context context) {
         try {
             setOnClickListener(view -> {
-                Intent intent = new Intent(Intent.ACTION_MAIN);
+                boolean isMusicSearch = Utilities.isMusicSearchEnabled(context);
+                Intent intent = isMusicSearch ? new Intent(Intent.ACTION_MAIN) : new Intent(Intent.ACTION_VOICE_COMMAND);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                intent.setAction("android.intent.action.VOICE_COMMAND");
-                intent.setPackage(Utilities.GSA_PACKAGE);
+                intent.setAction(isMusicSearch ? "com.google.android.googlequicksearchbox.MUSIC_SEARCH" : "android.intent.action.VOICE_COMMAND");
+                if (isMusicSearch) {
+                    intent.setPackage(Utilities.GSA_PACKAGE);
+                }
                 context.startActivity(intent);
             });
         } catch (Exception e) {
