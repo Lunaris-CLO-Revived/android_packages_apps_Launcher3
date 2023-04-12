@@ -17,16 +17,12 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import androidx.core.view.ViewCompat;
-import com.android.launcher3.BaseActivity;
-import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Reorderable;
 import com.android.launcher3.Utilities;
-import com.android.launcher3.qsb.QsbContainerView;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.util.Themes;
-import com.android.launcher3.views.ActivityContext;
 
 public class QsbLayout extends FrameLayout implements Reorderable {
 
@@ -118,15 +114,9 @@ public class QsbLayout extends FrameLayout implements Reorderable {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int requestedWidth = MeasureSpec.getSize(widthMeasureSpec);
+        int width = MeasureSpec.getSize(widthMeasureSpec);
         int height = MeasureSpec.getSize(heightMeasureSpec);
 
-        DeviceProfile dp = ActivityContext.lookupContext(mContext).getDeviceProfile();
-        int cellWidth = DeviceProfile.calculateCellWidth(requestedWidth,
-            dp.getWorkspaceProfile().getCellLayoutBorderSpacePx().x,
-            dp.getHotseatProfile().getNumShownIcons());
-        int iconSize = (int)(Math.round((dp.getWorkspaceProfile().getIconSizePx() * 0.92f)));
-        int width = requestedWidth;
         setMeasuredDimension(width, height);
 
         for (int i = 0; i < getChildCount(); i++) {
