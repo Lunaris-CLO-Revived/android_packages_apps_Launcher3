@@ -16,6 +16,7 @@
 package com.android.launcher3
 
 import android.content.Context
+import android.widget.Toast;
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.icons.IconCache
 import com.android.launcher3.icons.LauncherIconProvider
@@ -50,6 +51,12 @@ constructor(
         @JvmStatic fun setNeedsRestart() { needsRestart = true }
 
         /** Restarts the launcher if [.setNeedsRestart] was called */
-        @JvmStatic fun checkIfRestartNeeded(context: Context) { if (needsRestart) Utilities.restart(context) }
+        @JvmStatic fun checkIfRestartNeeded(context: Context) {
+            if (needsRestart) {
+                Toast.makeText(context, R.string.restarting_launcher_changes, Toast.LENGTH_SHORT)
+                        .show()
+                Utilities.restart(context)
+            }
+        }
     }
 }
