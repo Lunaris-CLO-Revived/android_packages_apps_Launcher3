@@ -100,6 +100,9 @@
     <!-- Background opacity -->
     <string name="background_opacity_title">Background opacity</string>
 
+    <!-- Stroke -->
+    <string name="stroke_width_title">Stroke</string>
+
     <!-- Kill App recents action shortcut -->
 
     <!-- Hotseat searchbar -->
