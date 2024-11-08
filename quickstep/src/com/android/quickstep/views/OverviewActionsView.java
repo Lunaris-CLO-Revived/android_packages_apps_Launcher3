@@ -283,17 +283,26 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     private void updateVisibilities() {
         View screenshotButton = findViewById(R.id.action_screenshot);
+        View screenshotButtonSpace = findViewById(R.id.action_screenshot_space);
         screenshotButton.setOnClickListener(this);
         screenshotButton.setVisibility(mScreenshot ? VISIBLE : GONE);
+        screenshotButtonSpace.setVisibility(mScreenshot ? VISIBLE : GONE);
+
         LauncherApps launcherApps = getContext().getSystemService(LauncherApps.class);
         boolean isGSAEnabled = launcherApps != null
                 && launcherApps.isPackageEnabled(Utilities.GSA_PACKAGE, Process.myUserHandle());
+
         View lensButton = findViewById(R.id.action_lens);
+        View lensButtonSpace = findViewById(R.id.action_lens_space);
         lensButton.setOnClickListener(this);
         lensButton.setVisibility(mLens && isGSAEnabled ? VISIBLE : GONE);
+        lensButtonSpace.setVisibility(mLens && isGSAEnabled ? VISIBLE : GONE);
+
         View clearAllButton = findViewById(R.id.action_clear_all);
+        View clearAllButtonSpace = findViewById(R.id.action_clear_all_space);
         clearAllButton.setOnClickListener(this);
         clearAllButton.setVisibility(mClearAll ? VISIBLE : GONE);
+        clearAllButtonSpace.setVisibility(mClearAll ? VISIBLE : GONE);
     }
 
     private void performMemoryBoost() {
@@ -505,7 +514,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         int desiredVisibility = mSplitButtonHiddenFlags == 0 ? VISIBLE : GONE;
         if (mSplitButton.getVisibility() != desiredVisibility) {
+            View splitButtonSpace = findViewById(R.id.action_split_space);
             mSplitButton.setVisibility(desiredVisibility);
+            splitButtonSpace.setVisibility(desiredVisibility);
             mActionButtons.requestLayout();
         }
     }
