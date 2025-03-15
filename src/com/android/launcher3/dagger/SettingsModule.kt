@@ -30,6 +30,11 @@ object SettingsModule {
     @Provides
     @IntoSet
     @Named("SETTINGS_ENABLED_BY_DEFAULT")
+    fun provideEnableTaskbarDefaults(): Uri = ENABLE_TASKBAR_URI
+
+    @Provides
+    @IntoSet
+    @Named("SETTINGS_ENABLED_BY_DEFAULT")
     fun provideNotificationBadgingDefaults(): Uri = NOTIFICATION_BADGING_URI
 
     @Provides

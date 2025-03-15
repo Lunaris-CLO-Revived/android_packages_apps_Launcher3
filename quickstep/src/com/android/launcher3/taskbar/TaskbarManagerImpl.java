@@ -109,11 +109,14 @@ import com.android.systemui.shared.system.QuickStepContract.SystemUiStateFlags;
 import com.android.systemui.unfold.util.ScopedUnfoldTransitionProgressProvider;
 import com.android.wm.shell.shared.desktopmode.DesktopState;
 
+import lineageos.providers.LineageSettings;
+
 import kotlin.Unit;
 
 import kotlinx.coroutines.CoroutineDispatcher;
 
 import java.io.PrintWriter;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.lang.ref.WeakReference;
 
 import javax.inject.Inject;
@@ -139,6 +142,9 @@ public class TaskbarManagerImpl {
             Settings.Secure.NAV_BAR_KIDS_MODE);
 
     public static final Uri NAVIGATION_BAR_HINT_URI = SettingsCache.NAVIGATION_BAR_HINT_URI;
+
+    public static final Uri ENABLE_TASKBAR_URI = LineageSettings.System.getUriFor(
+            LineageSettings.System.ENABLE_TASKBAR);
 
     private final Context mBaseContext;
     private final int mPrimaryDisplayId;
@@ -346,6 +352,15 @@ public class TaskbarManagerImpl {
                 getTaskbarUiThread(),
                 v -> onSettingChanged(v, TaskbarActivityContext::isInKidsMode));
         cleanupTasks.addCloseable(getTaskbarUiThread(), navBarKidsModeSafeCloseable);
+
+        AtomicBoolean initialEnableTaskbar = new AtomicBoolean(true);
+        var enableTaskbarSafeCloseable = settingsCache.getListenableRef(ENABLE_TASKBAR_URI)
+                .forEach(getTaskbarUiThread(), v -> {
+                    if (!initialEnableTaskbar.getAndSet(false)) {
+                        System.exit(0);
+                    }
+                });
+        cleanupTasks.addCloseable(getTaskbarUiThread(), enableTaskbarSafeCloseable);
 
         var enableNavbarHintSafeCloseable = settingsCache.getListenableRef(NAVIGATION_BAR_HINT_URI)
                 .forEach(getTaskbarUiThread(),

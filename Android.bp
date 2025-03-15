@@ -339,6 +339,7 @@ android_library {
         "cuebarlib",
         "SettingsLib",
         "co.aospa.framework",
+        "org.lineageos.platform",
     ],
     manifest: "AndroidManifest-common.xml",
     sdk_version: "current",
