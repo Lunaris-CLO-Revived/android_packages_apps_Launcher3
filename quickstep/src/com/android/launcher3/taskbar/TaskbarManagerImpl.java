@@ -155,6 +155,9 @@ public class TaskbarManagerImpl {
     public static final Uri NAV_BAR_LAYOUT_URI = Settings.Secure.getUriFor(
             Settings.Secure.NAVBAR_LAYOUT_MODE);
 
+    public static final Uri GESTURE_NAVBAR_LENGTH_MODE_URI = Settings.System.getUriFor(
+            Settings.System.GESTURE_NAVBAR_LENGTH_MODE);
+
     private final Context mBaseContext;
     private final int mPrimaryDisplayId;
     private final TaskbarNavButtonCallbacks mNavCallbacks;
@@ -398,6 +401,16 @@ public class TaskbarManagerImpl {
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navBarLayoutSafeCloseable);
+
+        AtomicBoolean initialGestureNavbarLengthMode = new AtomicBoolean(true);
+        var gestureNavbarLengthModeSafeCloseable = settingsCache
+                .getListenableRef(GESTURE_NAVBAR_LENGTH_MODE_URI)
+                .forEach(getTaskbarUiThread(), v -> {
+                    if (!initialGestureNavbarLengthMode.getAndSet(false)) {
+                        System.exit(0);
+                    }
+                });
+        cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarLengthModeSafeCloseable);
 
         var enableNavbarHintSafeCloseable = settingsCache.getListenableRef(NAVIGATION_BAR_HINT_URI)
                 .forEach(getTaskbarUiThread(),
