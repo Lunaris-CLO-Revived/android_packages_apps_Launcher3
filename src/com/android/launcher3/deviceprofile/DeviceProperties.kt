@@ -18,6 +18,8 @@ package com.android.launcher3.deviceprofile
 
 import android.graphics.Rect
 import com.android.launcher3.display.LauncherDisplayInfo
+import com.android.launcher3.taskbar.TaskbarManagerImpl.ENABLE_TASKBAR_URI
+import com.android.launcher3.util.SettingsCache
 import com.android.launcher3.util.WindowBounds
 import com.android.wm.shell.Flags
 import kotlin.math.max
@@ -70,8 +72,11 @@ data class DeviceProperties(
             val heightPx = windowBounds.bounds.height()
             val availableWidthPx = windowBounds.availableSize.x
             val availableHeightPx = windowBounds.availableSize.y
+            val enableTaskbar =
+                SettingsCache.INSTANCE.get(info.context)
+                    .getIntValue(ENABLE_TASKBAR_URI, if (isLargeScreen) 1 else 0) != 0
             val taskbarOrBubbleBarOnPhones =
-                Flags.enableTinyTaskbar() ||
+                enableTaskbar ||
                     (Flags.enableBubbleBar() && Flags.enableBubbleBarOnPhones())
             return DeviceProperties(
                 windowX = windowX,

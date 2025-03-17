@@ -809,7 +809,8 @@ public class DeviceProfile {
     public Rect getHotseatLayoutPadding(Context context) {
         boolean isTaskbarPresent = mDeviceProperties.getTaskbarConfiguration()
                 .isTaskbarPresent()
-                && SettingsCache.INSTANCE.get(context).getValue(ENABLE_TASKBAR_URI);
+                && SettingsCache.INSTANCE.get(context)
+                .getIntValue(ENABLE_TASKBAR_URI, mDeviceProperties.isPhone() ? 0 : 1) != 0;
         Rect hotseatBarPadding = new Rect();
         if (isVerticalBarLayout()) {
             // The hotseat icons will be placed in the middle of the hotseat cells.
