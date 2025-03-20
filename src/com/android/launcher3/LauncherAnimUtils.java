@@ -89,16 +89,20 @@ public class LauncherAnimUtils {
 
         @Override
         public void setValue(View view, float scale) {
+            if (Float.isNaN(scale) || Float.isInfinite(scale)) {
+                scale = 1.0f;
+            }
+            final float finalScale = scale;
             try {
                 if (view.getHandler() != null
                         && view.getHandler().getLooper() != android.os.Looper.myLooper()) {
                     view.post(() -> {
-                        view.setScaleX(scale);
-                        view.setScaleY(scale);
+                        view.setScaleX(finalScale);
+                        view.setScaleY(finalScale);
                     });
                 } else {
-                    view.setScaleX(scale);
-                    view.setScaleY(scale);
+                    view.setScaleX(finalScale);
+                    view.setScaleY(finalScale);
                 }
             } catch (RuntimeException e) {
                 // Check if the class name matches the hidden Android exception
