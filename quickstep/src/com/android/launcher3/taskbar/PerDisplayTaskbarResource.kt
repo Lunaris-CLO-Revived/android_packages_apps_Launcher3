@@ -23,10 +23,14 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.content.res.Configuration.configurationDiffToString
+import android.os.RemoteException
 import android.os.Trace
 import android.util.Log
+import android.view.Display
+import android.view.IWindowManager
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.view.WindowManagerGlobal
 import android.widget.FrameLayout
 import com.android.app.tracing.TraceUtils
 import com.android.launcher3.dagger.LauncherComponentProvider.appComponent
@@ -194,10 +198,20 @@ class PerDisplayTaskbarResource(
         taskbar = null
     }
 
+    private fun hasNavigationBar(): Boolean {
+        return try {
+            val windowManager: IWindowManager =
+                WindowManagerGlobal.getWindowManagerService() ?: return true
+            windowManager.hasNavigationBar(Display.DEFAULT_DISPLAY)
+        } catch (e: RemoteException) {
+            true
+        }
+    }
+
     fun setCurrentTaskbar(activity: TaskbarActivityContext) {
         removeExistingTaskbar()
         taskbar = activity
-        if (!isDestroyed) {
+        if (!isDestroyed && hasNavigationBar()) {
             viewManager.addView(activity.windowLayoutParams)
         }
     }
