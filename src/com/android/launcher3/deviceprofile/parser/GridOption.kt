@@ -214,10 +214,8 @@ class GridOption private constructor(ta: TypedArray, displayInfo: LauncherDispla
 
     fun isEnabled(@DeviceType deviceType: Int): Boolean {
         return when (deviceType) {
-            InvariantDeviceProfile.TYPE_PHONE ->
-                (deviceCategory and DEVICE_CATEGORY_PHONE) == DEVICE_CATEGORY_PHONE
-            InvariantDeviceProfile.TYPE_TABLET ->
-                (deviceCategory and DEVICE_CATEGORY_TABLET) == DEVICE_CATEGORY_TABLET
+            InvariantDeviceProfile.TYPE_PHONE -> true
+            InvariantDeviceProfile.TYPE_TABLET -> true
             InvariantDeviceProfile.TYPE_MULTI_DISPLAY ->
                 ((deviceCategory and DEVICE_CATEGORY_MULTI_DISPLAY) ==
                     DEVICE_CATEGORY_MULTI_DISPLAY)
@@ -456,9 +454,7 @@ class GridOption private constructor(ta: TypedArray, displayInfo: LauncherDispla
             parseAllDefined(
                 context,
                 displayInfo,
-                filter = {
-                    it.isEnabled(deviceType) && it.filterByFlag(deviceType, isFixedLandscape)
-                },
+                filter = { it.isEnabled(deviceType) },
                 mapper = { it, _ -> it },
             )
     }

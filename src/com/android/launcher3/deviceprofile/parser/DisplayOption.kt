@@ -271,10 +271,7 @@ private constructor(@JvmField val grid: GridOption, context: Context, ta: TypedA
             return GridOption.parseAllDefined(
                     context,
                     displayInfo,
-                    filter = {
-                        it.isEnabled(deviceType) &&
-                            it.filterByFlag(deviceType, isFixedLandscapeMode)
-                    },
+                    filter = { it.isEnabled(deviceType) },
                     mapper = { option, el ->
                         el.children("display-option")
                             .map {
