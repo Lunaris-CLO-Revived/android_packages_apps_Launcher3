@@ -402,7 +402,7 @@
             launcher:allAppsBorderSpace="16"
             launcher:allAppsCellHeight="104"
             launcher:startAlignTaskbar="true"
-            launcher:startAlignTaskbarLandscape="false"
+            launcher:startAlignTaskbarLandscape="true"
             launcher:canBeDefault="true" />
 
     </grid-option>
