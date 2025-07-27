@@ -44,6 +44,7 @@ import android.util.AttributeSet;
 import android.view.DisplayCutout;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -232,12 +233,6 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
         mTaskbarUiState.setIsTaskbarViewShown(isShown());
         mTransientTaskbarMinWidth = resources.getDimension(R.dimen.transient_taskbar_min_width);
 
-        // TODO: Disable touch events on QSB otherwise it can crash.
-        if (mActivityContext.getDeviceProfile().isHotseatQsbEnabled()) {
-            mQsb = LauncherComponentProvider.get(context).getQsbWidgetFactory().createView(this);
-        } else {
-            mQsb = null;
-        }
         onDeviceProfileChanged(mActivityContext.getDeviceProfile());
 
         final TaskbarSpecsEvaluator specsEvaluator = mActivityContext.getTaskbarSpecsEvaluator();
@@ -288,7 +283,8 @@ public class TaskbarView extends FrameLayout implements FolderIcon.FolderIconPar
 
         // TODO: Disable touch events on QSB otherwise it can crash.
         if (Utilities.showQSB(context)) {
-            mQsb = LayoutInflater.from(context).inflate(R.layout.search_container_hotseat, this, false);
+            mQsb = LayoutInflater.from(context).inflate(
+                    R.layout.search_container_hotseat, this, false);
         } else {
             mQsb = LayoutInflater.from(context).inflate(R.layout.empty_view, this, false);
         }
