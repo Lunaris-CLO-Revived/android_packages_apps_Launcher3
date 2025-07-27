@@ -55,6 +55,7 @@ import android.view.Display;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.window.DesktopExperienceFlags;
 
 import androidx.annotation.AnyThread;
@@ -72,6 +73,7 @@ import com.android.launcher3.LauncherInteractor;
 import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatorListeners;
 import com.android.launcher3.concurrent.annotations.TaskbarUi;
 import com.android.launcher3.dagger.ApplicationContext;
@@ -375,7 +377,7 @@ public class TaskbarManagerImpl {
         var enableTaskbarSafeCloseable = settingsCache.getListenableRef(ENABLE_TASKBAR_URI)
                 .forEach(getTaskbarUiThread(), v -> {
                     if (!initialEnableTaskbar.getAndSet(false)) {
-                        System.exit(0);
+                        restartForTaskbarChanges();
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), enableTaskbarSafeCloseable);
@@ -384,7 +386,7 @@ public class TaskbarManagerImpl {
         var forceShowNavbarSafeCloseable = settingsCache.getListenableRef(FORCE_SHOW_NAVBAR_URI)
                 .forEach(getTaskbarUiThread(), v -> {
                     if (!initialForceShowNavbar.getAndSet(false)) {
-                        System.exit(0);
+                        restartForTaskbarChanges();
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), forceShowNavbarSafeCloseable);
@@ -394,7 +396,7 @@ public class TaskbarManagerImpl {
                 settingsCache.getListenableRef(NAVIGATIONBAR_KEY_ORDER_URI)
                         .forEach(getTaskbarUiThread(), v -> {
                             if (!initialNavigationBarKeyOrder.getAndSet(false)) {
-                                System.exit(0);
+                                restartForTaskbarChanges();
                             }
                         });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navigationBarKeyOrderSafeCloseable);
@@ -403,7 +405,7 @@ public class TaskbarManagerImpl {
         var navBarLayoutSafeCloseable = settingsCache.getListenableRef(NAV_BAR_LAYOUT_URI)
                 .forEach(getTaskbarUiThread(), v -> {
                     if (!initialNavBarLayout.getAndSet(false)) {
-                        System.exit(0);
+                        restartForTaskbarChanges();
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navBarLayoutSafeCloseable);
@@ -413,7 +415,7 @@ public class TaskbarManagerImpl {
                 .getListenableRef(GESTURE_NAVBAR_LENGTH_MODE_URI)
                 .forEach(getTaskbarUiThread(), v -> {
                     if (!initialGestureNavbarLengthMode.getAndSet(false)) {
-                        System.exit(0);
+                        restartForTaskbarChanges();
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarLengthModeSafeCloseable);
@@ -423,7 +425,7 @@ public class TaskbarManagerImpl {
                 .getListenableRef(GESTURE_NAVBAR_HEIGHT_MODE_URI)
                 .forEach(getTaskbarUiThread(), v -> {
                     if (!initialGestureNavbarHeightMode.getAndSet(false)) {
-                        System.exit(0);
+                        restartForTaskbarChanges();
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarHeightModeSafeCloseable);
@@ -432,7 +434,7 @@ public class TaskbarManagerImpl {
         var navbarImeSpaceSafeCloseable = settingsCache.getListenableRef(NAVBAR_IME_SPACE_URI)
                 .forEach(getTaskbarUiThread(), v -> {
                     if (!initialNavbarImeSpace.getAndSet(false)) {
-                        System.exit(0);
+                        restartForTaskbarChanges();
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navbarImeSpaceSafeCloseable);
@@ -1083,6 +1085,12 @@ public class TaskbarManagerImpl {
                 taskbar.onNavigationBarLumaSamplingEnabled(displayId, enable);
             }
         });
+    }
+
+    private void restartForTaskbarChanges() {
+        Toast.makeText(mBaseContext, R.string.restarting_launcher_changes,
+                Toast.LENGTH_SHORT).show();
+        Utilities.restart();
     }
 
     private void removeActivityCallbacksAndListeners() {
