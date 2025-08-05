@@ -28,6 +28,7 @@ import static com.android.launcher3.display.LauncherDisplayInfo.getChangeFlagsSt
 import static com.android.launcher3.statehandlers.DesktopVisibilityController.INACTIVE_DESK_ID;
 import static com.android.launcher3.taskbar.growth.GrowthConstants.BROADCAST_SHOW_NUDGE;
 import static com.android.launcher3.taskbar.growth.GrowthConstants.GROWTH_NUDGE_PERMISSION;
+import static com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 import static com.android.launcher3.util.Executors.getTaskbarUiThread;
 import static com.android.launcher3.util.FlagDebugUtils.formatFlagChange;
@@ -118,6 +119,11 @@ import kotlin.Unit;
 import kotlinx.coroutines.CoroutineDispatcher;
 
 import java.io.PrintWriter;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.lang.ref.WeakReference;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.lang.ref.WeakReference;
 
@@ -800,10 +806,24 @@ public class TaskbarManagerImpl {
      * we fully want to destroy existing taskbars and create all desired new ones.
      * In other case (folding/unfolding) we don't need to remove and add window.
      */
-    public synchronized void recreateTaskbars() {
-        mResources.forEach(resource -> {
-            resource.debugMsg("recreateTaskbars");
-            recreateTaskbarForDisplay(resource, 0, "recreateTaskbars");
+    public void recreateTaskbars() {
+        List<PerDisplayTaskbarResource> resources = new ArrayList<>();
+        mResources.forEach(resources::add);
+        THREAD_POOL_EXECUTOR.execute(() -> {
+            for (PerDisplayTaskbarResource resource : resources) {
+                recreateTaskbarForDisplayAsync(resource);
+            }
+        });
+    }
+
+    private void recreateTaskbarForDisplayAsync(PerDisplayTaskbarResource resource) {
+        int displayId = resource.getDisplayId();
+        boolean displayExists = getDisplay(displayId) != null;
+        getTaskbarUiThread().execute(() -> {
+            if (displayExists && mResources.getDisplayResource(displayId) == resource) {
+                resource.debugMsg("recreateTaskbars");
+                recreateTaskbarForDisplay(resource, 0, "recreateTaskbars");
+            }
         });
     }
 
