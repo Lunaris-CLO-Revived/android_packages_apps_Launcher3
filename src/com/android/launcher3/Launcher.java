@@ -158,6 +158,8 @@ import androidx.annotation.VisibleForTesting;
 import androidx.core.os.BuildCompat;
 import androidx.window.embedding.RuleController;
 
+import com.android.app.animation.Animations;
+
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.accessibility.LauncherAccessibilityDelegate;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
@@ -1074,7 +1076,6 @@ public class Launcher extends StatefulActivity<LauncherState>
                         .log(getAllAppsEntryEvent().get());
             }
         }
-
         // Show or hide the keyboard as soon as we start entering or exiting app drawer
         if ((mIsKeyboardShown || ALL_APPS.equals(mPrevLauncherState)) && !ALL_APPS.equals(state)) {
             hideKeyboard();
@@ -1084,6 +1085,12 @@ public class Launcher extends StatefulActivity<LauncherState>
             mIsKeyboardShown = getAppsView().getSearchUiManager().focusSearchField();
         }
 
+        if (mPrevLauncherState == NORMAL) {
+            // Cancel any ongoing animations over workspace elements and hotseat in order to
+            // not conflict with workspace scaling animation.
+            Animations.Companion.cancelOngoingAnimation(getWorkspace());
+            Animations.Companion.cancelOngoingAnimation(getHotseat());
+        }
         updateDisallowBack();
     }
 
