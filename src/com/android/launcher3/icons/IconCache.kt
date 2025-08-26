@@ -74,6 +74,7 @@ import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.InstantAppResolver
 import com.android.launcher3.util.LooperExecutor
 import com.android.launcher3.util.PackageUserKey
+import com.android.launcher3.util.TaskSchedule
 import com.android.launcher3.widget.WidgetSections
 import java.util.concurrent.Executor
 import java.util.function.Supplier
@@ -494,7 +495,7 @@ constructor(
         }
 
         Trace.beginSection("loadIconSubsectionWithFallback")
-
+        val tasksList = ArrayList<TaskSchedule.SafelyRunnable>()
         // Fallback title and icon loading
         duplicateIconRequestsMap.forEach { (cn, iconRequestInfos) ->
             val iconRequestInfo = iconRequestInfos[0]
@@ -518,24 +519,44 @@ constructor(
                 entry.bitmap = icon
                 entry.contentDescription = itemInfo.contentDescription ?: ""
 
-                if (loadFallbackIcon) {
-                    loadFallbackIcon(
-                        lai,
-                        entry,
-                        LauncherActivityCachingLogic,
-                        iconRequestInfo.lookupFlag.withUsePackageIcon(false),
-                        usePackageTitle = loadFallbackTitle,
-                        cn,
-                        sectionKey.user,
-                    )
-                }
-                if (loadFallbackTitle && TextUtils.isEmpty(entry.title) && lai != null) {
-                    loadFallbackTitle(lai, entry, LauncherActivityCachingLogic, sectionKey.user)
-                }
-
-                iconRequestInfos.forEach { applyCacheEntry(entry, it.itemInfo) }
+                val runnable =
+                    object : TaskSchedule.SafelyRunnable() {
+                        override fun onTaskRun() {
+                            if (loadFallbackIcon) {
+                                loadFallbackIcon(
+                                    lai,
+                                    entry,
+                                    LauncherActivityCachingLogic,
+                                    iconRequestInfo.lookupFlag.withUsePackageIcon(false),
+                                    usePackageTitle = loadFallbackTitle,
+                                    cn,
+                                    sectionKey.user,
+                                )
+                            }
+                            if (
+                                loadFallbackTitle &&
+                                    TextUtils.isEmpty(entry.title) &&
+                                    lai != null
+                            ) {
+                                loadFallbackTitle(
+                                    lai,
+                                    entry,
+                                    LauncherActivityCachingLogic,
+                                    sectionKey.user,
+                                )
+                            }
+                            iconRequestInfos.forEach { applyCacheEntry(entry, it.itemInfo) }
+                        }
+                    }
+                tasksList.add(runnable)
             }
         }
+        TaskSchedule.runTasks(
+            tasksList,
+            Executors.THREAD_POOL_EXECUTOR,
+            maxOf(Runtime.getRuntime().availableProcessors() / 2, 2),
+            2000,
+        )
         Trace.endSection()
     }
 
