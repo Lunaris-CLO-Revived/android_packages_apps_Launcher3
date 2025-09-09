@@ -81,18 +81,21 @@ public class SysUiScrim implements View.OnAttachStateChangeListener,
 
     private final RectF mTopMaskRect = new RectF();
     private final Paint mTopMaskPaint = new Paint(FILTER_BITMAP_FLAG | DITHER_FLAG);
-    private final Bitmap mTopMaskBitmap;
+    private Bitmap mTopMaskBitmap;
     private final int mTopMaskHeight;
 
     private final RectF mBottomMaskRect = new RectF();
     private final Paint mBottomMaskPaint = new Paint(FILTER_BITMAP_FLAG | DITHER_FLAG);
-    private final Bitmap mBottomMaskBitmap;
+    private Bitmap mBottomMaskBitmap;
     private final int mBottomMaskHeight;
 
     private final View mRoot;
     private final StatefulContainer mContainer;
     private final boolean mHideSysUiScrim;
     private boolean mHideSysUiScrimSetting;
+    private final SharedPreferences mPrefs;
+    private boolean mAttachListenerAdded;
+    private ObjectAnimator mRunningAnimator;
     private boolean mSkipScrimAnimationForTest = false;
 
     private boolean mAnimateScrimOnNextDraw = false;
@@ -118,11 +121,11 @@ public class SysUiScrim implements View.OnAttachStateChangeListener,
 
         if (!mHideSysUiScrim) {
             view.addOnAttachStateChangeListener(this);
+            mAttachListenerAdded = true;
         }
-
-        SharedPreferences prefs = LauncherPrefs.getPrefs(view.getContext());
-        mHideSysUiScrimSetting = prefs.getBoolean(KEY_HIDE_TOP_SHADOW, false);
-        prefs.registerOnSharedPreferenceChangeListener(this);
+        mPrefs = LauncherPrefs.getPrefs(view.getContext());
+        mHideSysUiScrimSetting = mPrefs.getBoolean(KEY_HIDE_TOP_SHADOW, false);
+        mPrefs.registerOnSharedPreferenceChangeListener(this);
     }
 
     /**
@@ -134,24 +137,20 @@ public class SysUiScrim implements View.OnAttachStateChangeListener,
                 mAnimateScrimOnNextDraw = false;
                 return;
             }
-
             if (mAnimateScrimOnNextDraw) {
                 mSysUiAnimMultiplier.value = 0;
                 reapplySysUiAlphaNoInvalidate();
 
-                ObjectAnimator oa = mSysUiAnimMultiplier.animateToValue(1);
-                oa.setDuration(600);
-                oa.setStartDelay(mContainer.getWindow().getTransitionBackgroundFadeDuration());
-                oa.start();
+                if (mRunningAnimator != null) mRunningAnimator.cancel();
+                mRunningAnimator = mSysUiAnimMultiplier.animateToValue(1);
+                mRunningAnimator.setDuration(600);
+                mRunningAnimator.setStartDelay(
+                        mContainer.getWindow().getTransitionBackgroundFadeDuration());
+                mRunningAnimator.start();
                 mAnimateScrimOnNextDraw = false;
             }
-
-            if (mDrawTopScrim) {
-                canvas.drawBitmap(mTopMaskBitmap, null, mTopMaskRect, mTopMaskPaint);
-            }
-            if (mDrawBottomScrim) {
-                canvas.drawBitmap(mBottomMaskBitmap, null, mBottomMaskRect, mBottomMaskPaint);
-            }
+            if (mDrawTopScrim)   canvas.drawBitmap(mTopMaskBitmap, null, mTopMaskRect, mTopMaskPaint);
+            if (mDrawBottomScrim) canvas.drawBitmap(mBottomMaskBitmap, null, mBottomMaskRect, mBottomMaskPaint);
         }
     }
 
@@ -190,6 +189,7 @@ public class SysUiScrim implements View.OnAttachStateChangeListener,
     @Override
     public void onViewDetachedFromWindow(View view) {
         ScreenOnTracker.INSTANCE.get(mContainer.asContext()).removeListener(mScreenOnListener);
+        if (mRunningAnimator != null) { mRunningAnimator.cancel(); mRunningAnimator = null; }
     }
 
     @Override
@@ -198,6 +198,16 @@ public class SysUiScrim implements View.OnAttachStateChangeListener,
             mHideSysUiScrimSetting = prefs.getBoolean(KEY_HIDE_TOP_SHADOW, false);
             mRoot.invalidate();
         }
+    }
+
+    public void release() {
+        if (mAttachListenerAdded) {
+            mRoot.removeOnAttachStateChangeListener(this);
+            mAttachListenerAdded = false;
+        }
+        mPrefs.unregisterOnSharedPreferenceChangeListener(this);
+        mTopMaskBitmap = null;
+        mBottomMaskBitmap = null;
     }
 
     /**
