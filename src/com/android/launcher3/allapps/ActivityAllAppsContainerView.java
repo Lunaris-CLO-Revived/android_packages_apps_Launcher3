@@ -310,6 +310,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         if (LauncherPrefs.DRAWER_SEARCH.get(getContext())) {
             mSearchContainer.setVisibility(View.VISIBLE);
+            if (!LauncherPrefs.DOCK_THEME.get(getContext())) {
+                getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google);
+            } else {
+                getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google_themed);
+            }
         } else {
             mSearchContainer.setVisibility(View.GONE);
         }
@@ -832,6 +837,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mHeaderColor = headerColor;
             mTabsProtectionAlpha = tabsAlpha;
             invalidateHeader();
+        }
+        if (!LauncherPrefs.DOCK_THEME.get(getContext())) {
+            getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google);
+        } else {
+            getSearchView().setBackgroundResource(R.drawable.bg_all_apps_searchbox_google_themed);
         }
         if (mSearchUiManager.getEditText() == null) {
             return;
