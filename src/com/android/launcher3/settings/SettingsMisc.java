@@ -53,13 +53,13 @@ import androidx.preference.PreferenceScreen;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.BuildConfig;
-import com.android.launcher3.Flags;
 import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.states.RotationHelper;
-import com.android.launcher3.util.DisplayController;
+import com.android.launcher3.display.DisplayController;
+import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.util.SettingsCache;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
@@ -289,18 +289,16 @@ public class SettingsMisc extends CollapsingToolbarBaseActivity
          * will remove that preference from the list.
          */
         protected boolean initPreference(Preference preference) {
-            DisplayController.Info info = DisplayController.INSTANCE.get(getContext()).getInfo();
+            LauncherDisplayInfo info = DisplayController.INSTANCE.get(getContext()).getInfo();
             switch (preference.getKey()) {
                 case ALLOW_ROTATION_PREFERENCE_KEY:
-                    if (Flags.oneGridSpecs()) {
-                        return false;
-                    }
-                    if (info.isTablet(info.realBounds)) {
+                    if (info.isLargeScreen(info.realBounds)) {
                         // Launcher supports rotation by default. No need to show this setting.
                         return false;
                     }
                     // Initialize the UI once
-                    preference.setDefaultValue(RotationHelper.getAllowRotationDefaultValue(info));
+                    preference.setDefaultValue(
+                            RotationHelper.getAllowRotationDefaultValue(getContext(), info));
                     return true;
                 case DEVELOPER_OPTIONS_KEY:
                     if (IS_STUDIO_BUILD) {
@@ -308,9 +306,7 @@ public class SettingsMisc extends CollapsingToolbarBaseActivity
                     }
                     return mDeveloperOptionsEnabled;
                 case FIXED_LANDSCAPE_MODE:
-                    if (!Flags.oneGridSpecs()
-                            // adding this condition until fixing b/378972567
-                            || InvariantDeviceProfile.INSTANCE.get(getContext()).deviceType
+                    if (InvariantDeviceProfile.INSTANCE.get(getContext()).deviceType
                             == TYPE_MULTI_DISPLAY
                             || InvariantDeviceProfile.INSTANCE.get(getContext()).deviceType
                             == TYPE_TABLET) {
@@ -328,7 +324,7 @@ public class SettingsMisc extends CollapsingToolbarBaseActivity
                                 return true;
                             }
                     );
-                    return !info.isTablet(info.realBounds);
+                    return !info.isLargeScreen(info.realBounds);
                 case SUGGESTIONS_KEY:
                     // Show if Device Personalization Services is present.
                     return isDPSEnabled(getContext());

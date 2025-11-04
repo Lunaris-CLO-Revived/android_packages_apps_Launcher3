@@ -20,8 +20,13 @@ import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_NOSENSOR;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 import static android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
 
+import static android.util.DisplayMetrics.DENSITY_DEVICE_STABLE;
+
+import static com.android.launcher3.LauncherPrefs.ALLOW_ROTATION;
+import static com.android.launcher3.Utilities.dpiFromPx;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
+import static com.android.launcher3.util.window.WindowManagerProxy.MIN_TABLET_WIDTH;
 
 import android.os.Handler;
 import android.os.Message;
@@ -33,6 +38,9 @@ import androidx.annotation.WorkerThread;
 
 import com.android.launcher3.BaseActivity;
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.LauncherPrefChangeListener;
+import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.R;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.util.ContextTracker;
@@ -42,7 +50,27 @@ import com.android.launcher3.util.SafeCloseable;
 /**
  * Utility class to manage launcher rotation
  */
-public class RotationHelper implements DeviceProfile.OnDeviceProfileChangeListener {
+public class RotationHelper implements LauncherPrefChangeListener,
+        DeviceProfile.OnDeviceProfileChangeListener {
+
+    public static final String ALLOW_ROTATION_PREFERENCE_KEY = "pref_allowRotation";
+
+    /**
+     * Returns the default value of {@link #ALLOW_ROTATION_PREFERENCE_KEY} preference.
+     */
+    public static boolean getAllowRotationDefaultValue(Context context,
+            LauncherDisplayInfo info) {
+
+        if (context.getResources().getBoolean(R.bool.config_allowRotation)) {
+            return true;
+        }
+
+        // If the device's pixel density was scaled (usually via settings for A11y), use the
+        // original dimensions to determine if rotation is allowed of not.
+        float originalSmallestWidth = dpiFromPx(Math.min(info.currentSize.x, info.currentSize.y),
+                DENSITY_DEVICE_STABLE);
+        return originalSmallestWidth >= MIN_TABLET_WIDTH;
+    }
 
     public static final int REQUEST_NONE = 0;
     public static final int REQUEST_ROTATE = 1;
@@ -58,6 +86,7 @@ public class RotationHelper implements DeviceProfile.OnDeviceProfileChangeListen
 
     private boolean mIgnoreAutoRotateSettings;
     private boolean mForceAllowRotationForTesting;
+    private boolean mHomeRotationEnabled;
 
     /**
      * Rotation request made by
@@ -91,6 +120,22 @@ public class RotationHelper implements DeviceProfile.OnDeviceProfileChangeListen
         if (mDestroyed) return;
         // On large devices we do not handle auto-rotate differently.
         mIgnoreAutoRotateSettings = ignoreAutoRotateSettings;
+        if (!mIgnoreAutoRotateSettings) {
+            mHomeRotationEnabled = LauncherPrefs.get(mActivity).get(ALLOW_ROTATION);
+            LauncherPrefs.get(mActivity).addListener(this, ALLOW_ROTATION);
+        } else {
+            LauncherPrefs.get(mActivity).removeListener(this, ALLOW_ROTATION);
+        }
+    }
+
+    @Override
+    public void onPrefChanged(String s) {
+        if (mDestroyed || mIgnoreAutoRotateSettings) return;
+        boolean wasRotationEnabled = mHomeRotationEnabled;
+        mHomeRotationEnabled = LauncherPrefs.get(mActivity).get(ALLOW_ROTATION);
+        if (mHomeRotationEnabled != wasRotationEnabled) {
+            notifyChange();
+        }
     }
 
     /**
@@ -181,6 +226,7 @@ public class RotationHelper implements DeviceProfile.OnDeviceProfileChangeListen
             mDisplayInfoChangesSafeCloseable.close();
             mDisplayInfoChangesSafeCloseable = null;
         }
+        LauncherPrefs.get(mActivity).removeListener(this, ALLOW_ROTATION);
     }
 
     private void notifyChange() {
@@ -201,6 +247,7 @@ public class RotationHelper implements DeviceProfile.OnDeviceProfileChangeListen
             activityFlags = SCREEN_ORIENTATION_LOCKED;
         } else if (mIgnoreAutoRotateSettings
                 || mCurrentStateRequest == REQUEST_ROTATE
+                || mHomeRotationEnabled
                 || mForceAllowRotationForTesting
         ) {
             activityFlags = SCREEN_ORIENTATION_UNSPECIFIED;
@@ -238,9 +285,10 @@ public class RotationHelper implements DeviceProfile.OnDeviceProfileChangeListen
     public String toString() {
         return String.format("[mStateHandlerRequest=%d, mCurrentStateRequest=%d, "
                         + "mLastActivityFlags=%d, mIgnoreAutoRotateSettings=%b, "
-                        + "mForceAllowRotationForTesting=%b, mDestroyed=%b, mIsFixedLandscape=%b]",
+                        + "mHomeRotationEnabled=%b, mForceAllowRotationForTesting=%b,"
+                        + " mDestroyed=%b, mIsFixedLandscape=%b]",
                 mStateHandlerRequest, mCurrentStateRequest, mLastActivityFlags,
-                mIgnoreAutoRotateSettings, mForceAllowRotationForTesting,
+                mIgnoreAutoRotateSettings, mHomeRotationEnabled, mForceAllowRotationForTesting,
                 mDestroyed, mIsFixedLandscape);
     }
 }
