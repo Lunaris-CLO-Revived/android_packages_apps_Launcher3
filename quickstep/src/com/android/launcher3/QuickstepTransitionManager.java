@@ -2046,7 +2046,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         boolean playWorkspaceReveal = true;
         boolean skipAllAppsScale = false;
-
         if (Flags.fallbackRevealAnimation()) {
             if (mFallbackRevealAnimation != null) {
                 mFallbackRevealAnimation.cancelAnimations();
