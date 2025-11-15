@@ -76,8 +76,7 @@ data class DeviceProperties(
                 SettingsCache.INSTANCE.get(info.context)
                     .getIntValue(ENABLE_TASKBAR_URI, if (isLargeScreen) 1 else 0) != 0
             val taskbarOrBubbleBarOnPhones =
-                enableTaskbar ||
-                    (Flags.enableBubbleBar() && Flags.enableBubbleBarOnPhones())
+                Flags.enableBubbleBar() && Flags.enableBubbleBarOnPhones()
             return DeviceProperties(
                 windowX = windowX,
                 windowY = windowY,
@@ -96,7 +95,7 @@ data class DeviceProperties(
                 taskbarConfiguration =
                     TaskbarConfiguration(
                         isTaskbarPresent =
-                            (isLargeScreen ||
+                            (enableTaskbar ||
                                 (taskbarOrBubbleBarOnPhones &&
                                     deviceConfiguration.isGestureMode)) && isTaskbarDrawnInProcess
                     ),
