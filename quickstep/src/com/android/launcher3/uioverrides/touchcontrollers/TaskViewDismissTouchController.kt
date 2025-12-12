@@ -35,6 +35,7 @@ import com.android.launcher3.statemanager.StatefulContainer
 import com.android.launcher3.touch.SingleAxisSwipeDetector
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.android.launcher3.util.TouchController
+import com.android.launcher3.views.BaseDragLayer
 import com.android.mechanics.spec.Breakpoint
 import com.android.mechanics.spec.Breakpoint.Companion.maxLimit
 import com.android.mechanics.spec.Breakpoint.Companion.minLimit
@@ -96,6 +97,7 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
     private var canInterceptTouch = false
     private var isDismissing = false
     private var allowDetach = true
+    private var taskDragStartTranslationZ = 0f
 
     init {
         container.getStateManager().addStateListener(stateListener)
@@ -169,9 +171,7 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
             return false
         }
         val taskBeingDragged =
-            recentsView.taskViews.firstOrNull {
-                recentsView.isTaskViewVisible(it) && container.dragLayer.isEventOverView(it, ev)
-            }
+            recentsView.findTopMostTaskUnderEvent(container.dragLayer, ev)
                 // If event is not over a taskView, check if it would have been either over the
                 // currently dismissing task being dragged, or over where the next task will be.
                 ?: recentsView.taskViews.firstOrNull { taskView ->
@@ -247,10 +247,12 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
                 }
             }
 
+        // Bring the dragged task above neighbors during the gesture; restore in clearState().
+        taskDragStartTranslationZ = taskBeingDragged.translationZ
         // Add a tiny bit of translation Z, so that it draws on top of other views. This is relevant
         // (e.g.) when we dismiss a task by sliding it upward: if there is a row of icons above, we
         // want the dragged task to stay above all other views.
-        taskBeingDragged.translationZ = 0.1f
+        taskBeingDragged.translationZ = maxOf(taskDragStartTranslationZ, 0.1f)
     }
 
     private fun getBoundedDisplacement(boundedDisplacement: Float, maxDisplacement: Float): Float =
@@ -347,7 +349,11 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
     private fun clearState() {
         detector.finishedScrolling()
         detector.setDetectableScrollConditions(0, false)
-        taskBeingDragged?.resetViewTransforms()
+        taskBeingDragged?.let { task ->
+            task.resetViewTransforms()
+            task.translationZ = taskDragStartTranslationZ
+        }
+        taskDragStartTranslationZ = 0f
         taskBeingDragged = null
         springAnimation = null
         taskDragDisplacementValue = null
@@ -448,4 +454,30 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
 
         private const val MAGNETIC_DETACH_INTERPOLATION_FRACTION = 0.35f
     }
+}
+
+/**
+ * Returns the topmost TaskView under the event (prefers larger Z, then later draw order).
+ * This prevents dragging the wrong card when task views overlap.
+ */
+internal fun RecentsView<*, *>.findTopMostTaskUnderEvent(
+    dragLayer: BaseDragLayer,
+    ev: MotionEvent,
+): TaskView? {
+    var best: TaskView? = null
+    var bestZ = Float.NEGATIVE_INFINITY
+    var bestIndex = Int.MIN_VALUE
+    val eps = 1e-4f
+    for (taskView in taskViews) {
+        if (!isTaskViewVisible(taskView)) continue
+        if (!dragLayer.isEventOverView(taskView, ev)) continue
+        val z = taskView.z
+        val index = indexOfChild(taskView)
+        if (best == null || z > bestZ + eps || (abs(z - bestZ) <= eps && index > bestIndex)) {
+            best = taskView
+            bestZ = z
+            bestIndex = index
+        }
+    }
+    return best
 }
