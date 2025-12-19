@@ -130,6 +130,22 @@ constructor(
     ): IModelWriter =
         modelWriterFactory.create(verifyChanges, activity.cellPosMapper, UISurface(activity), owner)
 
+    /**
+     * Clears all items from the desktop container.
+     *
+     * @return true if any items were removed.
+     */
+    fun clearAllHomeScreenViewsByType(type: Int): Boolean {
+        val itemsToRemove = mBgDataModel.itemsIdMap.filter { it.container == type }
+        if (itemsToRemove.isEmpty()) {
+            return false
+        }
+        taskControllerProvider.get().getModelWriter()
+            .deleteItemsFromDatabase(itemsToRemove, "clear_home_screen")
+        forceReload("clear_home_screen")
+        return true
+    }
+
     /** Called when the model is destroyed */
     fun destroy() {
         mModelDestroyed = true
