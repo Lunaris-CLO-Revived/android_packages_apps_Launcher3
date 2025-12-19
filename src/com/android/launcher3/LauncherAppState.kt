@@ -17,6 +17,7 @@ package com.android.launcher3
 
 import android.content.Context
 import android.widget.Toast;
+import com.android.launcher3.LauncherSettings
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.icons.IconCache
 import com.android.launcher3.icons.ThirdPartyIconProvider
@@ -36,6 +37,22 @@ constructor(
     val invariantDeviceProfile: InvariantDeviceProfile,
     @Named("SAFE_MODE") val isSafeModeEnabled: Boolean,
 ) {
+
+    /**
+     * Clears all items from the home screen desktop container.
+     */
+    fun clearAllViewsFromHomeScreen() {
+        val removed = model.clearAllHomeScreenViewsByType(
+            LauncherSettings.Favorites.CONTAINER_DESKTOP
+        )
+        if (removed) {
+            Toast.makeText(
+                context,
+                R.string.home_screen_all_views_removed_msg,
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     companion object {
         @JvmField var needsRestart: Boolean = false
