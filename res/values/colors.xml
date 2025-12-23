@@ -283,4 +283,6 @@
     <color name="home_screen_files_folder_icon_color">@color/system_primary_light</color>
     <color name="primaryBackground">#ffffffff</color>
     <color name="primaryForeground">#ff000000</color>
+    <color name="recent_app_locked_bg_color">@android:color/system_neutral1_50</color>
+    <color name="recent_app_locked_icon_color">@android:color/system_neutral2_700</color>
 </resources>
