@@ -117,7 +117,20 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
                 LauncherPrefs.DRAWER_SCROLLBAR.getSharedPrefKey().equals(key)) {
             LauncherAppState.setNeedsRestart();
         }
+
+        if (LauncherPrefs.DRAWER_LIST.getSharedPrefKey().equals(key)) {
+            // Trigger a refresh of the app list without requiring a restart
+            // This will cause onAppsUpdated() to be called, which will recategorize apps
+            try {
+                LauncherAppState appState = LauncherAppState.getInstance(this);
+                appState.getModel().rebindCallbacks();
+            } catch (Exception e) {
+                // Fallback to restart if rebind fails
+                LauncherAppState.setNeedsRestart();
+            }
+        }
     }
+}
 
     private boolean startPreference(String fragment, Bundle args, String key) {
         if (getSupportFragmentManager().isStateSaved()) {
