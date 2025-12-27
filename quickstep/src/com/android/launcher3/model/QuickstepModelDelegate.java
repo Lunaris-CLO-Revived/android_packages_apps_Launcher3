@@ -52,8 +52,12 @@ import com.android.launcher3.model.data.CollectionInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.PredictedContainerInfo;
 import com.android.launcher3.model.data.WorkspaceData;
+import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.pm.UserCache;
+import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.IntSparseArrayMap;
+import com.android.launcher3.util.SafeCloseable;
+import com.android.launcher3.util.SimpleBroadcastReceiver;
 import com.android.quickstep.logging.SettingsChangeLogger;
 import com.android.quickstep.logging.StatsLogCompatManager;
 import com.android.quickstep.util.ContextualSearchStateManager;
@@ -87,6 +91,9 @@ public class QuickstepModelDelegate extends ModelDelegate {
     private final StatsManager mStatsManager;
 
     protected boolean mActive = true;
+    private SafeCloseable mDisplayInfoChangeListener;
+    private SimpleBroadcastReceiver mOverlayChangeReceiver;
+    private boolean mLastNightMode;
 
     @Inject
     public QuickstepModelDelegate(@ApplicationContext Context context,
@@ -164,6 +171,26 @@ public class QuickstepModelDelegate extends ModelDelegate {
             additionalSnapshotEvents(instanceId);
             prefs.put(LAST_SNAPSHOT_TIME_MILLIS, now);
         }
+
+        var displayListenable = DisplayController.INSTANCE.get(mContext).getListenable();
+        if (displayListenable != null) {
+            mLastNightMode = displayListenable.getValue().isNightModeActive();
+            mDisplayInfoChangeListener = displayListenable.forEach(MODEL_EXECUTOR, info -> {
+                if (info.isNightModeActive() != mLastNightMode) {
+                    mLastNightMode = info.isNightModeActive();
+                    Log.d(TAG, "onDisplayInfoChanged nightMode=" + mLastNightMode);
+                    LauncherAppState.getInstance(mContext).getIconCache().clearDb();
+                    mModel.forceReload();
+                }
+            });
+        }
+        mOverlayChangeReceiver = new SimpleBroadcastReceiver(mContext, MODEL_EXECUTOR, intent -> {
+            Log.d(TAG, "Overlay changed, clearing icon cache");
+            LauncherAppState.getInstance(mContext).getIconCache().clearDb();
+            mModel.forceReload();
+        });
+        mOverlayChangeReceiver.register(SimpleBroadcastReceiver.Companion.packageFilter(
+                "android", "android.intent.action.OVERLAY_CHANGED"));
 
         registerSnapshotLoggingCallback();
     }
@@ -250,6 +277,14 @@ public class QuickstepModelDelegate extends ModelDelegate {
             } catch (RuntimeException e) {
                 Log.e(TAG, "Failed to unregister snapshot logging callback with StatsManager", e);
             }
+        }
+        if (mDisplayInfoChangeListener != null) {
+            mDisplayInfoChangeListener.close();
+            mDisplayInfoChangeListener = null;
+        }
+        if (mOverlayChangeReceiver != null) {
+            mOverlayChangeReceiver.close();
+            mOverlayChangeReceiver = null;
         }
         destroyPredictors();
     }
