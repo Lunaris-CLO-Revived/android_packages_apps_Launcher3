@@ -534,7 +534,8 @@ public class TouchInteractionHandler extends ContextWrapper {
         final int action = event.getActionMasked();
         // Note this will create a new consumer every mouse click, as after ACTION_UP from the click
         // an ACTION_HOVER_ENTER will fire as well.
-        boolean isHoverActionWithoutConsumer = isHoverActionWithoutConsumer(event);
+        // Pass tac to avoid duplicate getTaskbarForDisplay call
+        boolean isHoverActionWithoutConsumer = isHoverActionWithoutConsumer(event, tac);
 
         TaskAnimationManager taskAnimationManager = mTaskAnimationManagerRepository.get(displayId);
         if (taskAnimationManager == null) {
@@ -723,13 +724,15 @@ public class TouchInteractionHandler extends ContextWrapper {
         traceToken.close();
     }
 
-    private boolean isHoverActionWithoutConsumer(MotionEvent event) {
+    private boolean isHoverActionWithoutConsumer(MotionEvent event, TaskbarActivityContext tac) {
         // Only process these events when taskbar is present.
+        // tac is passed in to avoid duplicate getTaskbarForDisplay call
+        if (tac == null) {
+            return false;
+        }
         int displayId = event.getDisplayId();
-        TaskbarActivityContext tac = mTaskbarManager.getTaskbarForDisplay(displayId);
         InputResource inputResource = getInputResource(displayId);
-        boolean isTaskbarPresent = tac != null
-                && tac.getDeviceProfile()
+        boolean isTaskbarPresent = tac.getDeviceProfile()
                 .getDeviceProperties()
                 .getTaskbarConfiguration()
                 .isTaskbarPresent()
