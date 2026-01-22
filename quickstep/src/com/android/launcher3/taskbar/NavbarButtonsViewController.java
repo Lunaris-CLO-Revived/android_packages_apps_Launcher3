@@ -74,11 +74,9 @@ import android.graphics.RectF;
 import android.graphics.Region;
 import android.graphics.Region.Op;
 import android.graphics.drawable.Drawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.SystemProperties;
-import android.provider.Settings;
 import android.util.Property;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -113,8 +111,6 @@ import com.android.launcher3.util.DimensionUtils;
 import com.android.launcher3.util.LockedUserState;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
 import com.android.launcher3.util.MultiValueAlpha;
-import com.android.launcher3.util.SafeCloseable;
-import com.android.launcher3.util.SettingsCache;
 import com.android.launcher3.util.TouchController;
 import com.android.launcher3.util.window.WindowManagerProxy;
 import com.android.launcher3.views.BaseDragLayer;
@@ -244,9 +240,6 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
 
     private final Rect mFloatingRotationButtonBounds = new Rect();
 
-    private final Uri mButtonOrderChangedUri = Settings.Secure.getUriFor(
-            Settings.Secure.NAVIGATIONBAR_KEY_ORDER);
-
     // Initialized in init.
     private TaskbarControllers mControllers;
     private boolean mIsImeRenderingNavButtons;
@@ -274,8 +267,6 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
     private @BarTransitions.TransitionMode int mTransitionMode;
 
     private final Runnable mAutoDim = () -> mTaskbarTransitions.setAutoDim(true);
-
-    private @Nullable SafeCloseable mSettingCacheSafeCloseable;
 
     private final boolean mIsUserUnlocked;
 
@@ -557,17 +548,6 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         mSpace.setOnClickListener(view -> navButtonController.onButtonClick(BUTTON_SPACE, view));
         mSpace.setOnLongClickListener(view ->
                 navButtonController.onButtonLongClick(BUTTON_SPACE, view));
-
-        mSettingCacheSafeCloseable = SettingsCache.INSTANCE.get(mContext)
-                .getListenableRef(mButtonOrderChangedUri).forEach(
-                        getTaskbarUiThread(), (isEnabled) -> {
-                            getLayoutterForCurrentState().layoutButtons(
-                                    mContext,
-                                    isA11yButtonPersistent(),
-                                    isA11yButtonVisible(),
-                                    isMoreOptionsButtonVisible());
-                            return null;
-                        });
     }
 
     private void notifyRecentsButtonPosition() {
@@ -1228,11 +1208,6 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
             mFloatingRotationButton.hide();
             mFloatingRotationButton = null;
         }
-        if (mSettingCacheSafeCloseable != null) {
-            mSettingCacheSafeCloseable.close();
-            mSettingCacheSafeCloseable = null;
-        }
-
         moveNavButtonsBackToTaskbarWindow();
         mNavButtonContainer.removeAllViews();
         mEndContextualContainer.removeAllViews();

@@ -149,6 +149,9 @@ public class TaskbarManagerImpl {
     public static final Uri FORCE_SHOW_NAVBAR_URI = LineageSettings.System.getUriFor(
             LineageSettings.System.FORCE_SHOW_NAVBAR);
 
+    public static final Uri NAVIGATIONBAR_KEY_ORDER_URI = Settings.Secure.getUriFor(
+            Settings.Secure.NAVIGATIONBAR_KEY_ORDER);
+
     private final Context mBaseContext;
     private final int mPrimaryDisplayId;
     private final TaskbarNavButtonCallbacks mNavCallbacks;
@@ -373,6 +376,16 @@ public class TaskbarManagerImpl {
                     }
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), forceShowNavbarSafeCloseable);
+
+        AtomicBoolean initialNavigationBarKeyOrder = new AtomicBoolean(true);
+        var navigationBarKeyOrderSafeCloseable =
+                settingsCache.getListenableRef(NAVIGATIONBAR_KEY_ORDER_URI)
+                        .forEach(getTaskbarUiThread(), v -> {
+                            if (!initialNavigationBarKeyOrder.getAndSet(false)) {
+                                System.exit(0);
+                            }
+                        });
+        cleanupTasks.addCloseable(getTaskbarUiThread(), navigationBarKeyOrderSafeCloseable);
 
         var enableNavbarHintSafeCloseable = settingsCache.getListenableRef(NAVIGATION_BAR_HINT_URI)
                 .forEach(getTaskbarUiThread(),
