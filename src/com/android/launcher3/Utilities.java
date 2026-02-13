@@ -151,6 +151,7 @@ public final class Utilities {
     public static final String KEY_ALLAPPS_SUGGESTIONS = "pref_allapps_suggestions";
     public static final String KEY_FONT_SIZE = "pref_font_size";
     public static final String KEY_ICON_SIZE = "pref_icon_size";
+    public static final String GEMINI_PACKAGE = "com.google.android.apps.bard";
     public static final String LENS_ACTIVITY = "com.google.android.apps.search.lens.LensExportedActivity";
     public static final String LENS_URI = "google://lens";
     public static final String LENS_SHARE_ACTIVITY = "com.google.android.apps.search.lens.LensShareEntryPointActivity";
@@ -994,6 +995,18 @@ public final class Utilities {
     public static boolean showAllappsSuggestions(Context context) {
         SharedPreferences prefs = LauncherPrefs.getPrefs(context.getApplicationContext());
         return prefs.getBoolean(KEY_ALLAPPS_SUGGESTIONS, true);
+    }
+
+    public static boolean isPackageInstalled(Context context, String pkg) {
+        try {
+            return context.getPackageManager().getApplicationInfo(pkg, 0).enabled;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static boolean isGSAEnabled(Context context) {
+        return isPackageInstalled(context, GSA_PACKAGE);
     }
 
     public static boolean showQSB(Context context) {
