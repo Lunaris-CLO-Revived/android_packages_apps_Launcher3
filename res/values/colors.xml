@@ -281,4 +281,6 @@
 
     <!-- Home screen files -->
     <color name="home_screen_files_folder_icon_color">@color/system_primary_light</color>
+    <color name="primaryBackground">#ffffffff</color>
+    <color name="primaryForeground">#ff000000</color>
 </resources>
