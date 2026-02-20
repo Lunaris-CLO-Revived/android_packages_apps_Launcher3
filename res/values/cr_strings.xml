@@ -53,6 +53,9 @@
     <!-- Settings message explaining when the -1 screen is available on an RTL device. [CHAR LIMIT=100] -->
 
     <!-- All apps themed icons -->
+    <!-- All apps icon customizations -->
+    <string name="pref_icon_customization_title">Use icon customizations in drawer</string>
+    <string name="pref_icon_customization_summary">Follow icon customizations used on home screen</string>
 
     <!-- Pause apps shortcut -->
     <string name="pause">Pause</string>
