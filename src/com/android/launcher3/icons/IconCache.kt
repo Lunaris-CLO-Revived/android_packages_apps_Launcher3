@@ -590,8 +590,18 @@ constructor(
     }
 
     @Synchronized
-    private fun getBadgedIcon(bitmap: BitmapInfo?, user: UserHandle): BitmapInfo =
-        bitmap?.withFlags(getUserFlagOpLocked(user)) ?: getDefaultIcon(user)
+    private fun getBadgedIcon(bitmap: BitmapInfo?, user: UserHandle): BitmapInfo {
+        if (bitmap == null) {
+            return getDefaultIcon(user)
+        }
+        val userFlagOp = getUserFlagOpLocked(user)
+        val currentFlags = bitmap.flags
+        // Skip creating a new bitmap since identical
+        if (currentFlags == userFlagOp.apply(currentFlags)) {
+            return bitmap
+        }
+        return bitmap.withFlags(userFlagOp)
+    }
 
     private fun applyCacheEntry(entry: CacheEntry, info: ItemInfoWithIcon) {
         info.title = Utilities.trim(entry.title)
