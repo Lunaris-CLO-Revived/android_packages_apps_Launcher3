@@ -29,6 +29,7 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -160,12 +161,15 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
+    private boolean mIsNewStyle;
     private ImageButton mSplitButton;
     /**
      * The "save app pair" button. Currently this is the only button that is not contained in
      * mActionButtons, since it is the sole button that appears for a grouped task.
      */
     private ImageButton mSaveAppPairButton;
+    private Button mSplitButtonLegacy;
+    private Button mSaveAppPairButtonLegacy;
 
     @ActionsHiddenFlags
     private int mHiddenFlags;
@@ -206,6 +210,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     public OverviewActionsView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr, 0);
         mPrefs = LauncherPrefs.getPrefs(context);
+        mIsNewStyle = LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(context);
         mScreenshot = mPrefs.getBoolean(KEY_RECENTS_SCREENSHOT, true);
         mClearAll = mPrefs.getBoolean(KEY_RECENTS_CLEAR_ALL, true);
         mLens = mPrefs.getBoolean(KEY_RECENTS_LENS, true);
@@ -254,11 +259,18 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // These will take up the same space on the screen and alternate visibility as needed.
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
-        mSaveAppPairButton = findViewById(R.id.action_save_app_pair);
-        // Initialize a list to hold alphas for mActionButtons and any group action buttons.
-        mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
-        mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
-                new MultiValueAlpha(mSaveAppPairButton, NUM_ALPHAS);
+        if (mIsNewStyle) {
+            mSaveAppPairButton = findViewById(R.id.action_save_app_pair);
+            mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
+            mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
+                    new MultiValueAlpha(mSaveAppPairButton, NUM_ALPHAS);
+        } else {
+            mSaveAppPairButtonLegacy = findViewById(R.id.action_save_app_pair);
+            TypefaceUtils.setTypeface(mSaveAppPairButtonLegacy, FontFamily.GSF_LABEL_LARGE);
+            mMultiValueAlphas[ACTIONS_ALPHAS] = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
+            mMultiValueAlphas[GROUP_ACTIONS_ALPHAS] =
+                    new MultiValueAlpha(mSaveAppPairButtonLegacy, NUM_ALPHAS);
+        }
         Arrays.stream(mMultiValueAlphas).forEach(a -> a.setUpdateVisibility(true));
         // To control alpha simultaneously on mActionButtons and any group action buttons, we set up
         // an AnimatedFloat for each alpha property.
@@ -274,34 +286,47 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // The screenshot button is implemented as a Button in launcher3 and NexusLauncher, but is
         // an ImageButton in go launcher (does not share a common class with Button). Take care when
         // casting this.
-        mSplitButton = findViewById(R.id.action_split);
-        mSplitButton.setOnClickListener(this);
-        mSaveAppPairButton.setOnClickListener(this);
         updateVisibilities();
     }
 
     private void updateVisibilities() {
         View screenshotButton = findViewById(R.id.action_screenshot);
-        View screenshotButtonSpace = findViewById(R.id.action_screenshot_space);
+        View screenshotButtonSpace = mIsNewStyle ? findViewById(R.id.action_screenshot_space) : null;
         screenshotButton.setOnClickListener(this);
         screenshotButton.setVisibility(mScreenshot ? VISIBLE : GONE);
-        screenshotButtonSpace.setVisibility(mScreenshot ? VISIBLE : GONE);
+        if (screenshotButtonSpace != null) {
+            screenshotButtonSpace.setVisibility(mScreenshot ? VISIBLE : GONE);
+        }
 
         LauncherApps launcherApps = getContext().getSystemService(LauncherApps.class);
         boolean isGSAEnabled = launcherApps != null
                 && launcherApps.isPackageEnabled(Utilities.GSA_PACKAGE, Process.myUserHandle());
 
+        if (mIsNewStyle) {
+            mSplitButton = findViewById(R.id.action_split);
+            mSplitButton.setOnClickListener(this);
+            mSaveAppPairButton.setOnClickListener(this);
+        } else {
+            mSplitButtonLegacy = findViewById(R.id.action_split);
+            mSplitButtonLegacy.setOnClickListener(this);
+            mSaveAppPairButtonLegacy.setOnClickListener(this);
+        }
+
         View lensButton = findViewById(R.id.action_lens);
-        View lensButtonSpace = findViewById(R.id.action_lens_space);
+        View lensButtonSpace = mIsNewStyle ? findViewById(R.id.action_lens_space) : null;
         lensButton.setOnClickListener(this);
         lensButton.setVisibility(mLens && isGSAEnabled ? VISIBLE : GONE);
-        lensButtonSpace.setVisibility(mLens && isGSAEnabled ? VISIBLE : GONE);
+        if (lensButtonSpace != null) {
+            lensButtonSpace.setVisibility(mLens && isGSAEnabled ? VISIBLE : GONE);
+        }
 
         View clearAllButton = findViewById(R.id.action_clear_all);
-        View clearAllButtonSpace = findViewById(R.id.clear_all_container);
+        View clearAllButtonSpace = mIsNewStyle ? findViewById(R.id.clear_all_container) : null;
         clearAllButton.setOnClickListener(this);
         clearAllButton.setVisibility(mClearAll ? VISIBLE : GONE);
-        clearAllButtonSpace.setVisibility(mClearAll ? VISIBLE : GONE);
+        if (clearAllButtonSpace != null) {
+            clearAllButtonSpace.setVisibility(mClearAll ? VISIBLE : GONE);
+        }
     }
 
     private void performMemoryBoost() {
@@ -503,19 +528,21 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      * @param flag   The flag to update.
      * @param enable Whether to enable the hidden flag: True will cause view to be hidden.
      */
-    void updateSplitButtonHiddenFlags(@SplitButtonHiddenFlags int flag,
-            boolean enable) {
-        if (mSplitButton == null) return;
+    void updateSplitButtonHiddenFlags(@SplitButtonHiddenFlags int flag, boolean enable) {
+        View splitButton = mIsNewStyle ? mSplitButton : mSplitButtonLegacy;
+        if (splitButton == null) return;
         if (enable) {
             mSplitButtonHiddenFlags |= flag;
         } else {
             mSplitButtonHiddenFlags &= ~flag;
         }
         int desiredVisibility = mSplitButtonHiddenFlags == 0 ? VISIBLE : GONE;
-        if (mSplitButton.getVisibility() != desiredVisibility) {
-            View splitButtonSpace = findViewById(R.id.action_split_space);
-            mSplitButton.setVisibility(desiredVisibility);
-            splitButtonSpace.setVisibility(desiredVisibility);
+        if (splitButton.getVisibility() != desiredVisibility) {
+            splitButton.setVisibility(desiredVisibility);
+            if (mIsNewStyle) {
+                View splitButtonSpace = findViewById(R.id.action_split_space);
+                if (splitButtonSpace != null) splitButtonSpace.setVisibility(desiredVisibility);
+            }
             mActionButtons.requestLayout();
         }
     }
@@ -545,7 +572,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
      */
     public boolean areActionsButtonsVisible() {
         return mActionButtons.getVisibility() == View.VISIBLE
-                || mSaveAppPairButton.getVisibility() == View.VISIBLE;
+                || (mIsNewStyle ? mSaveAppPairButton : mSaveAppPairButtonLegacy).getVisibility() == View.VISIBLE;
     }
 
     /**
@@ -559,7 +586,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Updates vertical margins for different navigation mode or configuration changes. */
     public void updateVerticalMargin(NavigationMode mode) {
         updateActionBarPosition(mActionButtons);
-        updateActionBarPosition(mSaveAppPairButton);
+        updateActionBarPosition(mIsNewStyle ? mSaveAppPairButton : mSaveAppPairButtonLegacy);
     }
 
     /** Positions actions buttons according to device settings and insets. */
@@ -604,18 +631,35 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
         requestLayout();
 
-        if (mSplitButton != null) {
-            int splitIconRes = dp.getSysuiProfile().isLeftRightSplit()
-                    ? R.drawable.ic_split_horizontal
-                    : R.drawable.ic_split_vertical;
-            mSplitButton.setImageResource(splitIconRes);
-        }
+        if (mIsNewStyle) {
+            if (mSplitButton != null) {
+                int splitIconRes = dp.getSysuiProfile().isLeftRightSplit()
+                        ? R.drawable.ic_split_horizontal
+                        : R.drawable.ic_split_vertical;
+                mSplitButton.setImageResource(splitIconRes);
+            }
 
-        if (mSaveAppPairButton != null) {
-            int appPairIconRes = dp.getSysuiProfile().isLeftRightSplit()
-                    ? R.drawable.ic_save_app_pair_left_right
-                    : R.drawable.ic_save_app_pair_up_down;
-            mSaveAppPairButton.setImageResource(appPairIconRes);
+            if (mSaveAppPairButton != null) {
+                int appPairIconRes = dp.getSysuiProfile().isLeftRightSplit()
+                        ? R.drawable.ic_save_app_pair_left_right
+                        : R.drawable.ic_save_app_pair_up_down;
+                mSaveAppPairButton.setImageResource(appPairIconRes);
+            }
+        } else {
+            if (mSplitButtonLegacy != null) {
+                mSplitButtonLegacy.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                        dp.getSysuiProfile().isLeftRightSplit()
+                                ? R.drawable.ic_split_horizontal
+                                : R.drawable.ic_split_vertical,
+                        0, 0, 0);
+            }
+            if (mSaveAppPairButtonLegacy != null) {
+                mSaveAppPairButtonLegacy.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                        dp.getSysuiProfile().isLeftRightSplit()
+                                ? R.drawable.ic_save_app_pair_left_right
+                                : R.drawable.ic_save_app_pair_up_down,
+                        0, 0, 0);
+            }
         }
     }
 }
