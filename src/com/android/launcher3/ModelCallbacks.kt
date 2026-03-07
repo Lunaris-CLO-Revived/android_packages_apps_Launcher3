@@ -239,7 +239,10 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         flags: Int,
         packageUserKeytoUidMap: Map<PackageUserKey, Int>,
     ) {
-        if (useModelRepositoryBinding()) return
+        if (useModelRepositoryBinding()) {
+            launcher.syncWorkspaceForIosStyle()
+            return
+        }
         Preconditions.assertUIThread()
         val hadWorkApps = launcher.appsView.shouldShowTabs()
         launcher.activityComponent.appsStore.setApps(apps, flags, packageUserKeytoUidMap)
@@ -251,6 +254,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
             launcher.stateManager.goToState(LauncherState.NORMAL)
         }
         Trace.endAsyncSection(TraceEvents.DISPLAY_ALL_APPS_TRACE_METHOD_NAME, SINGLE_TRACE_COOKIE)
+        launcher.syncWorkspaceForIosStyle()
     }
 
     override fun bindIncrementalDownloadProgressUpdated(app: AppInfo) {

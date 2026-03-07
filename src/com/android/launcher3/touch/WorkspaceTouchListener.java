@@ -144,7 +144,8 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
             mLongPressState = STATE_COMPLETED;
         }
 
-        boolean isInAllAppsBottomSheet = mLauncher.isInState(ALL_APPS);
+        boolean isInAllAppsBottomSheet = mLauncher.isInState(ALL_APPS)
+                && mLauncher.getDeviceProfile().shouldShowAllAppsOnSheet(mLauncher);
 
         final boolean result;
         if (mLongPressState == STATE_COMPLETED) {

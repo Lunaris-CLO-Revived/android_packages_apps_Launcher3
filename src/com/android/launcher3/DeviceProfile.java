@@ -59,6 +59,7 @@ import com.android.launcher3.deviceprofile.WorkspaceProfile;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.responsive.CalculatedCellSpec;
 import com.android.launcher3.responsive.CalculatedHotseatSpec;
@@ -612,6 +613,17 @@ public class DeviceProfile {
                 mDeviceProperties.getTaskbarConfiguration().isTaskbarPresent(),
                 mDisplayOptionSpec
         );
+    }
+
+    /** Whether All Apps should be presented on a bottom sheet. */
+    public boolean shouldShowAllAppsOnSheet(Context context) {
+        if (context != null) {
+            String style = AppDrawerStyle.get(context);
+            if (AppDrawerStyle.isVerticalPaged(style) || AppDrawerStyle.isFullscreen(style)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public FolderProfile updateAvailableFolderCellDimensions(Resources res, Context context) {
