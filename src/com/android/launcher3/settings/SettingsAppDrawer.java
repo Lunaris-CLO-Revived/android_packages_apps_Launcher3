@@ -50,6 +50,7 @@ import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.util.Executors;
 import com.android.launcher3.util.SettingsCache;
@@ -114,9 +115,9 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
-        if (LauncherPrefs.DRAWER_SEARCH.getSharedPrefKey().equals(key) ||
-                LauncherPrefs.ALL_APPS_SEARCH_PLACEMENT.getSharedPrefKey().equals(key) ||
+        if (LauncherPrefs.ALL_APPS_SEARCH_PLACEMENT.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.ALL_APPS_DARK_TEXT.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.APP_DRAWER_STYLE.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DRAWER_SCROLLBAR.getSharedPrefKey().equals(key)) {
             LauncherAppState.setNeedsRestart();
         }
@@ -189,8 +190,10 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
 
         private static final String KEY_SEARCH_PLACEMENT = "pref_allapps_search_placement";
         private static final String KEY_OPEN_KEYBOARD = "pref_drawer_open_keyboard";
+        private static final String KEY_APP_DRAWER_STYLE = "pref_app_drawer_style";
 
         private ListPreference mSearchPlacementPref;
+        private ListPreference mDrawerStylePref;
         private Preference mOpenKeyboardPref;
 
         @Override
@@ -213,8 +216,10 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
             PreferenceScreen screen = getPreferenceScreen();
 
             mSearchPlacementPref = screen.findPreference(KEY_SEARCH_PLACEMENT);
+            mDrawerStylePref = screen.findPreference(KEY_APP_DRAWER_STYLE);
             mOpenKeyboardPref = screen.findPreference(KEY_OPEN_KEYBOARD);
             updateOpenKeyboardEnabled();
+            updateDrawerStyleSummary();
 
             // If the target preference is not in the current preference screen, find the parent
             // preference screen that contains the target preference and set it as the preference
@@ -324,15 +329,27 @@ public class SettingsAppDrawer extends CollapsingToolbarBaseActivity
 
         @Override
         public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-            if (KEY_SEARCH_PLACEMENT.equals(key)) {
+            if (KEY_SEARCH_PLACEMENT.equals(key) || KEY_APP_DRAWER_STYLE.equals(key)) {
                 updateOpenKeyboardEnabled();
+                updateDrawerStyleSummary();
             }
         }
 
         private void updateOpenKeyboardEnabled() {
             if (mOpenKeyboardPref == null || mSearchPlacementPref == null) return;
-            mOpenKeyboardPref.setEnabled(!"hidden".equals(mSearchPlacementPref.getValue()));
-       }
+            boolean searchVisible = !"hidden".equals(mSearchPlacementPref.getValue());
+            String style = mDrawerStylePref == null
+                    ? AppDrawerStyle.NORMAL : mDrawerStylePref.getValue();
+            mOpenKeyboardPref.setEnabled(searchVisible && !AppDrawerStyle.isIos(style));
+        }
+
+        private void updateDrawerStyleSummary() {
+            if (mDrawerStylePref == null) {
+                return;
+            }
+            String style = mDrawerStylePref.getValue();
+            mDrawerStylePref.setSummary(mDrawerStylePref.getEntry());
+        }
 
         @Override
         public void onSettingsChanged(boolean isEnabled) {

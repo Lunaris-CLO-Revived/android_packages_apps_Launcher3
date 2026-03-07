@@ -25,6 +25,9 @@ import android.os.UserHandle;
 import androidx.annotation.NonNull;
 
 import com.android.launcher3.LauncherModel.ModelUpdateTask;
+import com.android.launcher3.LauncherSettings;
+import com.android.launcher3.allapps.AppDrawerStyle;
+import com.android.launcher3.icons.IconCache;
 import com.android.launcher3.logging.FileLog;
 import com.android.launcher3.model.AllAppsList;
 import com.android.launcher3.model.BgDataModel;
@@ -101,7 +104,8 @@ public class AddWorkspaceItemsTask implements ModelUpdateTask {
                     }
 
                     // b/139663018 Short-circuit this logic if the icon is a system app
-                    if (new ApplicationInfoWrapper(context, targetPackage, item.user).isSystem()) {
+                    if (!AppDrawerStyle.isIos(AppDrawerStyle.get(context))
+                            && new ApplicationInfoWrapper(context, targetPackage, item.user).isSystem()) {
                         continue;
                     }
 
