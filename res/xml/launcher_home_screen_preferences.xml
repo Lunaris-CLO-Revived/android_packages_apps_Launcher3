@@ -236,6 +236,14 @@
         android:title="@string/search_bar_category_title">
 
         <SwitchPreferenceCompat
+            android:key="pref_qsb_style_google"
+            android:title="@string/qsb_style_google_title"
+            android:summary="@string/qsb_style_google_summary"
+            android:defaultValue="false"
+            android:dependency="pref_dock_search"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
             android:key="pref_dock_search"
             android:title="@string/dock_search_title"
             android:summary="@string/dock_search_summary"
