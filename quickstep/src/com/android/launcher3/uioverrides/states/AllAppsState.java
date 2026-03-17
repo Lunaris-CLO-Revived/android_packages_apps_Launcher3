@@ -19,6 +19,7 @@ import static com.android.launcher3.Utilities.shouldReduceWorkspaceBlurUsage;
 import static com.android.launcher3.logging.StatsLogManager.LAUNCHER_STATE_ALLAPPS;
 
 import android.graphics.Color;
+import android.app.ActivityThread;
 
 import androidx.core.graphics.ColorUtils;
 
@@ -31,6 +32,7 @@ import com.android.launcher3.LauncherState;
 import com.android.launcher3.LauncherUiState;
 import com.android.launcher3.R;
 import com.android.launcher3.util.Themes;
+import com.android.launcher3.allapps.AppDrawerStyle;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.ScrimColors;
 import com.android.systemui.shared.system.InteractionJankMonitorWrapper;
@@ -139,9 +141,34 @@ public class AllAppsState extends LauncherState {
     }
 
     @Override
+    public PageAlphaProvider getWorkspacePageAlphaProvider(Launcher launcher) {
+        PageAlphaProvider superPageAlphaProvider = super.getWorkspacePageAlphaProvider(launcher);
+        return new PageAlphaProvider(DECELERATE_2) {
+            @Override
+            public float getPageAlpha(int pageIndex) {
+                return isWorkspaceVisible(launcher, launcher.getDeviceProfile())
+                        ? superPageAlphaProvider.getPageAlpha(pageIndex)
+                        : 0;
+            }
+        };
+    }
+
+    @Override
     public int getVisibleElements(LauncherUiState launcherUiState) {
-        return Flags.allAppsSurface() ? HOTSEAT_ICONS
-                : ALL_APPS_CONTENT | FLOATING_SEARCH_BAR | HOTSEAT_ICONS;
+        int elements = Flags.allAppsSurface() ? 0 : (ALL_APPS_CONTENT | FLOATING_SEARCH_BAR);
+        Context context = ActivityThread.currentApplication();
+        if (isWorkspaceVisible(context, launcherUiState.getDeviceProfileRef().getValue())) {
+            elements |= HOTSEAT_ICONS;
+        }
+        return elements;
+    }
+
+    private static boolean isWorkspaceVisible(Context context, DeviceProfile deviceProfile) {
+        if (context != null) {
+            String style = AppDrawerStyle.get(context);
+            return !AppDrawerStyle.isFullscreen(style) && !AppDrawerStyle.isVerticalPaged(style);
+        }
+        return deviceProfile.getDeviceProperties().isTablet();
     }
 
     @Override
