@@ -978,15 +978,36 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (!mActivityContext.getDeviceProfile().shouldShowAllAppsOnSheet(getContext())) {
             return getScrimColor();
         }
-        return isBackgroundBlurEnabled()
-                ? mBottomSheetBackgroundColorOverBlur
-                : mBottomSheetBackgroundColorBlurFallback;
+        return getBottomSheetBackgroundColor();
     }
 
     private int getScrimColor() {
+        int color;
+        if (LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.get(mContext)) {
+            color = Utilities.isDarkTheme(mContext)
+                    ? LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_DARK.get(mContext)
+                    : LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_LIGHT.get(mContext);
+        } else {
+            color = Themes.getAttrColor(mContext, R.attr.allAppsScrimColor);
+        }
         return ColorUtils.setAlphaComponent(
-                Themes.getAttrColor(mContext, R.attr.allAppsScrimColor),
+                color,
                 LauncherPrefs.APP_DRAWER_OPACITY.get(mContext) * 255 / 100);
+    }
+
+    int getBottomSheetBackgroundColor() {
+        int bgColor;
+        if (LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.get(mContext)) {
+            bgColor = Utilities.isDarkTheme(mContext)
+                    ? LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_DARK.get(mContext)
+                    : LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_LIGHT.get(mContext);
+        } else {
+            bgColor = isBackgroundBlurEnabled()
+                    ? mBottomSheetBackgroundColorOverBlur
+                    : mBottomSheetBackgroundColorBlurFallback;
+        }
+        return ColorUtils.setAlphaComponent(
+                bgColor, LauncherPrefs.APP_DRAWER_OPACITY.get(mContext) * 255 / 100);
     }
 
     boolean isBackgroundBlurEnabled() {
