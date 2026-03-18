@@ -173,9 +173,14 @@ public class AllAppsState extends LauncherState {
             // No scrim.
             return super.getWorkspaceScrimColor(launcher);
         }
-        int backgroundColor = ColorUtils.setAlphaComponent(
-                Themes.getAttrColor(launcher, R.attr.allAppsScrimColor),
+        int backgroundColor = LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_ENABLED.get(launcher)
+                ? (com.android.launcher3.Utilities.isDarkTheme(launcher)
+                        ? LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_DARK.get(launcher)
+                        : LauncherPrefs.APP_DRAWER_CUSTOM_COLOR_LIGHT.get(launcher))
+                : Themes.getAttrColor(launcher, R.attr.allAppsScrimColor);
+        int scrimColor = ColorUtils.setAlphaComponent(
+                backgroundColor,
                 LauncherPrefs.APP_DRAWER_OPACITY.get(launcher) * 255 / 100);
-        return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
+        return new ScrimColors(scrimColor, /* foregroundColor */ Color.TRANSPARENT);
     }
 }
