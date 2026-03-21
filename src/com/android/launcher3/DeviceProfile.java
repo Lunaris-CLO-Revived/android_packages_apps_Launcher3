@@ -245,7 +245,7 @@ public class DeviceProfile {
 
         final Resources res = context.getResources();
 
-        overviewProfile = OverviewProfile.Factory.createOverviewProfile(res);
+        overviewProfile = OverviewProfile.Factory.createOverviewProfile(res, context);
 
         mMetrics = res.getDisplayMetrics();
 
