@@ -36,8 +36,12 @@ import android.graphics.Outline;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewOutlineProvider;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 
 import androidx.annotation.AnyThread;
 import androidx.annotation.Nullable;
@@ -79,7 +83,11 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     public static final int ALPHA_INDEX_NUDGED = 4;
     public static final int ALPHA_INDEX_ALL_SET_TRANSITION = 5;
     public static final int ALPHA_INDEX_CUEBAR_HIDDEN = 6;
-    private static final int NUM_ALPHA_CHANNELS = 7;
+    public static final int ALPHA_INDEX_AUTO_HIDE = 7;
+    private static final int NUM_ALPHA_CHANNELS = 8;
+    private static final long AUTO_HIDE_TIMEOUT_MS = 4500;
+    private static final long AUTO_HIDE_FADE_DURATION_MS = 750;
+    private static final long AUTO_HIDE_FADE_IN_DURATION_MS = 150;
 
     // Values for long press animations, picked to most closely match navbar spec.
     private static final float SCALE_TOUCH_ANIMATION_SHRINK = 0.85f;
@@ -127,6 +135,9 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     private float mTranslationYForSwipe;
     private float mTranslationYForStash;
     private TaskStackChangeListener mTaskStackChangeListener;
+    private final Runnable mAutoHideHandleRunnable;
+    @Nullable
+    private ValueAnimator mAutoHideFadeAnimator;
 
     // Burn-in protection
     private Timer mBurnInTimer;
@@ -147,6 +158,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         mStashedHandleView = stashedHandleView;
         mTaskbarStashedHandleAlpha = new MultiValueAlpha(mStashedHandleView, NUM_ALPHA_CHANNELS);
         mTaskbarStashedHandleAlpha.setUpdateVisibility(true);
+        mAutoHideHandleRunnable = this::fadeOutStashedHandle;
         mStashedHandleView.updateHandleColor(
                 mPrefs.get(STASHED_HANDLE_REGION_IS_DARK), false /* animate */);
         final Resources resources = activity.getResources();
@@ -257,7 +269,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         if (activity.isPrimaryDisplay()) {
             initRegionSampler();
         }
-        if (activity.isPhoneGestureNavMode()) {
+        if (!activity.isThreeButtonNav()) {
             onIsStashedChanged(true);
         }
         if (!activity.isPrimaryDisplay()) {
@@ -298,8 +310,9 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
                 }, Executors.UI_HELPER_EXECUTOR);
     }
 
-
     public void onDestroy() {
+        mStashedHandleView.removeCallbacks(mAutoHideHandleRunnable);
+        cancelAutoHideFade();
         if (mRegionSamplingHelper != null) {
             mRegionSamplingHelper.stopAndDestroy();
         }
@@ -366,6 +379,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     public void onIsStashedChanged(boolean isStashed) {
         mIsStashed = isStashed;
         updateSamplingState();
+        updateAutoHideForCurrentState(isStashed /* resetTimer */);
     }
 
     public void onNavigationBarLumaSamplingEnabled(int displayId, boolean enable) {
@@ -380,6 +394,9 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     public void setIsAppTransitionPending(boolean pending) {
         mIsAppTransitionPending = pending;
         updateSamplingState();
+        if (!pending) {
+            updateAutoHideForCurrentState(true /* resetTimer */);
+        }
     }
 
     private void updateSamplingState() {
@@ -435,8 +452,81 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     }
 
     public void updateStateForSysuiFlags(@SystemUiStateFlags long systemUiStateFlags) {
+        boolean wasTaskbarHidden = mTaskbarHidden;
         mTaskbarHidden = (systemUiStateFlags & SYSUI_STATE_NAV_BAR_HIDDEN) != 0;
         updateRegionSamplingWindowVisibility();
+        updateAutoHideForCurrentState(wasTaskbarHidden && !mTaskbarHidden /* resetTimer */);
+    }
+
+    public void touchAutoHide(boolean resetTimer) {
+        updateAutoHideForCurrentState(resetTimer);
+    }
+
+    private void updateAutoHideForCurrentState(boolean resetTimer) {
+        if (!shouldAutoHideHandle()) {
+            mStashedHandleView.removeCallbacks(mAutoHideHandleRunnable);
+            fadeInStashedHandle();
+            return;
+        }
+
+        if (!mIsStashed || mTaskbarHidden) {
+            mStashedHandleView.removeCallbacks(mAutoHideHandleRunnable);
+            fadeInStashedHandle();
+            return;
+        }
+
+        if (!resetTimer) {
+            return;
+        }
+
+        mStashedHandleView.removeCallbacks(mAutoHideHandleRunnable);
+        fadeInStashedHandle();
+        mStashedHandleView.postDelayed(mAutoHideHandleRunnable, AUTO_HIDE_TIMEOUT_MS);
+    }
+
+    private void fadeOutStashedHandle() {
+        cancelAutoHideFade();
+        var alphaChannel = mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_AUTO_HIDE);
+        float startAlpha = alphaChannel.getValue();
+        if (startAlpha == 0f) return;
+
+        mAutoHideFadeAnimator = ValueAnimator.ofFloat(startAlpha, 0f);
+        mAutoHideFadeAnimator.setDuration(AUTO_HIDE_FADE_DURATION_MS);
+        mAutoHideFadeAnimator.setInterpolator(new AccelerateInterpolator());
+        mAutoHideFadeAnimator.addUpdateListener(
+                anim -> alphaChannel.setValue((float) anim.getAnimatedValue()));
+        mAutoHideFadeAnimator.start();
+    }
+
+    private void fadeInStashedHandle() {
+        cancelAutoHideFade();
+        var alphaChannel = mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_AUTO_HIDE);
+        float startAlpha = alphaChannel.getValue();
+        if (startAlpha == 1f) return;
+
+        mAutoHideFadeAnimator = ValueAnimator.ofFloat(startAlpha, 1f);
+        mAutoHideFadeAnimator.setDuration(AUTO_HIDE_FADE_IN_DURATION_MS);
+        mAutoHideFadeAnimator.setInterpolator(new DecelerateInterpolator());
+        mAutoHideFadeAnimator.addUpdateListener(
+                anim -> alphaChannel.setValue((float) anim.getAnimatedValue()));
+        mAutoHideFadeAnimator.start();
+    }
+
+    private void cancelAutoHideFade() {
+        if (mAutoHideFadeAnimator != null) {
+            mAutoHideFadeAnimator.cancel();
+            mAutoHideFadeAnimator = null;
+        }
+    }
+
+    private boolean shouldAutoHideHandle() {
+        TaskbarActivityContext activity = mActivityRef.get();
+        return activity != null
+                && !activity.isThreeButtonNav()
+                && !SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
+                && Settings.System.getIntForUser(activity.getContentResolver(),
+                        Settings.System.GESTURE_NAVBAR_AUTO_HIDE, 0,
+                        UserHandle.USER_CURRENT) == 1;
     }
 
     private void updateRegionSamplingWindowVisibility() {
