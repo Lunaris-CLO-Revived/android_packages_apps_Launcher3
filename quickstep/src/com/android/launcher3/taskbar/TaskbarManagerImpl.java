@@ -151,6 +151,9 @@ public class TaskbarManagerImpl {
 
     public static final Uri NAVIGATION_BAR_HINT_URI = SettingsCache.NAVIGATION_BAR_HINT_URI;
 
+    public static final Uri GESTURE_NAVBAR_AUTO_HIDE_URI = Settings.System.getUriFor(
+            Settings.System.GESTURE_NAVBAR_AUTO_HIDE);
+
     public static final Uri ENABLE_TASKBAR_URI = LineageSettings.System.getUriFor(
             LineageSettings.System.ENABLE_TASKBAR);
 
@@ -449,6 +452,16 @@ public class TaskbarManagerImpl {
                 .forEach(getTaskbarUiThread(),
                         v -> onSettingChanged(v, TaskbarActivityContext::isNavbarHintEnabled));
         cleanupTasks.addCloseable(getTaskbarUiThread(), enableNavbarHintSafeCloseable);
+
+        AtomicBoolean initialGestureNavbarAutoHide = new AtomicBoolean(true);
+        var gestureNavbarAutoHideSafeCloseable =
+                settingsCache.getListenableRef(GESTURE_NAVBAR_AUTO_HIDE_URI)
+                        .forEach(getTaskbarUiThread(), v -> {
+                            if (!initialGestureNavbarAutoHide.getAndSet(false)) {
+                                restartForTaskbarChanges();
+                            }
+                        });
+        cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarAutoHideSafeCloseable);
 
         SimpleBroadcastReceiver shutdownReceiver = new SimpleBroadcastReceiver(
                 mBaseContext,
