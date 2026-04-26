@@ -20,6 +20,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.RemoteAnimationTarget
+import android.view.animation.PathInterpolator
 import com.android.app.animation.Interpolators
 import com.android.launcher3.Utilities
 import com.android.launcher3.views.ActivityContext
@@ -86,8 +87,10 @@ constructor(
         windowCornerRadius = radius
     }
 
-    fun getCornerRadius(progress: Float): Float =
-        Utilities.mapRange(progress, startRadius, endRadius)
+    fun getCornerRadius(progress: Float): Float {
+        val curvedProgress = CORNER_LEAD_IN_INTERPOLATOR.getInterpolation(progress)
+        return Utilities.mapRange(curvedProgress, startRadius, endRadius)
+    }
 
     override fun onUpdate(currentRectF: RectF, progress: Float) {
         appTargets ?: return
@@ -164,6 +167,7 @@ constructor(
 
     companion object {
         private const val ALPHA_START_PROGRESS = 0f
-        private const val ALPHA_END_PROGRESS = 0.85f
+        private const val ALPHA_END_PROGRESS = 0.75f
+        private val CORNER_LEAD_IN_INTERPOLATOR = PathInterpolator(0.2f, 0f, 0.2f, 1f)
     }
 }
