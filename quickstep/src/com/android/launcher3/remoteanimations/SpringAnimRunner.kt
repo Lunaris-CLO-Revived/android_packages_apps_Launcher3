@@ -54,6 +54,7 @@ constructor(
     private val currentAnimTargetRectF = RectF()
     private val endRadius = targetRect.width().coerceAtLeast(1f) / 2f
     private val surfaceApplier = SurfaceTransactionApplier(activityContext.dragLayer)
+    private val transaction = SurfaceTransaction()
     private val windowStartBounds = RectF(closingWindowStartRect)
     private val windowOriginalBounds =
         RectF(
@@ -89,12 +90,11 @@ constructor(
 
     fun getCornerRadius(progress: Float): Float {
         val curvedProgress = CORNER_LEAD_IN_INTERPOLATOR.getInterpolation(progress)
-        return Utilities.mapRange(curvedProgress, startRadius, endRadius)
+        return startRadius + curvedProgress * (endRadius - startRadius)
     }
 
     override fun onUpdate(currentRectF: RectF, progress: Float) {
         appTargets ?: return
-        val transaction = SurfaceTransaction()
         for (i in appTargets.indices.reversed()) {
             val target = appTargets[i]
             val builder = transaction.forSurface(target.leash)
