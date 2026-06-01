@@ -29,4 +29,11 @@
         android:persistent="false"
         android:widgetLayout="@layout/notification_pref_warning" />
 
+    <SwitchPreferenceCompat
+        android:key="pref_notification_badge_count"
+        android:title="@string/notification_badge_count_title"
+        android:summary="@string/notification_badge_count_desc"
+        android:persistent="true"
+        android:defaultValue="false" />
+
 </androidx.preference.PreferenceScreen>
