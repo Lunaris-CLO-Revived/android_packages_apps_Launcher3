@@ -83,7 +83,7 @@ public class LauncherIconProvider extends IconProvider {
     public void updateSystemState() {
         super.updateSystemState();
         mSystemState = mSystemState.withTheme(
-                mThemeManager.getIconState().getThemeCode(),
+                mThemeManager.getIconState().getThemeCode() + ",icon-pack-shape-v2",
                 mThemeManager.getIconState().isCircle());
     }
 
