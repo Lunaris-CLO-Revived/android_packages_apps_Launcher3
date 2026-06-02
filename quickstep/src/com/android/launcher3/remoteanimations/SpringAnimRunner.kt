@@ -167,7 +167,7 @@ constructor(
 
     companion object {
         private const val ALPHA_START_PROGRESS = 0f
-        private const val ALPHA_END_PROGRESS = 0.75f
-        private val CORNER_LEAD_IN_INTERPOLATOR = PathInterpolator(0.2f, 0f, 0.2f, 1f)
+        private const val ALPHA_END_PROGRESS = 0.85f
+        private val CORNER_LEAD_IN_INTERPOLATOR = PathInterpolator(0.05f, 0f, 0.1f, 1f)
     }
 }
