@@ -188,8 +188,13 @@ class ScalingWorkspaceRevealAnim(
             val maxBlurRadius = LauncherPrefs.BLUR_DEPTH.get(launcher)
             val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
             blurAnimator.interpolator = BLUR_INTERPOLATOR
+            var lastBlurRadius = -1
             blurAnimator.addUpdateListener {
-                applyBlur(maxBlurRadius * blurAnimator.animatedValue as Float)
+                val blurRadius = (maxBlurRadius * blurAnimator.animatedValue as Float).toInt()
+                if (kotlin.math.abs(lastBlurRadius - blurRadius) >= 4 || blurRadius == 0) {
+                    applyBlur(blurRadius.toFloat())
+                    lastBlurRadius = blurRadius
+                }
             }
             animation.add(blurAnimator)
 
