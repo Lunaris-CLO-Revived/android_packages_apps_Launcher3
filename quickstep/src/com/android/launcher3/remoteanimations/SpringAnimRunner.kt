@@ -93,6 +93,8 @@ constructor(
         return startRadius + curvedProgress * (endRadius - startRadius)
     }
 
+    private var lastCornerRadius = -1f
+
     override fun onUpdate(currentRectF: RectF, progress: Float) {
         appTargets ?: return
         for (i in appTargets.indices.reversed()) {
@@ -140,7 +142,11 @@ constructor(
                     .setMatrix(matrix)
                     .setWindowCrop(tmpRect)
                     .setAlpha(getWindowAlpha(progress))
-                    .setCornerRadius(windowCornerRadius ?: (getCornerRadius(progress) / scale))
+                val cornerRadius = windowCornerRadius ?: (getCornerRadius(progress) / scale)
+                if (kotlin.math.abs(lastCornerRadius - cornerRadius) >= 4f || progress >= 1f) {
+                    builder.setCornerRadius(cornerRadius)
+                    lastCornerRadius = cornerRadius
+                }
             } else if (target.mode == RemoteAnimationTarget.MODE_OPENING) {
                 matrix.setTranslate(tmpPos.x.toFloat(), tmpPos.y.toFloat())
                 builder.setMatrix(matrix).setAlpha(1f)
