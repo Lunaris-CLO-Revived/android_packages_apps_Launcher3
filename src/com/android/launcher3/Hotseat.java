@@ -68,11 +68,13 @@ public class Hotseat extends CellLayout implements Insettable {
     public static final int ALPHA_CHANNEL_PREVIEW_RENDERER = 1;
     public static final int ALPHA_CHANNEL_TASKBAR_STASH = 2;
     public static final int ALPHA_CHANNEL_ASSISTANT_VISIBILITY = 3;
-    public static final int ALPHA_CHANNEL_CHANNELS_COUNT = 4;
+    public static final int ALPHA_CHANNEL_STATE_VISIBILITY = 4;
+    public static final int ALPHA_CHANNEL_CHANNELS_COUNT = 5;
 
     @Retention(RetentionPolicy.RUNTIME)
     @IntDef({ALPHA_CHANNEL_TASKBAR_ALIGNMENT, ALPHA_CHANNEL_PREVIEW_RENDERER,
-            ALPHA_CHANNEL_TASKBAR_STASH, ALPHA_CHANNEL_ASSISTANT_VISIBILITY})
+            ALPHA_CHANNEL_TASKBAR_STASH, ALPHA_CHANNEL_ASSISTANT_VISIBILITY,
+            ALPHA_CHANNEL_STATE_VISIBILITY})
     public @interface HotseatQsbAlphaId {
     }
 
@@ -93,13 +95,13 @@ public class Hotseat extends CellLayout implements Insettable {
     private Workspace<?> mWorkspace;
     private boolean mSendTouchToWorkspace;
     private final MultiValueAlpha mIconsAlphaChannels;
-    private final MultiValueAlpha mQsbAlphaChannels;
+    private MultiValueAlpha mQsbAlphaChannels;
 
     private @Nullable MultiProperty mQsbTranslationX;
 
     private final MultiPropertyFactory mIconsTranslationXFactory;
 
-    private final View mQsb;
+    private View mQsb;
 
     public Hotseat(Context context) {
         this(context, null);
@@ -111,30 +113,42 @@ public class Hotseat extends CellLayout implements Insettable {
 
     public Hotseat(Context context, AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
-
-        // TODO: Disable touch events on QSB otherwise it can crash.
-        if (Utilities.showQSB(context)) {
-            boolean useGoogleStyle = LauncherPrefs.get(context).get(LauncherPrefs.QSB_STYLE_GOOGLE);
-            int qsbLayout = useGoogleStyle
-                    ? R.layout.search_container_hotseat_google
-                    : R.layout.search_container_hotseat;
-            mQsb = LayoutInflater.from(context).inflate(qsbLayout, this, false);
-        } else {
-            mQsb = LayoutInflater.from(context).inflate(R.layout.empty_view, this, false);
-        }
+        mQsb = createQsbView(context);
         addView(mQsb);
-        if (mQsb instanceof Reorderable qsbReorderable) {
-            mQsbTranslationX = qsbReorderable.getTranslateDelegate()
-                    .getTranslationX(MultiTranslateDelegate.INDEX_NAV_BAR_ANIM);
-        }
-        mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
-        mQsbAlphaChannels.setUpdateVisibility(true);
-
         mIconsAlphaChannels = new MultiValueAlpha(getShortcutsAndWidgets(),
                 ALPHA_CHANNEL_CHANNELS_COUNT);
         mIconsAlphaChannels.setUpdateVisibility(true);
+        updateQsbAnimationChannels();
         mIconsTranslationXFactory = new MultiPropertyFactory<>(getShortcutsAndWidgets(),
                 VIEW_TRANSLATE_X, ICONS_TRANSLATION_X_CHANNELS_COUNT, Float::sum);
+    }
+
+    private View createQsbView(Context context) {
+        if (Utilities.isGSAEnabled(context)
+                && LauncherPrefs.DOCK_SEARCH.get(context)
+                && LauncherPrefs.COMPACT_SEARCH_BAR.get(context)) {
+            return LayoutInflater.from(context).inflate(R.layout.search_container_hotseat_compact,
+                    this, false);
+        }
+        if (!Utilities.showQSB(context)) {
+            return LayoutInflater.from(context).inflate(R.layout.empty_view, this, false);
+        }
+        boolean useGoogleStyle = LauncherPrefs.get(context).get(LauncherPrefs.QSB_STYLE_GOOGLE);
+        int qsbLayout = useGoogleStyle
+                ? R.layout.search_container_hotseat_google
+                : R.layout.search_container_hotseat;
+        return LayoutInflater.from(context).inflate(qsbLayout, this, false);
+    }
+
+    private void updateQsbAnimationChannels() {
+        if (mQsb instanceof Reorderable qsbReorderable) {
+            mQsbTranslationX = qsbReorderable.getTranslateDelegate()
+                    .getTranslationX(MultiTranslateDelegate.INDEX_NAV_BAR_ANIM);
+        } else {
+            mQsbTranslationX = null;
+        }
+        mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
+        mQsbAlphaChannels.setUpdateVisibility(true);
     }
 
     /** Provides translation X for hotseat icons for the channel. */
@@ -301,6 +315,12 @@ public class Hotseat extends CellLayout implements Insettable {
         }
 
         Rect padding = grid.getHotseatLayoutPadding(getContext());
+        if (isCompactSearchBarEnabled() && !grid.isVerticalBarLayout()) {
+            int compactSearchSpace = grid.getHotseatProfile().getQsbHeight()
+                    + grid.getHotseatProfile().getQsbSpace();
+            lp.height += compactSearchSpace;
+            padding.top += compactSearchSpace;
+        }
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
         setLayoutParams(lp);
         InsettableFrameLayout.dispatchInsets(this, insets);
@@ -346,8 +366,11 @@ public class Hotseat extends CellLayout implements Insettable {
 
         if (mQsb != null && mQsb.getVisibility() != View.GONE) {
             DeviceProfile dp = mActivity.getDeviceProfile();
+            int qsbWidth = isCompactSearchBarEnabled() && !dp.getHotseatProfile().isQsbInline()
+                    ? MeasureSpec.getSize(widthMeasureSpec)
+                    : dp.getHotseatQsbWidth();
             mQsb.measure(
-                    makeMeasureSpec(dp.getHotseatQsbWidth(), MeasureSpec.EXACTLY),
+                    makeMeasureSpec(qsbWidth, MeasureSpec.EXACTLY),
                     makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY)
             );
         }
@@ -370,6 +393,13 @@ public class Hotseat extends CellLayout implements Insettable {
             left = (r - l - qsbMeasuredWidth) / 2;
         }
         int right = left + qsbMeasuredWidth;
+
+        if (isCompactSearchBarEnabled() && !dp.getHotseatProfile().isQsbInline()) {
+            int top = 0;
+            int bottom = top + dp.getHotseatProfile().getQsbHeight();
+            mQsb.layout(left, top, right, bottom);
+            return;
+        }
 
         int height = b - t;
         int qsbHeight = dp.getHotseatProfile().getQsbHeight();
@@ -420,6 +450,10 @@ public class Hotseat extends CellLayout implements Insettable {
         return mQsbAlphaChannels != null ? mQsbAlphaChannels.get(channelId) : null;
     }
 
+    public boolean isCompactSearchBarEnabled() {
+        return LauncherPrefs.COMPACT_SEARCH_BAR.get(getContext());
+    }
+
     /**
      * Returns the QSB inside hotseat, or null if QSB is not enabled.
      */
@@ -448,7 +482,9 @@ public class Hotseat extends CellLayout implements Insettable {
                 "mIconsAlphaChannels",
                 "ALPHA_CHANNEL_TASKBAR_ALIGNMENT",
                 "ALPHA_CHANNEL_PREVIEW_RENDERER",
-                "ALPHA_CHANNEL_TASKBAR_STASH");
+                "ALPHA_CHANNEL_TASKBAR_STASH",
+                "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
+                "ALPHA_CHANNEL_STATE_VISIBILITY");
         if (mQsbAlphaChannels != null) {
             mQsbAlphaChannels.dump(
                     prefix + "\t",
@@ -456,7 +492,9 @@ public class Hotseat extends CellLayout implements Insettable {
                     "mQsbAlphaChannels",
                     "ALPHA_CHANNEL_TASKBAR_ALIGNMENT",
                     "ALPHA_CHANNEL_PREVIEW_RENDERER",
-                    "ALPHA_CHANNEL_TASKBAR_STASH"
+                    "ALPHA_CHANNEL_TASKBAR_STASH",
+                    "ALPHA_CHANNEL_ASSISTANT_VISIBILITY",
+                    "ALPHA_CHANNEL_STATE_VISIBILITY"
             );
         }
     }
