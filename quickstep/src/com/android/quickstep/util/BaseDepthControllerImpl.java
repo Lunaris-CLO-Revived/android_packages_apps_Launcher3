@@ -236,7 +236,7 @@ public class BaseDepthControllerImpl<
 
         if (windowToken != null) {
             float zoom = LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer) ? wallpaperZoom : 1f;
-            if (Math.abs(mLastWallpaperZoom - zoom) >= 0.03f
+            if (Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
                     || (zoom == 0f && mLastWallpaperZoom != 0f)
                     || (zoom == 1f && mLastWallpaperZoom != 1f)) {
                 final float finalZoom = zoom;
@@ -269,7 +269,7 @@ public class BaseDepthControllerImpl<
         int previousBlur = mCurrentBlur;
         int newBlur = shouldBlur() ? (int) (blurAmount * mMaxBlurRadius) : 0;
         int delta = Math.abs(newBlur - previousBlur);
-        if (skipSimilarBlur && delta < Utilities.dpToPx(1) && newBlur != 0 && previousBlur != 0
+        if (skipSimilarBlur && delta < Utilities.dpToPx(2) && newBlur != 0 && previousBlur != 0
                 && blurAmount != 1f) {
             if (DEBUG) {
                 Log.v(TAG, "Skipping small blur delta. newBlur: " + newBlur + " previousBlur: "
@@ -358,8 +358,8 @@ public class BaseDepthControllerImpl<
             depthF = depth;
         } else {
             // Round out the depth to dedupe frequent, non-perceptable updates
-            int depthI = (int) (depth * 256);
-            depthF = depthI / 256f;
+            int depthI = (int) (depth * 128);
+            depthF = depthI / 128f;
         }
         if (Float.compare(mDepth, depthF) == 0) {
             return;
@@ -390,7 +390,7 @@ public class BaseDepthControllerImpl<
     private @Nullable SurfaceTransaction setupBlurSurface() {
         SurfaceTransaction surfaceTransaction = null;
 
-        if (mBaseSurface != null && mBaseSurfaceOverride != null) {
+        if (mBaseSurface != null && mBaseSurface.isValid() && mBaseSurfaceOverride != null) {
             surfaceTransaction = new SurfaceTransaction();
             surfaceTransaction.forSurface(mBaseSurface).setBackgroundBlurRadius(0).setOpaque(false);
             if (mBlurSurface == null) {
