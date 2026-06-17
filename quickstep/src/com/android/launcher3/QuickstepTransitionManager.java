@@ -46,6 +46,7 @@ import static com.android.launcher3.BaseActivity.PENDING_INVISIBLE_BY_WALLPAPER_
 import static com.android.launcher3.Flags.appLaunchBlur;
 import static com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY;
 import static com.android.launcher3.LauncherAnimUtils.getScaleProperty;
+import static com.android.launcher3.LauncherPrefs.APP_LAUNCH_BLUR_ENABLED;
 import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET;
 import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.BACKGROUND_APP;
@@ -955,7 +956,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 if (taskbarInteractor != null) {
                     taskbarInteractor.showEduOnAppLaunch();
                 }
-                if (mIsAppLaunchBlurEnabled) {
+                if (mIsAppLaunchBlurEnabled && isAppLaunchBlurEnabled()) {
                     resetScrim(surfaceApplier, scrimLayer);
                 }
                 openingSurfaces.release();
@@ -1147,7 +1148,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     }
                 }
 
-                if (mIsAppLaunchBlurEnabled && scrimLayer != null && scrimLayer.isValid()) {
+                if (mIsAppLaunchBlurEnabled && isAppLaunchBlurEnabled()
+                        && scrimLayer != null && scrimLayer.isValid()) {
                     SurfaceProperties builder = transaction.forSurface(scrimLayer);
                     builder.setAlpha(mBlurScrimAlpha.value);
                     builder.setBackgroundBlurRadius((int) mBlurRadius.value);
@@ -1222,7 +1224,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         appAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (mIsAppLaunchBlurEnabled) {
+                if (mIsAppLaunchBlurEnabled && isAppLaunchBlurEnabled()) {
                     resetScrim(surfaceApplier, scrimLayer);
                 }
                 openingSurfaces.release();
@@ -1306,7 +1308,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     }
                 }
 
-                if (mIsAppLaunchBlurEnabled && scrimLayer != null && scrimLayer.isValid()) {
+                if (mIsAppLaunchBlurEnabled && isAppLaunchBlurEnabled()
+                        && scrimLayer != null && scrimLayer.isValid()) {
                     SurfaceProperties builder = transaction.forSurface(scrimLayer);
                     builder.setAlpha(percent * scrimAlpha);
                     builder.setBackgroundBlurRadius((int) (percent * mMaxBlurRadius));
@@ -1328,7 +1331,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     private SurfaceControl addScrimLayer(SurfaceTransactionApplier applier,
             AnimatedSurfaces surfaces) {
-        if (!mIsAppLaunchBlurEnabled) {
+        if (!mIsAppLaunchBlurEnabled || !isAppLaunchBlurEnabled()) {
             return null;
         }
 
@@ -1380,6 +1383,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             surfaceTransaction.getTransaction().remove(scrimLayer);
             applier.scheduleApply(surfaceTransaction);
         }
+    }
+
+    private boolean isAppLaunchBlurEnabled() {
+        return LauncherPrefs.get(mLauncher).get(APP_LAUNCH_BLUR_ENABLED);
     }
 
     /** Returns animator that controls depth/blur of the background during app/widget opening. */
