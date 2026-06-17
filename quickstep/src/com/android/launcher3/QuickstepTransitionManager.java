@@ -1385,6 +1385,47 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
+    @Nullable
+    private SurfaceControl createClosingScrimLayer(SurfaceTransactionApplier applier,
+            RemoteAnimationTarget[] targets) {
+        if (!mIsAppLaunchBlurEnabled || !isAppLaunchBlurEnabled()) {
+            return null;
+        }
+
+        RemoteAnimationTarget launcherTarget = null;
+        for (final RemoteAnimationTarget target : targets) {
+            if (target.mode == MODE_OPENING) {
+                launcherTarget = target;
+                break;
+            }
+        }
+
+        SurfaceControl parent = launcherTarget != null ? launcherTarget.leash : null;
+        if (parent == null || !parent.isValid()) {
+            return null;
+        }
+
+        SurfaceControl scrimLayer = new SurfaceControl.Builder()
+                .setName("App close background scrim")
+                .setCallsite("ClosingWindowAnimator")
+                .setEffectLayer()
+                .setOpaque(false)
+                .setHidden(true)
+                .build();
+
+        final float[] colorComponents = new float[]{0f, 0f, 0f};
+        SurfaceTransaction transaction = new SurfaceTransaction();
+        transaction.forSurface(scrimLayer)
+                .setColor(colorComponents)
+                .setAlpha(getScrimAlpha())
+                .setBackgroundBlurRadius(mMaxBlurRadius)
+                .reparent(launcherTarget.leash)
+                .setShow()
+                .setLayer(1000);
+        applier.scheduleApply(transaction);
+        return scrimLayer;
+    }
+
     private boolean isAppLaunchBlurEnabled() {
         return LauncherPrefs.get(mLauncher).get(APP_LAUNCH_BLUR_ENABLED);
     }
@@ -1719,6 +1760,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     protected RectFSpringAnim getClosingWindowAnimators(AnimatorSet animation,
             RemoteAnimationTarget[] targets, View launcherView, PointF velocityPxPerS,
             RectF closingWindowStartRectF, float startWindowCornerRadius) {
+        final SurfaceTransactionApplier scrimApplier =
+                new SurfaceTransactionApplier(mDragLayer);
+        final SurfaceControl closingScrimLayer =
+                createClosingScrimLayer(scrimApplier, targets);
         FloatingIconView floatingIconView = null;
         FloatingWidgetView floatingWidget = null;
         RectF targetRect = new RectF();
@@ -1774,7 +1819,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final float windowAlphaThreshold = 1f - SHAPE_PROGRESS_DURATION;
 
             RectFSpringAnim.OnUpdateListener runner = new SpringAnimRunner(targets, targetRect,
-                    closingWindowStartRectF, mLauncher, startWindowCornerRadius) {
+                    closingWindowStartRectF, mLauncher, startWindowCornerRadius,
+                    SpringAnimRunner.ALPHA_END_PROGRESS, closingScrimLayer, getScrimAlpha(),
+                    mMaxBlurRadius) {
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
                     // We want the icon alpha to be 1 once this threshold is met, so that it can be
@@ -1807,7 +1854,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             anim.addOnUpdateListener(
                     new SpringAnimRunner(targets, targetRect, closingWindowStartRectF, mLauncher,
-                            startWindowCornerRadius, alphaEndProgress) {
+                            startWindowCornerRadius, alphaEndProgress, closingScrimLayer,
+                            getScrimAlpha(), mMaxBlurRadius) {
                         private float mWidgetAlphaLowerBound = 1f;
                         private boolean mThresholdCaptured = false;
 
@@ -1850,7 +1898,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             anim.addOnUpdateListener(new SpringAnimRunner(
                     targets, targetRect, closingWindowStartRectF,
                     mLauncher,
-                    startWindowCornerRadius));
+                    startWindowCornerRadius,
+                    SpringAnimRunner.ALPHA_END_PROGRESS,
+                    closingScrimLayer, getScrimAlpha(), mMaxBlurRadius));
         }
 
         // Use a fixed velocity to start the animation.
@@ -1858,6 +1908,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @Override
             public void onAnimationStart(Animator animation) {
                 anim.start(mLauncher, mDeviceProfile, velocityPxPerS);
+            }
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                resetScrim(scrimApplier, closingScrimLayer);
             }
         });
         return anim;
@@ -1870,6 +1924,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         AnimatedSurface[] appSurfaces = AnimatedSurfaceUtils.mapFromTargets(appTargets);
         final int rotationChange = getRotationChange(appSurfaces);
         SurfaceTransactionApplier surfaceApplier = new SurfaceTransactionApplier(mDragLayer);
+        final SurfaceControl scrimLayer = createClosingScrimLayer(surfaceApplier, appTargets);
+        final float peakScrimAlpha = getScrimAlpha();
         Matrix matrix = new Matrix();
         Point tmpPos = new Point();
         Rect tmpRect = new Rect();
@@ -1877,6 +1933,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         SurfaceTransaction transaction = new SurfaceTransaction();
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0, 1);
         int duration = CLOSING_TRANSITION_DURATION_MS;
+        closingAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                resetScrim(surfaceApplier, scrimLayer);
+            }
+        });
         float windowCornerRadius = getWindowCornerRadius(mLauncher);
         float startShadowRadius = areAllSurfacesTranslucent(appSurfaces) ? 0 : mMaxShadowRadius;
         closingAnimator.setDuration(duration);
@@ -1931,6 +1993,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                                 .setWindowCrop(fallbackCrop)
                                 .setAlpha(1f);
                     }
+                }
+                if (scrimLayer != null && scrimLayer.isValid()) {
+                    float t = 1f - percent;
+                    transaction.forSurface(scrimLayer)
+                            .setAlpha(peakScrimAlpha * t)
+                            .setBackgroundBlurRadius((int) (mMaxBlurRadius * t));
                 }
                 surfaceApplier.scheduleApply(transaction);
             }
