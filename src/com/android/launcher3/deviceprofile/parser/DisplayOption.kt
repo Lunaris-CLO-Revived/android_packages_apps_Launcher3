@@ -89,7 +89,12 @@ private constructor(@JvmField val grid: GridOption, context: Context, ta: TypedA
     @JvmField
     val hotseatBarBottomSpace: FloatArray =
         ta.parseTypedMap(
-                context.resources.getFloat(R.dimen.hotseat_bar_bottom_space_default),
+                context.resources.getFloat(
+                    if (com.android.launcher3.LauncherPrefs.get(context).get(
+                            com.android.launcher3.LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT))
+                        R.dimen.hotseat_bar_bottom_space_default
+                    else R.dimen.hotseat_bar_bottom_space_small
+                ),
                 R.styleable.ProfileDisplayOption_hotseatBarBottomSpace,
                 R.styleable.ProfileDisplayOption_hotseatBarBottomSpaceLandscape,
                 R.styleable.ProfileDisplayOption_hotseatBarBottomSpaceTwoPanelPortrait,

@@ -313,17 +313,20 @@ public class InvariantDeviceProfile {
             } else if (FONT_SIZE.getSharedPrefKey().equals(key) ||
                     ICON_SIZE.getSharedPrefKey().equals(key) ||
                     ENABLE_TWOLINE_ALLAPPS_TOGGLE.getSharedPrefKey().equals(key) ||
-                    IconDatabase.KEY_ICON_PACK.equals(key)) {
+                    IconDatabase.KEY_ICON_PACK.equals(key) ||
+                    LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT.getSharedPrefKey().equals(key)) {
                 onConfigChanged();
             }
         };
         prefs.addListener(prefListener, FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE,
                 WORKSPACE_ITEMS_LABEL_HIDDEN, ALLAPPS_ICON_CUSTOMIZATION, SHOW_DESKTOP_LABELS,
-                SHOW_DRAWER_LABELS, SHOW_HOTSEAT_QSB, FONT_SIZE, ICON_SIZE);
+                SHOW_DRAWER_LABELS, SHOW_HOTSEAT_QSB, FONT_SIZE, ICON_SIZE,
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT);
         lifeCycle.addCloseable(() -> prefs.removeListener(prefListener,
                 FIXED_LANDSCAPE_MODE, ENABLE_TWOLINE_ALLAPPS_TOGGLE,
                 WORKSPACE_ITEMS_LABEL_HIDDEN, ALLAPPS_ICON_CUSTOMIZATION, SHOW_DESKTOP_LABELS,
-                SHOW_DRAWER_LABELS, SHOW_HOTSEAT_QSB, FONT_SIZE, ICON_SIZE));
+                SHOW_DRAWER_LABELS, SHOW_HOTSEAT_QSB, FONT_SIZE, ICON_SIZE,
+                LauncherPrefs.HOTSEAT_BOTTOM_SPACE_DEFAULT));
 
         SimpleBroadcastReceiver localeReceiver = new SimpleBroadcastReceiver(context,
                 mMainExecutor, i -> onConfigChanged());
