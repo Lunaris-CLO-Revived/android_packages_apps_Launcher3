@@ -35,7 +35,8 @@ constructor(
 ) {
 
     open fun getOptionItems(): List<PopupData> {
-        if (appWidgetSupportsReconfigure() && activityContext is BaseActivity) {
+        val providerInfo = oseWidgetManager.providerInfo.value
+        if (providerInfo?.configure != null && activityContext is BaseActivity) {
             val widgetSettingsItem =
                 PopupData(
                     iconResId = R.drawable.ic_setting,
