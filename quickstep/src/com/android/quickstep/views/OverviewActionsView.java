@@ -359,6 +359,26 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         if (clearAllButtonSpace != null) {
             clearAllButtonSpace.setVisibility(mClearAll ? VISIBLE : GONE);
         }
+
+        if (mIsNewStyle) {
+            updateSecondActionsRowVisibility();
+        }
+    }
+
+    private void updateSecondActionsRowVisibility() {
+        View row = findViewById(R.id.second_overview_actions_container);
+        if (row == null) return;
+
+        View screenshotButton = findViewById(R.id.action_screenshot);
+        View splitButton = mSplitButton != null ? mSplitButton : findViewById(R.id.action_split);
+        View lensButton = findViewById(R.id.action_lens);
+
+        boolean anyVisible =
+                (screenshotButton != null && screenshotButton.getVisibility() == VISIBLE)
+                        || (splitButton != null && splitButton.getVisibility() == VISIBLE)
+                        || (lensButton != null && lensButton.getVisibility() == VISIBLE);
+
+        row.setVisibility(anyVisible ? VISIBLE : GONE);
     }
 
     private void animateButtonPress(View view, @Nullable Runnable onPhase1Complete) {
@@ -585,6 +605,10 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
                 if (splitButtonSpace != null) splitButtonSpace.setVisibility(desiredVisibility);
             }
             mActionButtons.requestLayout();
+
+            if (mIsNewStyle) {
+                updateSecondActionsRowVisibility();
+            }
         }
     }
 
