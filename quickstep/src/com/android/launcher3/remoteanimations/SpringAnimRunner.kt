@@ -157,7 +157,7 @@ constructor(
             }
         }
         if (scrimLayer != null && scrimLayer.isValid) {
-            val t = 1f - progress.coerceAtMost(1f)
+            val t = progress.coerceAtMost(1f)
             transaction.forSurface(scrimLayer)
                 .setAlpha(peakScrimAlpha * t)
                 .setBackgroundBlurRadius((maxBlurRadius * t).toInt())

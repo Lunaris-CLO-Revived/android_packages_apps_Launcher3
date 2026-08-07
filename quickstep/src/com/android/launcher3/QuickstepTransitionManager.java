@@ -2028,7 +2028,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     }
                 }
                 if (scrimLayer != null && scrimLayer.isValid()) {
-                    float t = 1f - percent;
+                    float t = percent;
                     transaction.forSurface(scrimLayer)
                             .setAlpha(peakScrimAlpha * t)
                             .setBackgroundBlurRadius((int) (mMaxBlurRadius * t));
