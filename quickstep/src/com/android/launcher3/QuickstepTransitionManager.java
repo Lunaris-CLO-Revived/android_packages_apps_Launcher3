@@ -213,7 +213,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     public static final int STATUS_BAR_TRANSITION_PRE_DELAY = 96;
 
-    public static final long APP_LAUNCH_DURATION = 480;
+    public static final long APP_LAUNCH_DURATION = 500;
 
     private static final long APP_LAUNCH_ALPHA_DURATION = 125;
     private static final long APP_LAUNCH_ALPHA_START_DELAY = 25;
@@ -1401,48 +1401,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
-    @Nullable
-    private SurfaceControl createClosingScrimLayer(SurfaceTransactionApplier applier,
-            RemoteAnimationTarget[] targets) {
-        if (!mIsAppLaunchBlurEnabled || !isAppLaunchBlurEnabled()) {
-            return null;
-        }
-
-        RemoteAnimationTarget launcherTarget = null;
-        for (final RemoteAnimationTarget target : targets) {
-            if (target.mode == MODE_OPENING) {
-                launcherTarget = target;
-                break;
-            }
-        }
-
-        SurfaceControl parent = launcherTarget != null ? launcherTarget.leash : null;
-        if (parent == null || !parent.isValid()) {
-            return null;
-        }
-
-        SurfaceControl scrimLayer = new SurfaceControl.Builder()
-                .setName("App close background scrim")
-                .setCallsite("ClosingWindowAnimator")
-                .setEffectLayer()
-                .setOpaque(false)
-                .setHidden(true)
-                .build();
-
-        final float[] colorComponents = new float[]{0f, 0f, 0f};
-        SurfaceTransaction transaction = new SurfaceTransaction();
-        transaction.forSurface(scrimLayer)
-                .setColor(colorComponents)
-                .setAlpha(getScrimAlpha())
-                .setBackgroundBlurRadius(mMaxBlurRadius)
-                .reparent(launcherTarget.leash)
-                .setShow()
-                .setLayer(1000);
-        applier.scheduleApply(transaction);
-        notifyRendererOfUpcomingBlur();
-        return scrimLayer;
-    }
-
     private void notifyRendererOfUpcomingBlur() {
         ViewRootImpl viewRootImpl = mDragLayer.getViewRootImpl();
         if (viewRootImpl == null) {
@@ -1789,12 +1747,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     protected RectFSpringAnim getClosingWindowAnimators(AnimatorSet animation,
             RemoteAnimationTarget[] targets, View launcherView, PointF velocityPxPerS,
-            RectF closingWindowStartRectF, float startWindowCornerRadius,
-            boolean skipScrimBlur) {
-        final SurfaceTransactionApplier scrimApplier =
-                new SurfaceTransactionApplier(mDragLayer);
-        final SurfaceControl closingScrimLayer =
-                skipScrimBlur ? null : createClosingScrimLayer(scrimApplier, targets);
+            RectF closingWindowStartRectF, float startWindowCornerRadius) {
         FloatingIconView floatingIconView = null;
         FloatingWidgetView floatingWidget = null;
         RectF targetRect = new RectF();
@@ -1850,9 +1803,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final float windowAlphaThreshold = 1f - SHAPE_PROGRESS_DURATION;
 
             RectFSpringAnim.OnUpdateListener runner = new SpringAnimRunner(targets, targetRect,
-                    closingWindowStartRectF, mLauncher, startWindowCornerRadius,
-                    SpringAnimRunner.ALPHA_END_PROGRESS, closingScrimLayer, getScrimAlpha(),
-                    mMaxBlurRadius) {
+                    closingWindowStartRectF, mLauncher, startWindowCornerRadius) {
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
                     // We want the icon alpha to be 1 once this threshold is met, so that it can be
@@ -1885,8 +1836,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             anim.addOnUpdateListener(
                     new SpringAnimRunner(targets, targetRect, closingWindowStartRectF, mLauncher,
-                            startWindowCornerRadius, alphaEndProgress, closingScrimLayer,
-                            getScrimAlpha(), mMaxBlurRadius) {
+                            startWindowCornerRadius, alphaEndProgress) {
                         private float mWidgetAlphaLowerBound = 1f;
                         private boolean mThresholdCaptured = false;
 
@@ -1929,9 +1879,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             anim.addOnUpdateListener(new SpringAnimRunner(
                     targets, targetRect, closingWindowStartRectF,
                     mLauncher,
-                    startWindowCornerRadius,
-                    SpringAnimRunner.ALPHA_END_PROGRESS,
-                    closingScrimLayer, getScrimAlpha(), mMaxBlurRadius));
+                    startWindowCornerRadius));
         }
 
         // Use a fixed velocity to start the animation.
@@ -1940,11 +1888,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             public void onAnimationStart(Animator animation) {
                 anim.start(mLauncher, mDeviceProfile, velocityPxPerS);
                 boostInteraction(500);
-            }
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                resetScrim(scrimApplier, closingScrimLayer);
-                boostInteraction(10);
             }
         });
         return anim;
@@ -1957,8 +1900,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         AnimatedSurface[] appSurfaces = AnimatedSurfaceUtils.mapFromTargets(appTargets);
         final int rotationChange = getRotationChange(appSurfaces);
         SurfaceTransactionApplier surfaceApplier = new SurfaceTransactionApplier(mDragLayer);
-        final SurfaceControl scrimLayer = createClosingScrimLayer(surfaceApplier, appTargets);
-        final float peakScrimAlpha = getScrimAlpha();
         Matrix matrix = new Matrix();
         Point tmpPos = new Point();
         Rect tmpRect = new Rect();
@@ -1966,12 +1907,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         SurfaceTransaction transaction = new SurfaceTransaction();
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0, 1);
         int duration = CLOSING_TRANSITION_DURATION_MS;
-        closingAnimator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                resetScrim(surfaceApplier, scrimLayer);
-            }
-        });
         float windowCornerRadius = getWindowCornerRadius(mLauncher);
         float startShadowRadius = areAllSurfacesTranslucent(appSurfaces) ? 0 : mMaxShadowRadius;
         closingAnimator.setDuration(duration);
@@ -2026,12 +1961,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                                 .setWindowCrop(fallbackCrop)
                                 .setAlpha(1f);
                     }
-                }
-                if (scrimLayer != null && scrimLayer.isValid()) {
-                    float t = percent;
-                    transaction.forSurface(scrimLayer)
-                            .setAlpha(peakScrimAlpha * t)
-                            .setBackgroundBlurRadius((int) (mMaxBlurRadius * t));
                 }
                 surfaceApplier.scheduleApply(transaction);
             }
@@ -2167,11 +2096,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (mLauncher.isInState(OVERVIEW)) {
             playWorkspaceReveal = false;
         } else if (!playFallBackAnimation) {
-            boolean willPlayScalingRevealBlur =
-                    !mLauncher.isInState(LauncherState.ALL_APPS);
             rectFSpringAnim = getClosingWindowAnimators(
                     anim, appTargets, launcherView, new PointF(), startRect,
-                    startWindowCornerRadius, /* skipScrimBlur= */ willPlayScalingRevealBlur);
+                    startWindowCornerRadius);
             if (mLauncher.isInState(LauncherState.ALL_APPS)) {
                 // Skip scaling all apps, otherwise FloatingIconView will get wrong
                 // layout bounds.
