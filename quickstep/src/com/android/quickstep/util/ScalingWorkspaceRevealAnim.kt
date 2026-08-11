@@ -321,8 +321,12 @@ class ScalingWorkspaceRevealAnim(
         Animations.cancelOngoingAnimation(launcher.hotseat)
     }
 
+    private fun isAppLaunchBlurEnabled(): Boolean {
+        return LauncherPrefs.get(launcher).get(LauncherPrefs.APP_LAUNCH_BLUR_ENABLED)
+    }
+
     private fun addBlurLayer() {
-        if (!Flags.blurredHomeAnimation()) {
+        if (!isAppLaunchBlurEnabled()) {
             return
         }
         val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
