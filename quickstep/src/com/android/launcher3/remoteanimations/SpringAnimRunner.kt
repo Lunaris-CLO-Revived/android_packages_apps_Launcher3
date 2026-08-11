@@ -20,7 +20,6 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.RemoteAnimationTarget
-import android.view.SurfaceControl
 import android.view.animation.PathInterpolator
 import com.android.app.animation.Interpolators
 import com.android.launcher3.Utilities
@@ -48,9 +47,6 @@ constructor(
     activityContext: ActivityContext,
     private val startRadius: Float,
     private val alphaEndProgress: Float = ALPHA_END_PROGRESS,
-    private val scrimLayer: SurfaceControl? = null,
-    private val peakScrimAlpha: Float = 0f,
-    private val maxBlurRadius: Int = 0,
 ) : OnUpdateListener {
 
     private val matrix = Matrix()
@@ -156,12 +152,6 @@ constructor(
                 builder.setMatrix(matrix).setAlpha(1f)
             }
         }
-        if (scrimLayer != null && scrimLayer.isValid) {
-            val t = progress.coerceAtMost(1f)
-            transaction.forSurface(scrimLayer)
-                .setAlpha(peakScrimAlpha * t)
-                .setBackgroundBlurRadius((maxBlurRadius * t).toInt())
-        }
         surfaceApplier.scheduleApply(transaction)
     }
 
@@ -183,7 +173,7 @@ constructor(
 
     companion object {
         private const val ALPHA_START_PROGRESS = 0f
-        const val ALPHA_END_PROGRESS = 0.85f
+        private const val ALPHA_END_PROGRESS = 0.85f
         private val CORNER_LEAD_IN_INTERPOLATOR = PathInterpolator(0.05f, 0f, 0.1f, 1f)
     }
 }
