@@ -372,7 +372,7 @@ constructor(
     }
 
     private fun isAppLocked(key: TaskKey, users: SparseBooleanArray): Boolean =
-        sandboxState.hasAppLock(key.packageName) || users.get(key.userId)
+        sandboxState.hasAppLock(key.packageName, key.userId) || users.get(key.userId)
 
     private fun isTaskAutomated(taskKey: TaskKey): Boolean {
         if (!hideAutomatedTasksInOverview()) {
