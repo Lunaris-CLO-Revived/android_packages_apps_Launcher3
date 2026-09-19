@@ -86,6 +86,12 @@ constructor(
     private val itemsToRemove = IntArray()
     private val restoredRows = IntArray()
     private val occupied = IntSparseArrayMap<GridOccupancy>()
+    private val iconSizeDpIndex = cursor.getColumnIndex(
+        com.android.launcher3.LauncherSettings.Favorites.ICON_SIZE_DP
+    )
+
+    val iconSizeDp: Int
+        get() = if (iconSizeDpIndex < 0) 0 else maxOf(0, getInt(iconSizeDpIndex))
 
     // CollectionInfo objects, which have not yet been loaded from the DB, but are expected to
     // found eventually as the loading progresses
