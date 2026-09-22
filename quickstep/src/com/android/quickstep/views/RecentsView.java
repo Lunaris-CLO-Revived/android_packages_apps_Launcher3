@@ -27,6 +27,7 @@ import static com.android.app.animation.Interpolators.ACCELERATE_0_75;
 import static com.android.app.animation.Interpolators.ACCELERATE_DECELERATE;
 import static com.android.app.animation.Interpolators.DECELERATE_2;
 import static com.android.app.animation.Interpolators.EMPHASIZED_DECELERATE;
+import static com.android.app.animation.Interpolators.FAST_OUT_SLOW_IN;
 import static com.android.app.animation.Interpolators.LINEAR;
 import static com.android.app.animation.Interpolators.clampToProgress;
 import static com.android.internal.jank.Cuj.CUJ_LAUNCHER_RECENTS_TO_HOME;
@@ -1155,6 +1156,7 @@ public abstract class RecentsView<
     }
 
     private String mRecentsStyle = "default";
+    private final RecentsStyle mTaskStyle = new RecentsStyle();
 
     public void updateOverlapState() {
         mRecentsStyle = LauncherPrefs.RECENTS_STYLE.get(getContext());
@@ -2171,11 +2173,8 @@ public abstract class RecentsView<
             simulator.taskPrimaryTranslation.value = 0;
             simulator.taskSecondaryTranslation.value = 0;
             simulator.fullScreenProgress.value = 0;
-            TaskView running = getRunningTaskView();
-            simulator.recentsViewScale.value = (running != null && !showAsGrid())
-                    ? getPagedOrientationHandler().getPrimaryValue(
-                            running.getScaleX(), running.getScaleY())
-                    : 1f;
+            simulator.recentsViewScale.value = 1;
+            simulator.setRecentsStyleTransform(1f, 0f);
         });
         // Reapply runningTask related attributes as they might have been reset by
         // resetViewTransforms().
@@ -2183,6 +2182,7 @@ public abstract class RecentsView<
         applyAttachAlpha();
 
         updateCurveProperties();
+        doScrollScale();
         // Update the set of visible task's data
         loadVisibleTaskData();
         setTaskModalness(0);
@@ -2876,12 +2876,6 @@ public abstract class RecentsView<
         }
 
         mCurrentGestureEndTarget = null;
-
-        if (mEnableOverlap && mEnableDrawingLiveTile) {
-            switchToScreenshot(
-                () -> finishRecentsAnimation(true /* toRecents */, false /* shouldPip */,
-                        null));
-        }
     }
 
     /**
@@ -4087,7 +4081,7 @@ public abstract class RecentsView<
             } else if (child instanceof AddDesktopButton addDesktopButton) {
                 addDesktopButton.setOffsetTranslationX(totalTranslationX);
             }
-            if (mEnableDrawingLiveTile && i == getRunningTaskIndex() && !mEnableOverlap) {
+            if (mEnableDrawingLiveTile && i == getRunningTaskIndex()) {
                 runActionOnRemoteHandles(
                         remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
                                 .taskPrimaryTranslation.value = totalTranslationX);
@@ -4102,120 +4096,10 @@ public abstract class RecentsView<
             }
         }
         updateCurveProperties();
-        if (mEnableOverlap) {
-            doScrollScale();
-            if (mEnableDrawingLiveTile && mRemoteTargetHandles != null) {
-                redrawLiveTile();
-            }
+        doScrollScale();
+        if (mEnableOverlap && mEnableDrawingLiveTile && mRemoteTargetHandles != null) {
+            redrawLiveTile();
         }
-    }
-
-    public boolean isOverlapStyleActive() {
-        return mEnableOverlap && mEnableDrawingLiveTile;
-    }
-
-    public boolean isStackRecentsStyleActive() {
-        return mRecentsStyle.equals("staple")
-                || mRecentsStyle.equals("ios")
-                || mRecentsStyle.equals("oxygen");
-    }
-
-    public boolean isKamiRecentsStyleActive() {
-        return mRecentsStyle.equals("staple");
-    }
-
-    public float getStackDismissReflowTarget(TaskView taskView, float reflowTarget) {
-        return getStackDismissReflowTarget(taskView, reflowTarget, false);
-    }
-
-    public float getStackDismissReflowTarget(TaskView taskView, float reflowTarget,
-            boolean trailingStackTask) {
-        if (!isStackRecentsStyleActive()) {
-            return reflowTarget;
-        }
-
-        float overlapFactor = getStackStyleOverlapFactor();
-        if (overlapFactor <= 0f) {
-            return reflowTarget;
-        }
-        if (mRecentsStyle.equals("staple")) {
-            float childSize = getPagedOrientationHandler().getMeasuredSize(taskView);
-            if (childSize == 0f) {
-                return reflowTarget;
-            }
-            float stackTranslation = getStackStyleTranslation(reflowTarget, childSize,
-                    overlapFactor);
-            return reflowTarget + stackTranslation * (trailingStackTask ? 2.35f : 1f);
-        }
-
-        boolean touchInLandscape = mOrientationState.getTouchRotation() != ROTATION_0
-                && mOrientationState.getTouchRotation() != ROTATION_180;
-        boolean layoutInLandscape = mOrientationState.getRecentsActivityRotation() != ROTATION_0
-                && mOrientationState.getRecentsActivityRotation() != ROTATION_180;
-        boolean canRotateRecents = mOrientationState.isRecentsActivityRotationAllowed();
-        boolean verticalScroll = !canRotateRecents && touchInLandscape && !layoutInLandscape;
-
-        int curScroll = verticalScroll ? getScrollY() : getScrollX();
-        int containerCenter = curScroll + (verticalScroll ? (getHeight() / 2) : (getWidth() / 2));
-        float childCenter = verticalScroll
-                ? (taskView.getTop() + (taskView.getHeight() / 2f))
-                : (taskView.getLeft() + (taskView.getWidth() / 2f));
-        float childSize = verticalScroll ? taskView.getHeight() : taskView.getWidth();
-        if (childSize == 0f) {
-            return reflowTarget;
-        }
-
-        float currentDist = childCenter - containerCenter;
-        float currentStackOffset = getStackStyleTranslation(currentDist, childSize, overlapFactor);
-        float targetStackOffset = getStackStyleTranslation(
-                currentDist + reflowTarget, childSize, overlapFactor);
-        return reflowTarget + targetStackOffset - currentStackOffset;
-    }
-
-    private float getStackStyleOverlapFactor() {
-        if (!mEnableOverlap || mFullscreenProgress >= STACK_STYLE_FULLSCREEN_PROGRESS) {
-            return 0f;
-        }
-        float stackProgress = Utilities.boundToRange(
-                1f - (mFullscreenProgress / STACK_STYLE_FULLSCREEN_PROGRESS), 0f, 1f);
-        return FAST_OUT_SLOW_IN.getInterpolation(stackProgress);
-    }
-
-    private float getStackStyleTranslation(float dist, float childSize, float overlapFactor) {
-        float absDist = Math.abs(dist);
-        if (mRecentsStyle.equals("staple")) {
-            float stapleDistance = childSize * 0.60f;
-            if (absDist <= stapleDistance) {
-                return 0f;
-            }
-            float excess = absDist - stapleDistance;
-            float squish = Math.min(excess, (float) (Math.log10(1 + excess) * 12f));
-            float pullBack = absDist - (stapleDistance + squish);
-            float translation = (dist > 0) ? -pullBack : pullBack;
-            return translation * overlapFactor;
-        }
-
-        if (mRecentsStyle.equals("ios")) {
-            float stapleDistance = childSize * 0.1f;
-            if (dist >= 0 || absDist <= stapleDistance) {
-                return 0f;
-            }
-            float excess = absDist - stapleDistance;
-            float squish = Math.min(excess, (float) (Math.log10(1 + excess) * 45f));
-            float pullBack = absDist - (stapleDistance + squish);
-            return pullBack * overlapFactor;
-        }
-
-        if (mRecentsStyle.equals("oxygen")) {
-            if (dist >= 0 || absDist <= 0f) {
-                return 0f;
-            }
-            float squish = Math.min(absDist, (float) (Math.sqrt(absDist) * 7.5f));
-            float pullBack = absDist - squish;
-            return pullBack * overlapFactor;
-        }
-
-        return 0f;
     }
 
     /**
@@ -5980,284 +5864,106 @@ public abstract class RecentsView<
     protected void onScrollChanged(int l, int t, int oldl, int oldt) {
         super.onScrollChanged(l, t, oldl, oldt);
         dispatchScrollChanged();
-        updatePageOffsets();
+        doScrollScale();
+    }
+
+    private boolean isCustomRecentsStyleActive() {
+        return mEnableOverlap && !showAsGrid()
+                && !mContainer.getDeviceProfile().getDeviceProperties().isLargeScreen();
+    }
+
+    public boolean isStackRecentsStyleActive() {
+        return isCustomRecentsStyleActive() && (mRecentsStyle.equals("staple")
+                || mRecentsStyle.equals("ios") || mRecentsStyle.equals("oxygen"));
+    }
+
+    private float getStackStyleOverlapFactor() {
+        if (!isCustomRecentsStyleActive()
+                || mFullscreenProgress >= STACK_STYLE_FULLSCREEN_PROGRESS) {
+            return 0f;
+        }
+        float stackProgress = Utilities.boundToRange(
+                1f - (mFullscreenProgress / STACK_STYLE_FULLSCREEN_PROGRESS), 0f, 1f);
+        return FAST_OUT_SLOW_IN.getInterpolation(stackProgress);
     }
 
     private void doScrollScale() {
-        if (showAsGrid() || mContainer.getDeviceProfile().getDeviceProperties().isLargeScreen()) return;
-        if (!isPageScrollsInitialized()) return;
-
-        int childCount = Math.min(mPageScrolls.length, getChildCount());
-        if (childCount == 0) return;
-
-        final boolean isStaple = mRecentsStyle.equals("staple");
-        final boolean isIOS = mRecentsStyle.equals("ios");
-        final boolean isOxygen = mRecentsStyle.equals("oxygen");
-
-        float mScrollScale = isOxygen ? 0.92f : 0.85f;
-
-        float overlapFactor = getStackStyleOverlapFactor();
-        final boolean applyOverlap = (overlapFactor > 0);
-
-        //nick@lmo-20231004 if rotating launcher is enabled, rotation works differently
-        // There are many edge cases (going from landscape app to recents, rotating in recents etc)
-        boolean touchInLandscape = mOrientationState.getTouchRotation() != ROTATION_0
-                && mOrientationState.getTouchRotation() != ROTATION_180;
-        boolean layoutInLandscape = mOrientationState.getRecentsActivityRotation() != ROTATION_0
-                && mOrientationState.getRecentsActivityRotation() != ROTATION_180;
-        boolean canRotateRecents = mOrientationState.isRecentsActivityRotationAllowed();
-
-        boolean verticalScroll = !canRotateRecents && touchInLandscape && !layoutInLandscape;
-
-        int curScroll = verticalScroll ? getScrollY() : getScrollX();
-        int containerCenter = curScroll + (verticalScroll ? (getHeight() / 2) : (getWidth() / 2));
-
-        int cachedChildSize = 0;
-
-        for (int i = 0; i < childCount; i++) {
-            View c = getChildAt(i);
-            if (!(c instanceof TaskView)) continue;
-            cachedChildSize = verticalScroll ? c.getHeight() : c.getWidth();
-            break;
+        if (!mEnableOverlap) {
+            return;
         }
-
-        if (cachedChildSize == 0) {
-            View firstChild = getChildAt(0);
-            if (firstChild == null) return;
-            cachedChildSize = verticalScroll ? firstChild.getHeight() : firstChild.getWidth();
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i) instanceof TaskView taskView) {
+                updateTaskRecentsStyle(taskView, i);
+            }
         }
+    }
 
-        int cachedScaleArea = (cachedChildSize > 0) ? (cachedChildSize + mPageSpacing) : 0;
-        final RecentsPagedOrientationHandler orientationHandler = getPagedOrientationHandler();
+    void updateTaskRecentsStyle(TaskView taskView) {
+        if (mEnableOverlap) {
+            updateTaskRecentsStyle(taskView, indexOfChild(taskView));
+        }
+    }
 
-        for (int i = 0; i < childCount; i++) {
-            View child = getChildAt(i);
+    private void updateTaskRecentsStyle(TaskView taskView, int index) {
+        if (!isCustomRecentsStyleActive() && !taskView.isRecentsStyleApplied()) {
+            return;
+        }
+        RecentsPagedOrientationHandler orientation = getPagedOrientationHandler();
+        float progress = getStackStyleOverlapFactor();
+        boolean hasScroll = isPageScrollsInitialized()
+                && index >= 0 && index < mPageScrolls.length;
+        float distance = hasScroll
+                ? mPageScrolls[index] - orientation.getPrimaryScroll(this)
+                        + taskView.getPrimaryDismissTranslationProperty().get(taskView)
+                : 0f;
+        mTaskStyle.update(mRecentsStyle, distance, orientation.getPrimarySize(taskView),
+                mPageSpacing, hasScroll ? progress : 0f, mIsRtl);
+        taskView.setRecentsScale(mTaskStyle.scale);
+        taskView.setRecentsTranslation(mTaskStyle.translation);
+        taskView.setTranslationZ(mTaskStyle.elevation);
+        taskView.setRecentsDim(mTaskStyle.dim);
+        updateLiveTileRecentsStyle(taskView);
+    }
 
-            int childSize = cachedChildSize > 0 ? cachedChildSize :
-                           (verticalScroll ? child.getHeight() : child.getWidth());
-
-            if (childSize == 0) continue;
-
-            int scaleArea = (cachedScaleArea > 0) ? cachedScaleArea : (childSize + mPageSpacing);
-            int childPosition = mPageScrolls[i];
-            int scrollDelta = Math.abs(curScroll - childPosition);
-
-            float baseScale = mScrollScale;
-            if (scrollDelta <= scaleArea) {
-                baseScale = Utilities.mapToRange(scrollDelta, 0, scaleArea, 1f, mScrollScale, LINEAR);
-            }
-
-            boolean styleApplied = false;
-
-            if (applyOverlap && child instanceof TaskView) {
-                TaskView tv = (TaskView) child;
-
-                float childCenter = verticalScroll
-                        ? (child.getTop() + (child.getHeight() / 2f))
-                        : (child.getLeft() + (child.getWidth() / 2f));
-                float dist = childCenter - containerCenter;
-                float absDist = Math.abs(dist);
-
-                if (isStaple) {
-                    applyKamiStyle(tv, child, dist, absDist, childSize, baseScale, overlapFactor);
-                    styleApplied = true;
-                } else if (isIOS) {
-                    applyIOSStyle(tv, child, dist, absDist, childSize, baseScale, overlapFactor);
-                    styleApplied = true;
-                } else if (isOxygen) {
-                    applyOxygenStyle(tv, child, dist, absDist, childSize, baseScale, overlapFactor);
-                    styleApplied = true;
-                }
-            }
-
-            final boolean isTaskView = child instanceof TaskView;
-            final TaskView tv = isTaskView ? (TaskView) child : null;
-
-            if (!styleApplied) {
-                if (child.getScaleX() != baseScale) {
-                    child.setScaleX(baseScale);
-                    child.setScaleY(baseScale);
-                }
-                if (tv != null) {
-                    if (child.getTranslationZ() != 0f) child.setTranslationZ(0f);
-                    if (child.getRotationY() != 0f) child.setRotationY(0f);
-                    tv.setColorTint(0f, 0);
-                }
-            }
-
-            if (tv != null) {
-                tv.updateFullscreenParams();
-            }
-
-            if (tv == null || mRemoteTargetHandles == null) continue;
-            final float primaryScale = orientationHandler.getPrimaryValue(
-                    tv.getScaleX(), tv.getScaleY());
-            final float primaryTranslation = orientationHandler.getPrimaryValue(
-                    tv.getTranslationX(), tv.getTranslationY());
-            final int[] taskIds = tv.getTaskIds();
-            for (RemoteTargetHandle rth : mRemoteTargetHandles) {
-                RemoteAnimationTargets targets = rth.getTransformParams().getTargetSet();
-                if (targets == null) continue;
-                for (int id : taskIds) {
-                    if (targets.findTask(id) != null) {
-                        TaskViewSimulator sim = rth.getTaskViewSimulator();
-                        sim.recentsViewScale.value = primaryScale;
-                        sim.taskPrimaryTranslation.value = primaryTranslation;
-                        break;
-                    }
+    public void updateRecentsStyle(RemoteTargetHandle handle) {
+        TaskViewSimulator simulator = handle.getTaskViewSimulator();
+        simulator.setRecentsStyleTransform(1f, 0f);
+        if (!isCustomRecentsStyleActive()) {
+            return;
+        }
+        RemoteAnimationTargets targets = handle.getTransformParams().getTargetSet();
+        if (targets == null) {
+            return;
+        }
+        for (TaskView taskView : getTaskViews()) {
+            for (int taskId : taskView.getTaskIds()) {
+                if (targets.findTask(taskId) != null) {
+                    updateTaskRecentsStyle(taskView);
+                    simulator.setRecentsStyleTransform(
+                            taskView.getRecentsScale(), taskView.getRecentsPrimaryTranslation());
+                    return;
                 }
             }
         }
     }
 
-    // Helper
-    private void applyKamiStyle(TaskView tv, View child, float dist, float absDist,
-                              float childSize, float baseScale, float overlapFactor) {
-        float stapleDistance = childSize * 0.60f;
-
-        float currentTrans = tv.getPrimaryTaskOffsetTranslationProperty().get(tv);
-
-        if (absDist > stapleDistance) {
-            float excess = absDist - stapleDistance;
-            float squish = (float) (Math.log10(1 + excess) * 12f);
-            squish = Math.min(excess, squish);
-            float targetVisualDist = stapleDistance + squish;
-            float pullBack = absDist - targetVisualDist;
-            float translation = (dist > 0) ? -pullBack : pullBack;
-
-            float overlapTrans = translation * overlapFactor;
-
-            tv.getPrimaryTaskOffsetTranslationProperty().set(tv, currentTrans + overlapTrans);
-
-            float zOffset = -(excess / childSize) * 20f * overlapFactor;
-            if (child.getTranslationZ() != zOffset) {
-                child.setTranslationZ(zOffset);
-            }
-
-            float stackScaleFactor = 1f - (excess / (childSize * 2.5f)) * 0.15f;
-            stackScaleFactor = Math.max(0.75f, stackScaleFactor);
-
-            float finalScale = baseScale * (1f - (1f - stackScaleFactor) * overlapFactor);
-            if (child.getScaleX() != finalScale) {
-                child.setScaleX(finalScale);
-                child.setScaleY(finalScale);
-            }
-        } else {
-
-            if (child.getTranslationZ() != 0f) child.setTranslationZ(0f);
-            if (child.getScaleX() != baseScale) {
-                child.setScaleX(baseScale);
-                child.setScaleY(baseScale);
-            }
+    private void updateLiveTileRecentsStyle(TaskView taskView) {
+        if (mRemoteTargetHandles == null) {
+            return;
         }
-    }
-
-    private void applyIOSStyle(TaskView tv, View child, float dist, float absDist,
-                             float childSize, float baseScale, float overlapFactor) {
-        float currentTrans = tv.getPrimaryTaskOffsetTranslationProperty().get(tv);
-
-        if (dist < 0) {
-            float stapleDistance = childSize * 0.1f;
-            if (absDist > stapleDistance) {
-                float excess = absDist - stapleDistance;
-                float squish = (float) (Math.log10(1 + excess) * 45f);
-                squish = Math.min(excess, squish);
-                float targetVisualDist = stapleDistance + squish;
-                float pullBack = absDist - targetVisualDist;
-
-                float overlapTrans = pullBack * overlapFactor;
-
-                tv.getPrimaryTaskOffsetTranslationProperty().set(tv, currentTrans + overlapTrans);
-
-                float zOffset = -(excess / childSize) * 24f * overlapFactor;
-                if (child.getTranslationZ() != zOffset) {
-                    child.setTranslationZ(zOffset);
-                }
-
-                float depthProgress = Math.min(1f, excess / (childSize * 1.5f));
-                tv.setColorTint(0.3f * depthProgress * overlapFactor, android.graphics.Color.BLACK);
-
-                float stackScaleFactor = 1f - (depthProgress * 0.15f);
-                float finalScale = baseScale * (1f - (1f - stackScaleFactor) * overlapFactor);
-
-                if (child.getScaleX() != finalScale) {
-                    child.setScaleX(finalScale);
-                    child.setScaleY(finalScale);
-                }
-                return;
+        for (RemoteTargetHandle handle : mRemoteTargetHandles) {
+            RemoteAnimationTargets targets = handle.getTransformParams().getTargetSet();
+            if (targets == null) {
+                continue;
             }
-        }
-
-        if (child.getTranslationZ() != 0f) child.setTranslationZ(0f);
-        tv.setColorTint(0f, 0);
-        if (child.getScaleX() != baseScale) {
-            child.setScaleX(baseScale);
-            child.setScaleY(baseScale);
-        }
-    }
-
-    private void applyOxygenStyle(TaskView tv, View child, float dist, float absDist,
-                                float childSize, float baseScale, float overlapFactor) {
-
-        float currentTrans = tv.getPrimaryTaskOffsetTranslationProperty().get(tv);
-
-        if (dist < 0) {
-            float stapleDistance = 0f;
-            if (absDist > stapleDistance) {
-                float excess = absDist - stapleDistance;
-                float squish = (float) (Math.sqrt(excess) * 7.5f);
-                squish = Math.min(excess, squish);
-                float targetVisualDist = stapleDistance + squish;
-                float pullBack = absDist - targetVisualDist;
-
-                float overlapTrans = pullBack * overlapFactor;
-
-                tv.getPrimaryTaskOffsetTranslationProperty().set(tv, currentTrans + overlapTrans);
-
-                float zOffset = -(excess / childSize) * 12f * overlapFactor;
-                if (child.getTranslationZ() != zOffset) {
-                    child.setTranslationZ(zOffset);
-                }
-
-                float stackScaleFactor = 1f - (excess / (childSize * 3f)) * 0.1f;
-                stackScaleFactor = Math.max(0.85f, stackScaleFactor);
-
-                float finalScale = baseScale * (1f - (1f - stackScaleFactor) * overlapFactor);
-                if (child.getScaleX() != finalScale) {
-                    child.setScaleX(finalScale);
-                    child.setScaleY(finalScale);
-                }
-                return;
-            }
-        }
-
-        if (child.getTranslationZ() != 0f) child.setTranslationZ(0f);
-        if (child.getScaleX() != baseScale) {
-            child.setScaleX(baseScale);
-            child.setScaleY(baseScale);
-        }
-    }
-
-    public float getScrollScale(RemoteTargetHandle rth) {
-        if (rth == null || showAsGrid() || mContainer.getDeviceProfile().getDeviceProperties().isLargeScreen()) return 1f;
-        if (!isPageScrollsInitialized()) return 1f;
-        int childCount = Math.min(mPageScrolls.length, getChildCount());
-        for (int i = 0; i < childCount; i++) {
-            View child = getChildAt(i);
-            if (!(child instanceof TaskView)) continue;
-            TaskView tv = (TaskView) child;
-            TransformParams params = rth.getTransformParams();
-            RemoteAnimationTargets targets = params.getTargetSet();
-            for (int id : tv.getTaskIds()) {
-                if (targets != null && targets.findTask(id) != null) {
-                    return getPagedOrientationHandler().getPrimaryValue(
-                                tv.getScaleX(),
-                                tv.getScaleY()
-                           );
+            for (int taskId : taskView.getTaskIds()) {
+                if (targets.findTask(taskId) != null) {
+                    handle.getTaskViewSimulator().setRecentsStyleTransform(
+                            taskView.getRecentsScale(), taskView.getRecentsPrimaryTranslation());
+                    break;
                 }
             }
         }
-        return 1f;
     }
 
     /**
