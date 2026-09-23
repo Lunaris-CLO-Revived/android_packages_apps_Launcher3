@@ -24,10 +24,12 @@ import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.Utilities
 import com.android.launcher3.celllayout.CellPosMapper
 import com.android.launcher3.config.FeatureFlags
+import com.android.launcher3.folder.FolderThumbnailManager
 import com.android.launcher3.model.BgDataModel.Callbacks
 import com.android.launcher3.model.BgDataModel.ModificationSource
 import com.android.launcher3.model.IModelWriter.ChangeLog
 import com.android.launcher3.model.data.CollectionInfo
+import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
@@ -165,6 +167,9 @@ open class ModelWriter(
             outChangeLog.itemsRemoved.addAll(items)
             for (item in items) {
                 model.modelDbController.delete(itemIdMatch(item.id), null)
+                if (item is FolderInfo && item.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)) {
+                    FolderThumbnailManager.delete(context, item.id)
+                }
             }
             bgDataModel.removeItems(context, items, modificationSource)
         }
