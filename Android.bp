@@ -542,6 +542,7 @@ android_library {
         "androidx.compose.runtime_runtime",
         "androidx.room_room-runtime",
         "androidx.room_room-ktx",
+        "tensorflowlite_java",
     ],
     manifest: "quickstep/AndroidManifest.xml",
     platform_apis: true,
