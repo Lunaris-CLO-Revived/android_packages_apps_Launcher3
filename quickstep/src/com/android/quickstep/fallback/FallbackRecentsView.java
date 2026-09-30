@@ -39,7 +39,9 @@ import com.android.launcher3.statemanager.StatefulContainer;
 import com.android.launcher3.util.SplitConfigurationOptions;
 import com.android.launcher3.util.SplitConfigurationOptions.SplitSelectSource;
 import com.android.quickstep.GestureState;
+import com.android.quickstep.RecentsActivity;
 import com.android.quickstep.RemoteTargetGluer.RemoteTargetHandle;
+import com.android.launcher3.statehandlers.DepthController;
 import com.android.quickstep.split.SplitSelectStateController;
 import com.android.quickstep.util.GroupTask;
 import com.android.quickstep.util.SingleTask;
@@ -65,6 +67,11 @@ public abstract class FallbackRecentsView<CONTAINER_TYPE extends Context & Recen
         & StatefulContainer<RecentsState>> extends RecentsView<CONTAINER_TYPE, RecentsState>
         implements StateListener<RecentsState> {
 
+    @Override
+    protected DepthController<?, ?> getDepthController() {
+        return mContainer instanceof RecentsActivity activity
+                ? activity.getDepthController() : super.getDepthController();
+    }
     @Nullable
     private Task mHomeTask;
 
