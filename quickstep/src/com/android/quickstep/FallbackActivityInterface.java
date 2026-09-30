@@ -17,6 +17,8 @@ package com.android.quickstep;
 
 import static android.view.Display.DEFAULT_DISPLAY;
 
+import static com.android.app.animation.Interpolators.LINEAR;
+import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE;
 import static com.android.launcher3.util.NavigationMode.NO_BUTTON;
 import static com.android.quickstep.fallback.RecentsState.BACKGROUND_APP;
 import static com.android.quickstep.fallback.RecentsState.DEFAULT;
@@ -35,6 +37,8 @@ import com.android.app.displaylib.PerDisplayRepository;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.display.DisplayController;
+import com.android.launcher3.LauncherAnimUtils;
+import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.util.DaggerSingletonObject;
@@ -43,6 +47,7 @@ import com.android.launcher3.util.ThreadedAnimator;
 import com.android.launcher3.views.ScrimColors;
 import com.android.quickstep.GestureState.GestureEndTarget;
 import com.android.quickstep.dagger.QuickstepBaseAppComponent;
+import com.android.quickstep.fallback.RecentsDepthController;
 import com.android.quickstep.fallback.RecentsState;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.AnimatorControllerWithResistance;
@@ -97,7 +102,20 @@ public final class FallbackActivityInterface extends
     public AnimationFactory prepareRecentsUI(
             boolean activityVisible, Consumer<AnimatorControllerWithResistance> callback) {
         notifyRecentsOfOrientation();
-        DefaultAnimationFactory factory = new DefaultAnimationFactory(callback);
+        DefaultAnimationFactory factory = new DefaultAnimationFactory(callback) {
+            @Override
+            protected void createBackgroundToOverviewAnim(RecentsActivity activity,
+                    PendingAnimation animation) {
+                super.createBackgroundToOverviewAnim(activity, animation);
+                RecentsDepthController depthController = activity.getDepthController();
+                float fromDepth = depthController.getDepth(BACKGROUND_APP);
+                float toDepth = depthController.getDepth(DEFAULT);
+                animation.addFloat(depthController.stateDepth,
+                        new LauncherAnimUtils.ClampedProperty<>(MULTI_PROPERTY_VALUE,
+                                Math.min(fromDepth, toDepth), Math.max(fromDepth, toDepth)),
+                        fromDepth, toDepth, LINEAR);
+            }
+        };
         factory.initBackgroundStateUI();
         return factory;
     }
@@ -113,6 +131,13 @@ public final class FallbackActivityInterface extends
     @Override
     public RecentsActivity getCreatedContainer() {
         return RecentsActivity.ACTIVITY_TRACKER.getCreatedContext();
+    }
+
+    @Nullable
+    @Override
+    public RecentsDepthController getDepthController() {
+        RecentsActivity activity = getCreatedContainer();
+        return activity == null ? null : activity.getDepthController();
     }
 
     @Override

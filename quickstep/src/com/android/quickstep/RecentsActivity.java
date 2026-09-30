@@ -85,13 +85,16 @@ import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.util.ActivityOptionsWrapper;
 import com.android.launcher3.util.ContextTracker;
 import com.android.launcher3.display.DisplayController;
+import com.android.launcher3.util.ListenableRef;
 import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.util.SystemUiController;
 import com.android.launcher3.util.Themes;
+import com.android.launcher3.util.WindowBlurState;
 import com.android.launcher3.views.BaseDragLayer;
 import com.android.launcher3.views.ScrimView;
 import com.android.quickstep.fallback.FallbackActivityRecentsView;
 import com.android.quickstep.fallback.FallbackRecentsStateController;
+import com.android.quickstep.fallback.RecentsDepthController;
 import com.android.quickstep.fallback.RecentsDragLayer;
 import com.android.quickstep.fallback.RecentsState;
 import com.android.quickstep.split.SplitScreenAppResolver;
@@ -136,6 +139,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
     private MemInfoView mMemInfoView;
 
     private StateManager<RecentsState, RecentsActivity> mStateManager;
+    private RecentsDepthController mDepthController;
 
     // Strong refs to runners which are cleared when the activity is destroyed
     private RemoteAnimationFactory mActivityLaunchAnimationRunner;
@@ -153,12 +157,12 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
      * Init drag layer and overview panel views.
      */
     private void setupViews() {
-        getTheme().applyStyle(R.style.OverviewBlurFallbackStyle, true);
+        setupBlurState();
         SystemUiProxy systemUiProxy = SystemUiProxy.INSTANCE.get(this);
         // SplitSelectStateController needs to be created before setContentView()
         mSplitSelectStateController =
                 new SplitSelectStateController(this, getStateManager(),
-                        null /* depthController */, getStatsLogManager(),
+                        mDepthController, getStatsLogManager(),
                         systemUiProxy, RecentsModel.INSTANCE.get(this),
                         null /*activityBackCallback*/, new SplitScreenUiState(),
                         new SplitScreenAppResolver(this));
@@ -184,7 +188,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         if (DesktopModeStatus.canEnterDesktopMode(this)) {
             mDesktopRecentsTransitionController = new DesktopRecentsTransitionController(
                     getStateManager(), systemUiProxy, getIApplicationThread(),
-                    null /* depthController */
+                    mDepthController
             );
         }
         mFallbackRecentsView.init(mActionsView, mSplitSelectStateController,
@@ -195,11 +199,30 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         mMemInfoView.updateVerticalMargin(DisplayController.getNavigationMode(this));
 
         setContentView(rootView);
+        mDepthController.initialize();
         rootView.getSysUiScrim().getSysUIProgress().updateValue(0);
         mDragLayer.recreateControllers();
 
         mSysUIConnectionTracker = SysUIConnectionTracker.get(this);
         mSysUIConnectionTracker.onConnected(this, c -> c.getTaskbarManager().setActivity(this));
+    }
+
+    private void setupBlurState() {
+        ListenableRef<Boolean> blurState = WindowBlurState.getInstance(this);
+        boolean blurEnabled = blurState.getValue();
+        mDepthController = new RecentsDepthController(this, blurState);
+        closeOnDestroy(blurState.forEach(getUiExecutor(), value -> {
+            if (value != blurEnabled && !isDestroyed()) recreate();
+            return null;
+        }));
+        getTheme().applyStyle(blurEnabled ? R.style.OverviewBlurStyle
+                : R.style.OverviewBlurFallbackStyle, true);
+        getTheme().applyStyle(blurEnabled ? R.style.FolderBlurStyle
+                : R.style.FolderBlurFallbackStyle, true);
+    }
+
+    public RecentsDepthController getDepthController() {
+        return mDepthController;
     }
 
     @AnyThread
@@ -373,7 +396,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         boolean activityClosing = taskIsATargetWithMode(appTargets, getTaskId(), MODE_CLOSING);
         PendingAnimation pa = new PendingAnimation(RECENTS_LAUNCH_DURATION);
         createRecentsWindowAnimator(recentsView, taskView, !activityClosing, appTargets,
-                wallpaperTargets, nonAppTargets, /* depthController= */ null,
+                wallpaperTargets, nonAppTargets, mDepthController,
                 /* transitionInfo= */ null, /* appearedTaskId= */ INVALID_TASK_ID, pa);
         target.play(pa.buildAnim());
 
@@ -406,6 +429,14 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         mFallbackRecentsView.updateLocusId();
         AccessibilityManagerCompat.sendTestProtocolEventToTest(
                 this, LAUNCHER_ACTIVITY_STOPPED_MESSAGE);
+    }
+
+    @Override
+    protected void onActivityFlagsChanged(int changeBits) {
+        if ((changeBits & ACTIVITY_STATE_STARTED) != 0 && mDepthController != null) {
+            mDepthController.setActivityStarted(isStarted());
+        }
+        super.onActivityFlagsChanged(changeBits);
     }
 
     @Override
@@ -520,6 +551,9 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         if (recentsView != null) {
             recentsView.destroy();
         }
+        if (mDepthController != null) {
+            mDepthController.dispose();
+        }
         super.onDestroy();
         ACTIVITY_TRACKER.onContextDestroyed(this);
         mActivityLaunchAnimationRunner = null;
@@ -582,6 +616,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
     @Override
     public void collectStateHandlers(List<StateHandler<RecentsState>> out) {
         out.add(new FallbackRecentsStateController(this));
+        out.add(mDepthController);
     }
 
     @Override
@@ -592,6 +627,9 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
     @Override
     public void dump(String prefix, FileDescriptor fd, PrintWriter writer, String[] args) {
         super.dump(prefix, fd, writer, args);
+        if (mDepthController != null) {
+            mDepthController.dump(prefix, writer);
+        }
         writer.println(prefix + "Misc:");
         dumpMisc(prefix + "\t", writer);
     }
