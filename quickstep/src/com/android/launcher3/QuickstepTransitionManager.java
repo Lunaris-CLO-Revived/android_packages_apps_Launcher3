@@ -164,8 +164,10 @@ import com.android.quickstep.util.AnimatorBackState;
 import com.android.quickstep.util.BackAnimState;
 import com.android.quickstep.util.CrossDisplayMoveTransition;
 import com.android.quickstep.util.MultiValueUpdateListener;
+import com.android.quickstep.util.OosAppCloseAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.RectFSpringAnim.DefaultSpringConfig;
+import com.android.quickstep.util.RectFSpringAnim.IconSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.WidgetSpringConfig;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.SurfaceTransaction;
@@ -214,10 +216,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
      */
     public static final int STATUS_BAR_TRANSITION_PRE_DELAY = 96;
 
-    public static final long APP_LAUNCH_DURATION = 440;
+    public static final long APP_LAUNCH_DURATION = 425;
 
-    private static final long APP_LAUNCH_ALPHA_DURATION = 138;
-    private static final long APP_LAUNCH_ALPHA_START_DELAY = 33;
+    private static final long APP_LAUNCH_ALPHA_DURATION = 40;
+    private static final long APP_LAUNCH_ALPHA_START_DELAY = 40;
 
     public static final int ANIMATION_NAV_FADE_IN_DURATION = 266;
     public static final int ANIMATION_NAV_FADE_OUT_DURATION = 160;
@@ -245,21 +247,15 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     protected static final int CONTENT_SCALE_DURATION = 350;
 
     private static final Interpolator APP_LAUNCH_INTERPOLATOR;
-    private static final Interpolator APP_LAUNCH_X_INTERPOLATOR;
     private static final Interpolator WORKSPACE_PUSHBACK_INTERPOLATOR;
 
     static {
         Path launchPath = new Path();
         launchPath.moveTo(0f, 0f);
-        launchPath.cubicTo(0.045f, 0.022f, 0.1f, 0.17f, 0.18f, 0.4f);
-        launchPath.cubicTo(0.3f, 0.78f, 0.5f, 0.965f, 1f, 1f);
-        APP_LAUNCH_INTERPOLATOR = new PathInterpolator(launchPath);
 
-        Path launchXPath = new Path();
-        launchXPath.moveTo(0f, 0f);
-        launchXPath.cubicTo(0.045f, 0.06f, 0.1f, 0.34f, 0.18f, 0.62f);
-        launchXPath.cubicTo(0.3f, 0.9f, 0.5f, 0.99f, 1f, 1f);
-        APP_LAUNCH_X_INTERPOLATOR = new PathInterpolator(launchXPath);
+        launchPath.cubicTo(0.045f, 0f, 0.1f, 0.24f, 0.18f, 0.48f);
+        launchPath.cubicTo(0.3f, 0.84f, 0.5f, 0.975f, 1f, 1f);
+        APP_LAUNCH_INTERPOLATOR = new PathInterpolator(launchPath);
 
         Path pushbackPath = new Path();
         pushbackPath.moveTo(0f, 0f);
@@ -354,7 +350,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     };
 
 
-    private final Interpolator mOpeningXInterpolator;
     private final Interpolator mOpeningInterpolator;
 
     private final SystemUiProxy mSystemUiProxy;
@@ -416,7 +411,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             mSystemUiProxy.getHomeVisibilityState().addListener(mHomeVisibilityChangeListener);
         }
 
-        mOpeningXInterpolator = APP_LAUNCH_X_INTERPOLATOR;
         mOpeningInterpolator = APP_LAUNCH_INTERPOLATOR;
         mLatencyTracker = LatencyTracker.getInstance(launcher);
 
@@ -847,8 +841,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final float pushbackAlpha = isAppOpening ? WORKSPACE_PUSHBACK_ALPHA : 1f;
 
             viewsToAnimate.forEach(view -> {
-                view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-
                 // Start the animation from the current value, instead of assuming the views are
                 // in their resting state, so interrupted animations merge seamlessly.
                 // TODO(b/367591368): ideally these animations would be refactored to be
@@ -861,6 +853,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 // e.g. the unfinished animation triggered when closing an app back to Home and
                 // this animation caused by a launch.
                 Animations.Companion.cancelOngoingAnimation(view);
+                // Cancellation restores the old hardware layer; cache only after that cleanup.
+                view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 // Make sure to cache the current animation, so it can be properly interrupted.
                 Animations.Companion.setOngoingAnimation(view, launcherAnimator);
 
@@ -998,7 +992,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         RectF tmpRectF = new RectF();
         Point tmpPos = new Point();
 
-        final SurfaceControl scrimLayer = addScrimLayer(surfaceApplier, openingSurfaces);
+        final SurfaceControl scrimLayer = launcherClosing && !appTargetsAreTranslucent
+                ? addScrimLayer(surfaceApplier, openingSurfaces) : null;
         final float scrimAlpha = getScrimAlpha();
 
         AnimatorSet animatorSet = new AnimatorSet();
@@ -1247,7 +1242,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (appTargetsAreTranslucent || !launcherClosing) {
             animatorSet.play(appAnimator);
         } else {
-            animatorSet.playTogether(appAnimator, getBackgroundAnimator());
+            animatorSet.playTogether(appAnimator, getBackgroundAnimator(scrimLayer != null));
         }
         return animatorSet;
     }
@@ -1293,7 +1288,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         openingSurfaces.addReleaseCheck(surfaceApplier);
 
         AnimatedSurface navBarSurface = openingSurfaces.getNavBarAnimatedSurface();
-        final SurfaceControl scrimLayer = addScrimLayer(surfaceApplier, openingSurfaces);
+        final SurfaceControl scrimLayer = launcherClosing && !appTargetsAreTranslucent
+                ? addScrimLayer(surfaceApplier, openingSurfaces) : null;
         final float scrimAlpha = getScrimAlpha();
 
         AnimatorSet animatorSet = new AnimatorSet();
@@ -1331,7 +1327,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             // Window & widget background positioning bounds
             final FloatProp mDx = new FloatProp(widgetBackgroundBounds.centerX(),
-                    windowTargetBounds.centerX(), mOpeningXInterpolator);
+                    windowTargetBounds.centerX(), mOpeningInterpolator);
             final FloatProp mDy = new FloatProp(widgetBackgroundBounds.centerY(),
                     windowTargetBounds.centerY());
             final FloatProp mWidth = new FloatProp(widgetBackgroundBounds.width(),
@@ -1416,7 +1412,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         if (appTargetsAreTranslucent || !launcherClosing) {
             animatorSet.play(appAnimator);
         } else {
-            animatorSet.playTogether(appAnimator, getBackgroundAnimator());
+            animatorSet.playTogether(appAnimator, getBackgroundAnimator(scrimLayer != null));
         }
         return animatorSet;
     }
@@ -1496,9 +1492,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     }
 
     /** Returns animator that controls depth/blur of the background during app/widget opening. */
-    private Animator getBackgroundAnimator() {
-        boolean scrimHandlesBlur = mIsAppLaunchBlurEnabled && isAppLaunchBlurEnabled();
-        if (!Flags.allAppsSurface() && !scrimHandlesBlur) {
+    private Animator getBackgroundAnimator(boolean scrimHandlesBlur) {
+        if (!Flags.allAppsSurface()
+                && (!scrimHandlesBlur || !mIsAppLaunchBlurEnabled || !isAppLaunchBlurEnabled())) {
             // Don't animate/blur the background for this launch, regardless of the launcher state.
             // We have too many performance issues with the blur.
             return new AnimatorSet();
@@ -1508,7 +1504,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // blur the wallpaper instead of the launcher surface as well
         LauncherState launcherState = mLauncher.getStateManager().getState();
         boolean allowBlurringLauncher =
-                launcherState != OVERVIEW && BlurUtils.supportsBlursOnWindows();
+                !scrimHandlesBlur && launcherState != OVERVIEW
+                        && BlurUtils.supportsBlursOnWindows();
 
         DepthController depthController = mLauncher.getDepthController();
         ObjectAnimator backgroundRadiusAnim = ObjectAnimator.ofFloat(
@@ -1877,12 +1874,19 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             targetRect.set(getDefaultWindowTargetRect());
         }
 
+        final boolean useIconSpring = floatingIconView != null
+                && !isTransluscent
+                && !mDeviceProfile.getDeviceProperties().isTablet()
+                && !mDeviceProfile.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent();
         RectFSpringAnim anim = new RectFSpringAnim(floatingWidget != null
                 && Flags.widgetReturnAnimationMinorFixes()
                 ? new WidgetSpringConfig(
                         mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect)
-                : new DefaultSpringConfig(
-                        mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect));
+                : useIconSpring
+                        ? new IconSpringConfig(
+                                mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect)
+                        : new DefaultSpringConfig(
+                                mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect));
 
         // Hook up floating views to the closing window animators.
         // note the coordinate of closingWindowStartRect is based on launcher
@@ -1894,7 +1898,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             // We want the window alpha to be 0 once this threshold is met, so that the
             // FloatingIconView can be seen morphing into the icon shape.
-            final float windowAlphaThreshold = 1f - SHAPE_PROGRESS_DURATION;
+            final float windowAlphaThreshold = useIconSpring
+                    ? OosAppCloseAnimation.SHAPE_PROGRESS_START : 1f - SHAPE_PROGRESS_DURATION;
 
             final float customEndRadius =
                     (launcherView instanceof BubbleTextView btv && btv.isMultiSpan())
@@ -1902,6 +1907,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             RectFSpringAnim.OnUpdateListener runner = new SpringAnimRunner(targets, targetRect,
                     closingWindowStartRectF, mLauncher, startWindowCornerRadius) {
+                @Override
+                protected float getWindowAlpha(float progress) {
+                    return useIconSpring ? OosAppCloseAnimation.getWindowAlpha(progress)
+                            : super.getWindowAlpha(progress);
+                }
+
                 @Override
                 public float getCornerRadius(float progress) {
                     if (customEndRadius >= 0f) {
@@ -1916,8 +1927,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     // We want the icon alpha to be 1 once this threshold is met, so that it can be
                     // seen morphing into the icon shape. But before the threshold, we want to limit
                     // the alpha to reduce the blur effect behind the window.
-                    float iconAlpha =
-                            Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
+                    float iconAlpha = useIconSpring
+                            ? OosAppCloseAnimation.getIconAlpha(progress)
+                            : Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
                     finalFloatingIconView.update(iconAlpha, currentRectF, progress,
                             windowAlphaThreshold, getCornerRadius(progress), false);
 
@@ -1995,6 +2007,16 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             public void onAnimationStart(Animator animation) {
                 anim.start(mLauncher, mDeviceProfile, velocityPxPerS);
                 boostInteraction(500);
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                if (useIconSpring) anim.cancel();
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (useIconSpring) anim.end();
             }
         });
         return anim;

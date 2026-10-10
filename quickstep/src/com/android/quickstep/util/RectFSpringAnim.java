@@ -144,6 +144,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     protected final float mDampingY;
     protected final float mRectStiffness;
     protected final float mRectDamping;
+    private final boolean mUseIconSpringConfig;
 
     public RectFSpringAnim(SpringConfig config) {
         mStartRect = config.startRect;
@@ -159,12 +160,17 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mDampingY = config.dampingY;
         mRectStiffness = config.rectStiffness;
         mRectDamping = config.rectDamping;
+        mUseIconSpringConfig = config instanceof IconSpringConfig;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
     }
 
     public RectF getTargetRect() {
         return mTargetRect;
+    }
+
+    public boolean isIconCloseAnimation() {
+        return mUseIconSpringConfig;
     }
 
     private float getTrackedYFromRect(RectF rect) {
@@ -325,6 +331,10 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 mRectScaleAnim.skipToEnd();
             }
             mCurrentScaleProgress = mRectScaleAnim.getSpring().getFinalPosition();
+            if (mUseIconSpringConfig) {
+                mCurrentCenterX = mTargetRect.centerX();
+                mCurrentY = getTrackedYFromRect(mTargetRect);
+            }
 
             // Ensures that we end the animation with the final values.
             mRectXAnimEnded = false;
@@ -505,6 +515,21 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 }
             }
             return tracking;
+        }
+    }
+
+    public static final class IconSpringConfig extends DefaultSpringConfig {
+
+        public IconSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect) {
+            super(context, deviceProfile, startRect, targetRect);
+            tracking = TRACKING_CENTER;
+            stiffnessX = 700f;
+            stiffnessY = 900f;
+            rectStiffness = 900f;
+            dampingX = 0.85f;
+            dampingY = 0.85f;
+            rectDamping = 0.85f;
         }
     }
 
