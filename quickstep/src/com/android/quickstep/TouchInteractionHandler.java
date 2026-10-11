@@ -425,7 +425,7 @@ public class TouchInteractionHandler extends ContextWrapper {
                 if (displayId == DEFAULT_DISPLAY) {
                     // The following don't care about non-default displays, at least for now. If
                     // they ever will, they should be taken care of.
-                    mSystemUiProxy.setLastSystemUiStateFlags(systemUiStateFlags);
+                    mSystemUiProxy.updateLastSystemUiStateFlags(systemUiStateFlags);
                     mOverviewComponentObserver.get().setHomeDisabled(deviceState.isHomeDisabled());
                 }
                 taskAnimationManager.onSystemUiFlagsChanged(lastSysUIFlags, systemUiStateFlags);

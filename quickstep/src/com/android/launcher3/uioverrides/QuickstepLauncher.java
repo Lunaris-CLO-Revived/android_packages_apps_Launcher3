@@ -79,6 +79,7 @@ import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 import static com.android.quickstep.split.SplitAnimationTimings.TABLET_HOME_TO_SPLIT;
 import static com.android.quickstep.util.AnimUtils.completeRunnableListCallback;
 import static com.android.systemui.shared.system.ActivityManagerWrapper.CLOSE_SYSTEM_WINDOWS_REASON_HOME_KEY;
+import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_DEVICE_DOZING;
 import static com.android.wm.shell.shared.split.SplitScreenConstants.SNAP_TO_2_50_50;
 
 import android.animation.Animator;
@@ -230,6 +231,7 @@ import com.android.quickstep.util.QuickstepOnboardingPrefs;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.SplitTask;
 import com.android.quickstep.util.SurfaceTransactionApplier;
+import com.android.quickstep.util.SystemUiFlagUtils;
 import com.android.quickstep.util.TraceStateLoggerHelper;
 import com.android.quickstep.util.unfold.LauncherUnfoldTransitionController;
 import com.android.quickstep.util.unfold.ProxyUnfoldTransitionProvider;
@@ -287,6 +289,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     private PredictedContainerInfo mAllAppsPredictions;
     private HotseatPredictionController mHotseatPredictionController;
     private LauncherDepthController mDepthController;
+    private final Runnable mSystemUiStateChangeListener = this::updateWallpaperZoomForSystemUi;
     private QuickstepTransitionManager mAppTransitionManager;
 
     private OverviewActionsView<?> mActionsView;
@@ -373,6 +376,8 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     protected void setupViews() {
         getAppWidgetHolder().setOnViewCreationCallback(new QuickstepInteractionHandler(this));
         setupBlurState();
+        SystemUiProxy.INSTANCE.get(this)
+                .addOnSystemUiStateChangeListener(mSystemUiStateChangeListener);
         super.setupViews();
         SurfaceTransactionApplier surfaceTransactionApplier = new SurfaceTransactionApplier(
                 getRootView());
@@ -389,7 +394,6 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         mActionsView = findViewById(R.id.overview_actions_view);
         mMemInfoView = findViewById(R.id.meminfo);
         RecentsView<?, LauncherState> overviewPanel = getOverviewPanel();
-        SystemUiProxy systemUiProxy = SystemUiProxy.INSTANCE.get(this);
         mSplitSelectStateController =
                 new SplitSelectStateController(this, getStateManager(),
                         getDepthController(), getStatsLogManager(),
@@ -540,6 +544,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     protected void onActivityFlagsChanged(int changeBits) {
         if ((changeBits & ACTIVITY_STATE_STARTED) != 0) {
             mDepthController.setActivityStarted(isStarted());
+            updateWallpaperZoomForSystemUi();
         }
 
         super.onActivityFlagsChanged(changeBits);
@@ -703,6 +708,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Override
     public void onDestroy() {
+        if (mDepthController != null) {
+            SystemUiProxy.INSTANCE.get(this)
+                    .removeOnSystemUiStateChangeListener(mSystemUiStateChangeListener);
+            mDepthController.dispose();
+        }
         if (!LauncherPrefs.SHOW_STATUS_BAR.get(this)) {
             getStateManager().removeStateListener(noStatusBarStateListener);
         }
@@ -734,6 +744,16 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         super.onDestroy();
         if (mViewCapture != null) mViewCapture.close();
         removeBackAnimationCallback(mSplitSelectStateController.getSplitBackHandler());
+    }
+
+    private void updateWallpaperZoomForSystemUi() {
+        if (mDepthController == null) {
+            return;
+        }
+        long stateFlags = SystemUiProxy.INSTANCE.get(this).getLastSystemUiStateFlags();
+        boolean wallpaperOwnedBySystemUi = SystemUiFlagUtils.isLocked(stateFlags)
+                || (stateFlags & SYSUI_STATE_DEVICE_DOZING) != 0;
+        mDepthController.setWallpaperZoomSuppressed(wallpaperOwnedBySystemUi);
     }
 
     @Override
