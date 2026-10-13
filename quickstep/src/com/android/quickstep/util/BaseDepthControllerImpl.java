@@ -86,6 +86,8 @@ public class BaseDepthControllerImpl<
     private static final boolean DEBUG = false;
     private static final long WALLPAPER_ZOOM_HANDOFF_DURATION_MS = 700;
     private float mLastWallpaperZoom = -1f;
+    @Nullable private IBinder mWallpaperWindowToken;
+    private boolean mDisposed;
     private boolean mWallpaperZoomSuppressed;
     private volatile long mWallpaperZoomRequestId;
     @Nullable private ValueAnimator mWallpaperZoomHandoffAnimator;
@@ -242,7 +244,7 @@ public class BaseDepthControllerImpl<
     }
 
     public void setWallpaperZoomSuppressed(boolean suppressed) {
-        if (mWallpaperZoomSuppressed == suppressed) {
+        if (mDisposed || mWallpaperZoomSuppressed == suppressed) {
             return;
         }
         mWallpaperZoomSuppressed = suppressed;
@@ -267,6 +269,9 @@ public class BaseDepthControllerImpl<
      */
     private void applyDepthAndBlur(@Nullable SurfaceTransaction surfaceTransaction,
             boolean applyImmediately, boolean skipSimilarBlur) {
+        if (mDisposed) {
+            return;
+        }
         applyWallpaperZoom(/* force */ false);
 
         if (!BlurUtils.supportsBlursOnWindows()) {
@@ -480,6 +485,9 @@ public class BaseDepthControllerImpl<
     }
 
     private void applyWallpaperZoom(boolean force) {
+        if (mDisposed) {
+            return;
+        }
         float zoom = getWallpaperZoom();
         if (!force && mWallpaperZoomHandoffAnimator != null
                 && Float.compare(zoom, mWallpaperZoomHandoffTarget) == 0) {
@@ -499,6 +507,9 @@ public class BaseDepthControllerImpl<
     }
 
     private void submitWallpaperZoom(float zoom, boolean force) {
+        if (mDisposed) {
+            return;
+        }
         View rootView = mContainer.getRootView();
         if (rootView == null) {
             return;
@@ -508,7 +519,7 @@ public class BaseDepthControllerImpl<
             return;
         }
 
-        if (force
+        if (force || windowToken != mWallpaperWindowToken
                 || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
                 || (zoom == 0f && mLastWallpaperZoom != 0f)
                 || (zoom == 1f && mLastWallpaperZoom != 1f)) {
@@ -522,7 +533,15 @@ public class BaseDepthControllerImpl<
             });
 
             mLastWallpaperZoom = zoom;
+            mWallpaperWindowToken = windowToken;
         }
+    }
+
+    protected void onWallpaperWindowDetached() {
+        cancelWallpaperZoomHandoff();
+        ++mWallpaperZoomRequestId;
+        mWallpaperWindowToken = null;
+        mLastWallpaperZoom = -1f;
     }
 
     private void animateWallpaperZoomHandoff() {
@@ -561,11 +580,16 @@ public class BaseDepthControllerImpl<
     }
 
     public void dispose() {
-        cancelWallpaperZoomHandoff();
+        mDisposed = true;
+        onWallpaperWindowDetached();
         LauncherPrefs.get(mContainer).removeListener(
                 mPreferenceChangeListener,
                 LauncherPrefs.ALLOW_WALLPAPER_ZOOMING,
                 LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING);
+    }
+
+    protected final boolean isDisposed() {
+        return mDisposed;
     }
 
     /**
