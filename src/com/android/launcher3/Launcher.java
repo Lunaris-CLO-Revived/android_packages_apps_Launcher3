@@ -1149,6 +1149,9 @@ public class Launcher extends StatefulActivity<LauncherState>
             // double check in case it didn't work in onStateSetStart()
             mIsKeyboardShown = getAppsView().getSearchUiManager().focusSearchField();
         }
+        if (!ALL_APPS.equals(state)) {
+            getAppsView().setUniversalSearchActive(false);
+        }
         setTitle(state);
     }
 
@@ -2598,7 +2601,8 @@ public class Launcher extends StatefulActivity<LauncherState>
     }
 
     public boolean canOpenAllApps() {
-        return !isIosStyleDrawer();
+        return !isIosStyleDrawer()
+                || (mAppsView != null && mAppsView.isUniversalSearchActive());
     }
 
     private boolean isIosStyleDrawer() {
