@@ -89,7 +89,6 @@ public class BaseDepthControllerImpl<
     @Nullable private IBinder mWallpaperWindowToken;
     private boolean mDisposed;
     private boolean mWallpaperZoomSuppressed;
-    private volatile long mWallpaperZoomRequestId;
     @Nullable private ValueAnimator mWallpaperZoomHandoffAnimator;
     private float mWallpaperZoomHandoffTarget;
 
@@ -522,14 +521,7 @@ public class BaseDepthControllerImpl<
                 || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
                 || (zoom == 0f && mLastWallpaperZoom != 0f)
                 || (zoom == 1f && mLastWallpaperZoom != 1f)) {
-            final float finalZoom = zoom;
-            final long requestId = ++mWallpaperZoomRequestId;
-
-            Executors.UI_HELPER_EXECUTOR.execute(() -> {
-                if (requestId == mWallpaperZoomRequestId) {
-                    mWallpaperManager.setWallpaperZoomOut(windowToken, finalZoom);
-                }
-            });
+            mWallpaperManager.setWallpaperZoomOut(windowToken, zoom);
 
             mLastWallpaperZoom = zoom;
             mWallpaperWindowToken = windowToken;
@@ -538,7 +530,6 @@ public class BaseDepthControllerImpl<
 
     protected void onWallpaperWindowDetached() {
         cancelWallpaperZoomHandoff();
-        ++mWallpaperZoomRequestId;
         mWallpaperWindowToken = null;
         mLastWallpaperZoom = -1f;
     }
