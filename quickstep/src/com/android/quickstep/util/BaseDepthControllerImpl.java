@@ -247,10 +247,6 @@ public class BaseDepthControllerImpl<
             return;
         }
         mWallpaperZoomSuppressed = suppressed;
-        if (suppressed) {
-            cancelWallpaperZoomHandoff();
-            return;
-        }
         animateWallpaperZoomHandoff();
     }
 
