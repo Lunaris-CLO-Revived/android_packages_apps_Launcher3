@@ -198,7 +198,7 @@
             android:summaryOn="@string/use_smartspace_on"
             android:summaryOff="@string/use_smartspace_off"
             android:dependency="pref_quickspace"
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
 
