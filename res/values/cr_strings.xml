@@ -597,6 +597,9 @@
     <string name="swipe_down_to_lock_title">Swipe down on task to toggle lock</string>
     <string name="swipe_down_to_lock_summary">Swipe down on a recent task card to lock or unlock it from being cleared</string>
 
+    <string name="workspace_unlock_animation_title">Unlock reveal animation</string>
+    <string name="workspace_unlock_animation_summary">Fade, scale, and slide in home screen items when unlocking</string>
+
     <!-- App launch blur -->
     <string name="pref_app_launch_blur_title">App launch/close blur</string>
     <string name="pref_app_launch_blur_summary">Show blur effect when launching or closing apps</string>
