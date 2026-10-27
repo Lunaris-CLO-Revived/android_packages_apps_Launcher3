@@ -21,6 +21,7 @@ import static com.android.launcher3.PagedView.INVALID_PAGE;
 
 import android.animation.Animator;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.Matrix.ScaleToFit;
 import android.graphics.Rect;
@@ -46,6 +47,9 @@ import com.android.quickstep.util.AnimatorControllerWithResistance;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.RectFSpringAnim.DefaultSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.IconSpringConfig;
+import com.android.quickstep.util.RectFSpringAnim.CosSpringConfig;
+import com.android.quickstep.cos.CosAppAnimation;
+import com.android.quickstep.cos.CosHomeSnapshot;
 import com.android.quickstep.util.RectFSpringAnim.TaskbarHotseatSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.WidgetSpringConfig;
 import com.android.quickstep.util.SurfaceTransaction.SurfaceProperties;
@@ -85,6 +89,8 @@ public abstract class SwipeUpAnimationLogic implements
     protected float mDragLengthFactor = 1;
 
     protected boolean mIsSwipeForSplit;
+    @Nullable
+    protected SpringAnimationRunner mCosHomeAnimationRunner;
 
     public SwipeUpAnimationLogic(Context context, GestureState gestureState,
             RotationTouchHelper rotationTouchHelper) {
@@ -199,6 +205,10 @@ public abstract class SwipeUpAnimationLogic implements
          * Returns true if the home animation involves a widget.
          */
         public boolean isWidget() {
+            return false;
+        }
+
+        public boolean shouldUseCosCloseAnimation() {
             return false;
         }
 
@@ -348,6 +358,7 @@ public abstract class SwipeUpAnimationLogic implements
         // TODO(b/195473584) compute separate end targets for different staged split
         final RectF targetRect = homeAnimationFactory.getWindowTargetRect();
         RectFSpringAnim[] out = new RectFSpringAnim[mRemoteTargetHandles.length];
+        mCosHomeAnimationRunner = null;
         Matrix[] homeToWindowPositionMap = new Matrix[mRemoteTargetHandles.length];
         RectF[] startRects = updateProgressForStartRect(homeToWindowPositionMap, startProgress);
         for (int i = 0, mRemoteTargetHandlesLength = mRemoteTargetHandles.length;
@@ -406,7 +417,11 @@ public abstract class SwipeUpAnimationLogic implements
         boolean useTaskbarHotseatParams =
                 mDp.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent()
                 && homeAnimationFactory.isInHotseat();
-        RectFSpringAnim anim = homeAnimationFactory.shouldUseIconCloseAnimation()
+        boolean cos = CosAppAnimation.isEnabled(mContext)
+                && homeAnimationFactory.shouldUseCosCloseAnimation();
+        RectFSpringAnim anim = cos
+                ? new RectFSpringAnim(new CosSpringConfig(mContext, mDp, startRect, targetRect))
+                : homeAnimationFactory.shouldUseIconCloseAnimation()
                 ? new RectFSpringAnim(new IconSpringConfig(mContext, mDp, startRect, targetRect))
                 : new RectFSpringAnim(useTaskbarHotseatParams
                         ? new TaskbarHotseatSpringConfig(mContext, mDp, startRect, targetRect)
@@ -424,6 +439,7 @@ public abstract class SwipeUpAnimationLogic implements
                 invariantStartRect);
         anim.addAnimatorListener(runner);
         anim.addOnUpdateListener(runner);
+        if (cos) mCosHomeAnimationRunner = runner;
         return anim;
     }
 
@@ -436,6 +452,10 @@ public abstract class SwipeUpAnimationLogic implements
         final Matrix mMatrix = new Matrix();
 
         final RectF mWindowCurrentRect = new RectF();
+        private final RectF mHomeCurrentRect = new RectF();
+        private float mSnapshotRadius;
+        @Nullable
+        private CosHomeSnapshot mSnapshot;
         final Matrix mHomeToWindowPositionMap;
         private final TransformParams mLocalTransformParams;
         final HomeAnimationFactory mAnimationFactory;
@@ -495,8 +515,13 @@ public abstract class SwipeUpAnimationLogic implements
         public void onUpdate(RectF currentRect, float progress) {
             float cornerRadius = Utilities.mapRange(progress, mStartRadius, mEndRadius);
             float alpha = mAnimationFactory.getWindowAlpha(progress);
+            mHomeCurrentRect.set(currentRect);
+            mSnapshotRadius = cornerRadius;
+            if (mSnapshot != null) mSnapshot.update(currentRect, cornerRadius, alpha);
 
-            mHomeAnim.setPlayFraction(progress);
+            if (!mLocalTransformParams.isDetachedForParallelAnimation()) {
+                mHomeAnim.setPlayFraction(progress);
+            }
             if (mTargetTaskView == null) {
                 mHomeToWindowPositionMap.mapRect(mWindowCurrentRect, currentRect);
 
@@ -549,8 +574,10 @@ public abstract class SwipeUpAnimationLogic implements
                 mLocalTransformParams.setCornerRadius(mStartRadius);
             }
 
-            mLocalTransformParams.applySurfaceParams(
-                    mLocalTransformParams.createSurfaceParams(this));
+            if (!mLocalTransformParams.isDetachedForParallelAnimation()) {
+                mLocalTransformParams.applySurfaceParams(
+                        mLocalTransformParams.createSurfaceParams(this));
+            }
 
             mAnimationFactory.update(
                     currentRect,
@@ -624,6 +651,18 @@ public abstract class SwipeUpAnimationLogic implements
             return start + (length * pivotFraction);
         }
 
+        @Nullable
+        public CosHomeSnapshot createSnapshot(Bitmap bitmap, Rect taskBounds) {
+            if (mSnapshot != null || mTargetTaskView != null || mAnimationFactory.isWidget()
+                    || mCropRectF.isEmpty() || mHomeCurrentRect.isEmpty() || taskBounds.isEmpty()) {
+                return null;
+            }
+            mSnapshot = new CosHomeSnapshot(mContext, bitmap, mCropRectF, taskBounds);
+            mSnapshot.update(mHomeCurrentRect, mSnapshotRadius,
+                    mLocalTransformParams.getTargetAlpha());
+            return mSnapshot;
+        }
+
         @Override
         public void onBuildTargetParams(SurfaceProperties builder, RemoteAnimationTarget app,
                 TransformParams params) {
@@ -676,6 +715,10 @@ public abstract class SwipeUpAnimationLogic implements
         }
 
         private void cleanUp() {
+            if (mSnapshot != null) {
+                mSnapshot.remove();
+                mSnapshot = null;
+            }
             if (mTargetTaskView == null) {
                 return;
             }
@@ -693,7 +736,9 @@ public abstract class SwipeUpAnimationLogic implements
         @Override
         public void onAnimationSuccess(Animator animator) {
             cleanUp();
-            mHomeAnim.getAnimationPlayer().end();
+            if (!mLocalTransformParams.isDetachedForParallelAnimation()) {
+                mHomeAnim.getAnimationPlayer().end();
+            }
         }
     }
 
