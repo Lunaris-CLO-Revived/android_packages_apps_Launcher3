@@ -358,9 +358,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private LaunchPreview mImmediatePreview;
 
     /** Give icon taps their first frame without waiting for WM's opening app surface. */
-    public void beginImmediateAppLaunch(View source, ItemInfo item) {
-        if (mImmediatePreview != null && mImmediatePreview.source == source
-                && mImmediatePreview.item == item && !mImmediatePreview.handedOff) return;
+    @Nullable
+    public Runnable beginImmediateAppLaunch(View source, ItemInfo item) {
         cancelImmediateAppLaunch();
         if (!mCosAppAnimations || !(source instanceof BubbleTextView icon) || item == null
                 || item.itemType != LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
@@ -369,13 +368,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 || !source.isAttachedToWindow() || mLauncher.isInMultiWindowMode()
                 || mLauncher.shouldShowHomeBehindDesktop()
                 || !mLauncher.getSystemService(android.os.PowerManager.class).isInteractive()) {
-            return;
+            return null;
         }
         android.view.ViewGroup root = (android.view.ViewGroup) mDragLayer.getParent();
         if (root == null || !root.isAttachedToWindow()
-                || root.getWidth() == 0 || root.getHeight() == 0) return;
-        mImmediatePreview = new LaunchPreview(root, icon, item);
+                || root.getWidth() == 0 || root.getHeight() == 0) return null;
+        mImmediatePreview = new LaunchPreview(root, icon);
         mImmediatePreview.start();
+        return mImmediatePreview::remove;
     }
 
     public void cancelImmediateAppLaunch() {
@@ -391,7 +391,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     /** A noninteractive overlay, using the same crop/scale path as the real opening window. */
     private final class LaunchPreview extends View implements Runnable {
         final BubbleTextView source;
-        final ItemInfo item;
         final android.view.ViewGroup root;
         final RectF iconBounds = new RectF();
         final RectF frame = new RectF();
@@ -410,11 +409,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         boolean removed;
         boolean handedOff;
 
-        LaunchPreview(android.view.ViewGroup root, BubbleTextView source, ItemInfo item) {
+        LaunchPreview(android.view.ViewGroup root, BubbleTextView source) {
             super(mLauncher);
             this.root = root;
             this.source = source;
-            this.item = item;
             originalAlpha = source.getAlpha();
             Rect local = new Rect();
             source.getIconBounds(local);
@@ -437,7 +435,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             predictedScreenBounds.set(target);
             predictedScreenBounds.offset(rootLocation[0], rootLocation[1]);
             properties = new AnimOpenProperties(getResources(), mDeviceProfile, target, iconBounds,
-                    source, 0, 0, false, false);
+                    source, 0, 0, false, false, Float.NaN);
             android.graphics.drawable.Drawable.ConstantState state =
                     source.getIcon().getConstantState();
             logo = state == null ? source.getIcon() : state.newDrawable(getResources()).mutate();
@@ -870,7 +868,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @NonNull AnimatedSurface[] appSurfaces,
             @NonNull AnimatedSurface[] wallpaperSurfaces,
             @NonNull AnimatedSurface[] nonAppSurfaces,
-            boolean launcherClosing) {
+            boolean launcherClosing, @Nullable LaunchPreview preview) {
         // Set the state animation first so that any state listeners are called
         // before our internal listeners.
         mLauncher.getStateManager().setCurrentAnimation(anim);
@@ -878,7 +876,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // Note: the targetBounds are relative to the launcher
         int startDelay = mCosAppAnimations ? 0 : getSingleFrameMs(mLauncher);
         Animator windowAnimator = getOpeningWindowAnimators(
-                v, appSurfaces, wallpaperSurfaces, nonAppSurfaces, launcherClosing);
+                v, appSurfaces, wallpaperSurfaces, nonAppSurfaces, launcherClosing, preview);
         windowAnimator.setStartDelay(startDelay);
         anim.play(windowAnimator);
         if (launcherClosing) {
@@ -1156,7 +1154,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             AnimatedSurface[] appSurfaces,
             AnimatedSurface[] wallpaperSurfaces,
             AnimatedSurface[] nonAppSurfaces,
-            boolean launcherClosing) {
+            boolean launcherClosing, @Nullable LaunchPreview preview) {
         final long launchDuration = mCosAppAnimations
                 ? CosAppAnimation.LAUNCH_DURATION : APP_LAUNCH_DURATION;
         AnimatedSurfaces openingSurfaces = AnimatedSurfaces.from(appSurfaces,
@@ -1196,6 +1194,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         int[] dragLayerBounds = new int[2];
         mDragLayer.getLocationOnScreen(dragLayerBounds);
+        if (preview != null) {
+            launcherIconBounds.set(preview.iconBounds);
+            launcherIconBounds.offset(preview.predictedScreenBounds.left - dragLayerBounds[0],
+                    preview.predictedScreenBounds.top - dragLayerBounds[1]);
+        }
 
         final boolean hasSplashScreen = ENABLE_SHELL_STARTING_SURFACE
                 && mStartingWindowListener.consumeTaskLaunchInfo(
@@ -1207,7 +1210,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         AnimOpenProperties prop = new AnimOpenProperties(mLauncher.getResources(),
                 windowTargetBounds, launcherIconBounds, v, dragLayerBounds[0], dragLayerBounds[1],
-                hasSplashScreen, floatingView.isDifferentFromAppIcon());
+                hasSplashScreen, floatingView.isDifferentFromAppIcon(),
+                preview == null ? Float.NaN : preview.properties.initialAppIconScale);
         int left = prop.cropCenterXStart - prop.cropWidthStart / 2;
         int top = prop.cropCenterYStart - prop.cropHeightStart / 2;
         int right = left + prop.cropWidthStart;
@@ -2755,6 +2759,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         private final RunnableList mOnEndCallback;
         private AnimatorSet mCosAnimation;
         private final LaunchPreview mPreview;
+        private boolean mCancelled;
 
         AppLaunchAnimationRunner(View v, RunnableList onEndCallback) {
             mV = v;
@@ -2769,6 +2774,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 RemoteAnimationTarget[] wallpaperTargets,
                 RemoteAnimationTarget[] nonAppTargets,
                 LauncherAnimationRunner.AnimationResult result) {
+            if (mCosAppAnimations && (mCancelled || mLauncher.isDestroyed())) {
+                if (mPreview != null) mPreview.remove();
+                result.setAnimation(null, mLauncher, mOnEndCallback::executeAllAndDestroy, false);
+                return;
+            }
             if (mCosAnimation != null) mCosAnimation.cancel();
             AnimatedSurface[] appSurfaces = AnimatedSurfaceUtils.mapFromTargets(appTargets);
             AnimatedSurface[] wallpaperSurfaces =
@@ -2809,7 +2819,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 skipFirstFrame = true;
             } else {
                 composeIconLaunchAnimator(anim, mV, appSurfaces, wallpaperSurfaces, nonAppSurfaces,
-                        launcherClosing);
+                        launcherClosing, continuePreview ? mPreview : null);
                 addCujInstrumentation(anim, Cuj.CUJ_LAUNCHER_APP_LAUNCH_FROM_ICON);
                 skipFirstFrame = mCosAppAnimations;
             }
@@ -2851,6 +2861,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         @Override
         public void onAnimationCancelled() {
+            mCancelled = true;
             if (mCosAnimation != null) mCosAnimation.cancel();
             mOnEndCallback.executeAllAndDestroy();
         }
