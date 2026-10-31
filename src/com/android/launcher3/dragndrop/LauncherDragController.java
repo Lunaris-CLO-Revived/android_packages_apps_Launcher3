@@ -23,8 +23,6 @@ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import android.content.res.Resources;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
-import android.hardware.power.Boost;
-import android.os.PowerManagerInternal;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -35,8 +33,8 @@ import com.android.launcher3.DropTarget;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.util.InteractionBoost;
 import com.android.launcher3.widget.util.WidgetDragScaleUtils;
-import com.android.server.LocalServices;
 
 import java.util.function.Consumer;
 
@@ -106,13 +104,6 @@ public class LauncherDragController extends DragController {
                 && mOptions.simulatedDndStartPoint == null)) {
             // If it is an internal drag and the touch is already complete, cancel immediately
             MAIN_EXECUTOR.post(this::cancelDrag);
-        }
-    }
-
-    private void boostInteraction(int durationMs) {
-        PowerManagerInternal pmi = LocalServices.getService(PowerManagerInternal.class);
-        if (pmi != null) {
-            pmi.setPowerBoost(Boost.INTERACTION, durationMs);
         }
     }
 
