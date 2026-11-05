@@ -54,6 +54,7 @@ import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
+import com.android.launcher3.model.data.WidgetStackInfo;
 import com.android.launcher3.model.data.WorkspaceItemFactory;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.popup.Popup;
@@ -70,6 +71,7 @@ import com.android.launcher3.views.BubbleTextHolder;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import com.android.launcher3.widget.PendingAddWidgetInfo;
+import com.android.launcher3.widget.WidgetStackView;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -193,6 +195,9 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
     protected boolean performAction(final View host, final ItemInfo item, int action,
             boolean fromKeyboard) {
         if (action == ACTION_LONG_CLICK) {
+            if (host instanceof WidgetStackView) {
+                return mContext.getPopupControllerForHomeScreenItems().show(host) != null;
+            }
             PopupController<Launcher> popupController = null;
             // Long press should be consumed for workspace items, and it should invoke the
             // Shortcuts / Notifications / Actions pop-up menu, and not start a drag as the
@@ -327,7 +332,7 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
             mDragInfo.dragType = DragType.FOLDER;
         } else if (info instanceof AppPairInfo) {
             mDragInfo.dragType = DragType.APP_PAIR;
-        } else if (info instanceof LauncherAppWidgetInfo) {
+        } else if (info instanceof LauncherAppWidgetInfo || info instanceof WidgetStackInfo) {
             mDragInfo.dragType = DragType.WIDGET;
         } else if (HomeScreenFilesUtilsKt.isFileSystemItem(info)) {
             mDragInfo.dragType = DragType.FILESYSTEM_ICON;
@@ -520,7 +525,9 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
      * @return true if the item could be successfully added
      */
     public boolean moveToWorkspace(ItemInfo item) {
+        if (!(item instanceof WorkspaceItemInfo)) return false;
         Folder folder = Folder.getOpen(mContext);
+        if (folder == null) return false;
         folder.close(true);
         WorkspaceItemInfo info = (WorkspaceItemInfo) item;
         folder.removeFolderContent(false, info);

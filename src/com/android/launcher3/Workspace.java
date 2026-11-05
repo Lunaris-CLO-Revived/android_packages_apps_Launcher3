@@ -296,6 +296,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private boolean mAddToExistingFolderOnDrop = false;
     private boolean mCreateWidgetStackOnDrop = false;
     private boolean mAddToExistingWidgetStackOnDrop = false;
+    private View mDragOverWidgetStack;
 
     private View mFirstPagePinnedItem;
 
@@ -508,6 +509,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 if (view instanceof LauncherAppWidgetHostView widgetView
                         && view.getTag() instanceof LauncherAppWidgetInfo info) {
                     WidgetSizeHandler.updateSizeRanges(widgetView, info.spanX, info.spanY);
+                } else if (view instanceof WidgetStackView stackView) {
+                    stackView.updateWidgetSizes();
                 }
             }
         }
@@ -1844,7 +1847,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                             super.enableAccessibleDrag(enable, dragObject);
                             setEnableForLayout(mLauncher.getHotseat(), enable);
                             if (enable && dragObject != null
-                                    && dragObject.dragInfo instanceof LauncherAppWidgetInfo) {
+                                    && (dragObject.dragInfo instanceof LauncherAppWidgetInfo
+                                    || dragObject.dragInfo instanceof WidgetStackInfo)) {
                                 mLauncher.getHotseat().setImportantForAccessibility(
                                         IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
                             }
@@ -2144,6 +2148,15 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 return true;
             }
 
+            int[] stackCell = findNearestArea((int) mDragViewVisualCenter[0],
+                    (int) mDragViewVisualCenter[1], spanX, spanY, dropTargetLayout, new int[2]);
+            View stackTarget = dropTargetLayout.getChildAt(stackCell[0], stackCell[1]);
+            if ((mCreateWidgetStackOnDrop && willCreateWidgetStack(d.dragInfo, stackTarget))
+                    || (mAddToExistingWidgetStackOnDrop
+                    && willAddToExistingWidgetStack(d.dragInfo, stackTarget))) {
+                return true;
+            }
+
             int[] resultSpan = new int[2];
             mTargetCell = dropTargetLayout.performReorder((int) mDragViewVisualCenter[0],
                     (int) mDragViewVisualCenter[1], minSpanX, minSpanY, spanX, spanY,
@@ -2267,7 +2280,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (!(info instanceof LauncherAppWidgetInfo) && !(info instanceof PendingAddWidgetInfo)) {
             return false;
         }
-        return info.spanX == destInfo.spanX && info.spanY == destInfo.spanY;
+        return WidgetStackInfo.hasMatchingSize(info, destInfo.spanX, destInfo.spanY);
     }
 
     boolean willAddToExistingWidgetStack(ItemInfo info, View dropOverView) {
@@ -2278,19 +2291,22 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (!(tag instanceof WidgetStackInfo stackInfo)) {
             return false;
         }
-        if (stackInfo.getWidgets().size() >= WidgetStackInfo.MAX_STACK_SIZE) {
+        if (stackInfo.container != CONTAINER_DESKTOP || !stackInfo.canAdd(info)) {
             return false;
         }
         if (!(info instanceof LauncherAppWidgetInfo) && !(info instanceof PendingAddWidgetInfo)) {
             return false;
         }
-        return info.spanX == stackInfo.spanX && info.spanY == stackInfo.spanY;
+        return true;
     }
 
     boolean createWidgetStackIfNecessary(View newView, int container, CellLayout target,
             int[] targetCell, float distance, boolean external, DragObject d) {
         View v = target.getChildAt(targetCell[0], targetCell[1]);
         if (v == null || (mDragInfo != null && v == mDragInfo.cell)) return false;
+        if (!mCreateWidgetStackOnDrop || !(d.dragInfo instanceof LauncherAppWidgetInfo)) {
+            return false;
+        }
         if (!willCreateWidgetStack(d.dragInfo, v)) return false;
         mCreateWidgetStackOnDrop = false;
 
@@ -2357,6 +2373,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             int[] targetCell, float distance, DragObject d, boolean external) {
         View v = target.getChildAt(targetCell[0], targetCell[1]);
         if (!(v instanceof WidgetStackView stackView)) return false;
+        if (!mAddToExistingWidgetStackOnDrop || !(d.dragInfo instanceof LauncherAppWidgetInfo)
+                || !willAddToExistingWidgetStack(d.dragInfo, v)) return false;
         WidgetStackInfo stackInfo = (WidgetStackInfo) stackView.getTag();
         if (stackInfo.getWidgets().size() >= WidgetStackInfo.MAX_STACK_SIZE) return false;
         if (d.dragInfo.spanX != stackInfo.spanX || d.dragInfo.spanY != stackInfo.spanY) return false;
@@ -2399,6 +2417,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     public void createWidgetStackFromPicker(LauncherAppWidgetInfo targetWidget, PendingAddItemInfo pickedInfo) {
+        if (!(pickedInfo instanceof PendingAddWidgetInfo)
+                || targetWidget.container != CONTAINER_DESKTOP
+                || !WidgetStackInfo.hasMatchingSize(pickedInfo,
+                        targetWidget.spanX, targetWidget.spanY)) return;
         CellLayout targetLayout = getScreenWithId(targetWidget.screenId);
         if (targetLayout == null) return;
         View targetView = getViewForTag(targetWidget);
@@ -2437,19 +2459,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         pickedInfo.rank = 1;
         pickedInfo.cellX = 0;
         pickedInfo.cellY = 0;
-        pickedInfo.spanX = spanX;
-        pickedInfo.spanY = spanY;
         mLauncher.addPendingItem(pickedInfo, stackInfo.id, screenId, new int[]{0, 0}, spanX, spanY);
     }
 
     public void addWidgetToExistingStackFromPicker(WidgetStackInfo stackInfo, PendingAddItemInfo pickedInfo) {
-        if (stackInfo.getWidgets().size() >= WidgetStackInfo.MAX_STACK_SIZE) return;
+        if (!(pickedInfo instanceof PendingAddWidgetInfo)
+                || stackInfo.container != CONTAINER_DESKTOP || !stackInfo.canAdd(pickedInfo)
+                || !(getViewForTag(stackInfo) instanceof WidgetStackView)) return;
         pickedInfo.container = stackInfo.id;
         pickedInfo.rank = stackInfo.getWidgets().size();
         pickedInfo.cellX = 0;
         pickedInfo.cellY = 0;
-        pickedInfo.spanX = stackInfo.spanX;
-        pickedInfo.spanY = stackInfo.spanY;
         mLauncher.addPendingItem(pickedInfo, stackInfo.id, stackInfo.screenId, new int[]{0, 0}, stackInfo.spanX, stackInfo.spanY);
     }
 
@@ -3024,6 +3044,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     void setDragMode(int dragMode) {
         if (dragMode != mDragMode) {
+            if (mDragOverWidgetStack != null) {
+                mDragOverWidgetStack.animate().scaleX(1f).scaleY(1f).setDuration(150).start();
+                mDragOverWidgetStack = null;
+            }
             if (dragMode == DRAG_MODE_NONE) {
                 cleanupAddToFolder();
                 // We don't want to cancel the re-order alarm every time the target cell changes
@@ -3106,6 +3130,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     private boolean shouldCollapseFolderForHotseat(ItemInfo item, CellLayout target) {
         return item instanceof FolderInfo && mLauncher.isHotseatLayout(target);
+    }
+    private boolean isDragWidget(DragObject d) {
+        return (d.dragInfo instanceof LauncherAppWidgetInfo ||
+                d.dragInfo instanceof PendingAddWidgetInfo ||
+                d.dragInfo instanceof WidgetStackInfo);
     }
     public void onDragOver(DragObject d) {
         handleLauncherStateForDrag(d);
@@ -3368,6 +3397,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         if (willCreateStack && mDragMode == DRAG_MODE_NONE) {
             setDragMode(DRAG_MODE_CREATE_WIDGET_STACK);
+            mDragOverWidgetStack = mDragOverView;
             mDragTargetLayout.clearDragOutlines();
             mDragOverView.animate().scaleX(0.96f).scaleY(0.96f).setDuration(150).start();
             return;
@@ -3375,6 +3405,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         if (willAddToStack && mDragMode == DRAG_MODE_NONE) {
             setDragMode(DRAG_MODE_ADD_TO_WIDGET_STACK);
+            mDragOverWidgetStack = mDragOverView;
             mDragTargetLayout.clearDragOutlines();
             mDragOverView.animate().scaleX(0.96f).scaleY(0.96f).setDuration(150).start();
             return;
@@ -3604,6 +3635,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
 
             final ItemInfo item = d.dragInfo;
+            final boolean stackDrop = pendingInfo instanceof PendingAddWidgetInfo
+                    && !findNearestVacantCell;
+            final View stackDropTarget = stackDrop
+                    ? cellLayout.getChildAt(mTargetCell[0], mTargetCell[1]) : null;
             boolean updateWidgetSize = false;
             if (findNearestVacantCell) {
                 int minSpanX = item.spanX;
@@ -3624,9 +3659,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 item.spanY = resultSpan[1];
             }
 
+            final int[] dropCell = mTargetCell.clone();
             Runnable onAnimationCompleteRunnable = new Runnable() {
                 @Override
                 public void run() {
+                    View dropOver = cellLayout.getChildAt(dropCell[0], dropCell[1]);
+                    if (stackDrop && (dropOver != stackDropTarget
+                            || (!willCreateWidgetStack(pendingInfo, dropOver)
+                            && !willAddToExistingWidgetStack(pendingInfo, dropOver)))) {
+                        mLauncher.getStateManager().goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);
+                        return;
+                    }
                     // Normally removeExtraEmptyScreen is called in Workspace#onDrop, but when
                     // adding an item that may not be dropped right away (due to a config activity)
                     // we defer the removal until the activity returns.
@@ -3634,13 +3677,14 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
                     // When dragging and dropping from customization tray, we deal with creating
                     // widgets/shortcuts/folders in a slightly different way
-                    View dropOver = cellLayout.getChildAt(mTargetCell[0], mTargetCell[1]);
-                    if (dropOver != null && willCreateWidgetStack(pendingInfo, dropOver)) {
+                    if (stackDrop && dropOver == stackDropTarget
+                            && willCreateWidgetStack(pendingInfo, dropOver)) {
                         createWidgetStackFromPicker((LauncherAppWidgetInfo) dropOver.getTag(), pendingInfo);
-                    } else if (dropOver != null && willAddToExistingWidgetStack(pendingInfo, dropOver)) {
+                    } else if (stackDrop && dropOver == stackDropTarget
+                            && willAddToExistingWidgetStack(pendingInfo, dropOver)) {
                         addWidgetToExistingStackFromPicker((WidgetStackInfo) dropOver.getTag(), pendingInfo);
                     } else {
-                        mLauncher.addPendingItem(pendingInfo, container, screenId, mTargetCell,
+                        mLauncher.addPendingItem(pendingInfo, container, screenId, dropCell,
                                 item.spanX, item.spanY);
                     }
                     mStatsLogManager.logger().withItemInfo(d.dragInfo)
@@ -4009,17 +4053,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      * @param appWidgetId
      */
     public void removeWidget(int appWidgetId) {
-        mapOverItems((info, view) -> {
-            if (info instanceof LauncherAppWidgetInfo) {
-                LauncherAppWidgetInfo appWidgetInfo = (LauncherAppWidgetInfo) info;
-                if (appWidgetInfo.appWidgetId == appWidgetId) {
-                    mLauncher.removeItem(view, appWidgetInfo, true,
-                            "widget is removed in response to widget remove broadcast");
-                    return true;
-                }
-            }
-            return false;
-        });
+        LauncherAppWidgetHostView view = getWidgetForAppWidgetId(appWidgetId);
+        if (view != null && view.getTag() instanceof LauncherAppWidgetInfo info) {
+            mLauncher.removeItem(view, info, true,
+                    "widget is removed in response to widget remove broadcast");
+        }
     }
 
     private static int calculateCenteredResizeStart(
@@ -4486,8 +4524,24 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     public LauncherAppWidgetHostView getWidgetForAppWidgetId(final int appWidgetId) {
-        return (LauncherAppWidgetHostView) mapOverItems((info, v) ->
+        LauncherAppWidgetHostView direct = (LauncherAppWidgetHostView) mapOverItems((info, v) ->
                 (info instanceof LauncherAppWidgetInfo lawi) && lawi.appWidgetId == appWidgetId);
+        if (direct != null) return direct;
+        final LauncherAppWidgetHostView[] result = new LauncherAppWidgetHostView[1];
+        mapOverItems((info, view) -> {
+            if (view instanceof WidgetStackView stackView) {
+                for (View child : stackView.getChildViews()) {
+                    if (child instanceof LauncherAppWidgetHostView widget
+                            && widget.getTag() instanceof LauncherAppWidgetInfo widgetInfo
+                            && widgetInfo.appWidgetId == appWidgetId) {
+                        result[0] = widget;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
+        return result[0];
     }
 
     void clearDropTargets() {
@@ -4533,6 +4587,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                         if (folderIcon.getFolder().isOpen()) {
                             folderIcon.getFolder().close(false /* animate */);
                         }
+                    }
+                } else if (child instanceof WidgetStackView stackView) {
+                    for (LauncherAppWidgetInfo widget : new ArrayList<>(
+                            ((WidgetStackInfo) info).getWidgets())) {
+                        if (matcher.test(widget)) stackView.removeWidget(widget, persistChanges);
                     }
                 } else if (info instanceof AppPairInfo api) {
                     // If an app pair's member apps are being removed, delete the whole app pair.
