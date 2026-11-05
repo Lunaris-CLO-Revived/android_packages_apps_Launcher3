@@ -37,6 +37,7 @@ import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK
 import com.android.launcher3.LauncherSettings.Favorites._ID
 import com.android.launcher3.concurrent.annotations.Ui
 import com.android.launcher3.dagger.ApplicationContext
@@ -130,7 +131,8 @@ constructor(
             if (
                 values.containsKey(_ID) &&
                     ITEM_TYPE_FOLDER != itemType &&
-                    ITEM_TYPE_APP_GROUP != itemType
+                    ITEM_TYPE_APP_GROUP != itemType &&
+                    ITEM_TYPE_WIDGET_STACK != itemType
             )
                 values.put(_ID, modelDbController.generateNewItemId())
 
