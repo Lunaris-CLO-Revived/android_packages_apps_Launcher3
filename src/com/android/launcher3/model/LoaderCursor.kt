@@ -423,9 +423,7 @@ constructor(
             if (
                 (info.itemType == ITEM_TYPE_APP_GROUP ||
                     info.itemType == ITEM_TYPE_DEEP_SHORTCUT ||
-                    info.itemType == ITEM_TYPE_APPLICATION ||
-                    info.itemType == ITEM_TYPE_APPWIDGET ||
-                    info.itemType == ITEM_TYPE_CUSTOM_APPWIDGET) &&
+                    info.itemType == ITEM_TYPE_APPLICATION) &&
                     !info.container.isHotseatOrDesktopContainer()
             ) {
                 findOrMakeCollection(info.container, info.itemType, loadedItems).add(info)
