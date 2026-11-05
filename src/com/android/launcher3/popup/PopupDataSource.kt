@@ -35,6 +35,7 @@ import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDG
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FILE_SYSTEM_FILE
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FILE_SYSTEM_FOLDER
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK
 import com.android.launcher3.R
 import com.android.launcher3.SecondaryDropTarget
 import com.android.launcher3.Utilities
@@ -168,7 +169,9 @@ object AppWidgetSystemShortcuts : PopupDataMapper {
         }
 
     override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? {
-        return if (itemInfo.itemType != ITEM_TYPE_APPWIDGET) null
+        return if (itemInfo.itemType == ITEM_TYPE_WIDGET_STACK) {
+            listOf(PopupDataSource.removePopupData)
+        } else if (itemInfo.itemType != ITEM_TYPE_APPWIDGET) null
         else if (itemInfo is LauncherAppWidgetInfo && itemInfo.isReconfigurable) {
             listOf(PopupDataSource.removePopupData, widgetSettingsPopupData)
         } else {
