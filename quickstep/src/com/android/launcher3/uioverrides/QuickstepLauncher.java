@@ -589,6 +589,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         super.showAllAppsFromIntent(alreadyOnHome);
     }
 
+    @Override
+    public boolean isCrossWindowBlurPaused() {
+        return (mDepthController != null && mDepthController.isBlursPaused())
+                || super.isCrossWindowBlurPaused();
+    }
     public TaskbarUiState getTaskbarUiState() {
         return mTaskbarUiState;
     }

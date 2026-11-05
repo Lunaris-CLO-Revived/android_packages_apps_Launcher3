@@ -256,6 +256,11 @@ public interface ActivityContext extends SavedStateRegistryOwner {
                 asContext()).getValue();
     }
 
+    /** @return {@code true} if window/surface blurs are currently paused during transitions */
+    default boolean isCrossWindowBlurPaused() {
+        return false;
+    }
+
     DeviceProfile getDeviceProfile();
 
     /** Registered {@link OnDeviceProfileChangeListener} instances. */
