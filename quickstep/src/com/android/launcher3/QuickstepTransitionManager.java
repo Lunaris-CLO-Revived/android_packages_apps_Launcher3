@@ -2166,7 +2166,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 && !isTransluscent
                 && !mDeviceProfile.getDeviceProperties().isTablet()
                 && !mDeviceProfile.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent();
-        final boolean useCosSpring = mCosAppAnimations && floatingIconView != null && !isTransluscent;
+        final boolean useCosSpring = mCosAppAnimations
+                && (floatingIconView != null || islandTarget != null)
+                && !isTransluscent;
         RectFSpringAnim anim = new RectFSpringAnim(useCosSpring
                 ? new RectFSpringAnim.CosSpringConfig(mLauncher, mDeviceProfile,
                         closingWindowStartRectF, targetRect)
@@ -2300,8 +2302,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
-                    setWindowCornerRadius(startWindowCornerRadius
-                            + progress * (islandTarget.height() / 2f - startWindowCornerRadius));
+                    setWindowCornerRadius(LunarisBarAnimation.getCornerRadius(
+                            startWindowCornerRadius, islandTarget.height() / 2f, progress));
                     super.onUpdate(currentRectF, progress);
                 }
             });
