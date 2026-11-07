@@ -147,8 +147,8 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     protected final float mDampingY;
     protected final float mRectStiffness;
     protected final float mRectDamping;
-    private final boolean mUseIconSpringConfig;
     private final boolean mCos;
+    private final boolean mNothing;
     private long mCosStartTime;
     private float mCosDurationScale;
     private float mCosFadeProgress;
@@ -172,8 +172,8 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mDampingY = config.dampingY;
         mRectStiffness = config.rectStiffness;
         mRectDamping = config.rectDamping;
-        mUseIconSpringConfig = config instanceof IconSpringConfig;
         mCos = config instanceof CosSpringConfig;
+        mNothing = config instanceof NothingSpringConfig;
         mFrameUpdate = mCos ? this::dispatchFrameUpdate : null;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
@@ -183,12 +183,12 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         return mTargetRect;
     }
 
-    public boolean isIconCloseAnimation() {
-        return mUseIconSpringConfig;
-    }
-
     public boolean isCos() {
         return mCos;
+    }
+
+    public boolean isNothing() {
+        return mNothing;
     }
 
     public boolean isRunning() {
@@ -310,9 +310,8 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 mCos ? 2500 : sCachedMaxVelocityYPxPerS,
                 sCachedFallOffFactor);
 
-        float durationScale = mUseIconSpringConfig ? OosAppCloseAnimation.DURATION_SCALE : 1f;
-        xVelocityPxPerS /= durationScale;
-        yVelocityPxPerS /= durationScale;
+        float stiffnessScale = mNothing && ValueAnimator.areAnimatorsEnabled()
+                ? 1f / ValueAnimator.getDurationScale() : 1f;
 
         if (mCos) {
             if ((endX - startX) * xVelocityPxPerS < 0) xVelocityPxPerS *= 0.25f;
@@ -327,7 +326,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 new SpringAnimation(this, RECT_CENTER_X)
                         .setSpring(
                                 new SpringForce(endX)
-                                        .setStiffness(mStiffnessX)
+                                        .setStiffness(mStiffnessX * stiffnessScale)
                                         .setDampingRatio(mDampingX)
                         ).setStartValue(startX)
                         .setStartVelocity(xVelocityPxPerS)
@@ -337,7 +336,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 new SpringAnimation(this, RECT_Y)
                         .setSpring(
                                 new SpringForce(endY)
-                                        .setStiffness(mStiffnessY)
+                                        .setStiffness(mStiffnessY * stiffnessScale)
                                         .setDampingRatio(mDampingY)
                         )
                         .setStartValue(startY)
@@ -348,11 +347,11 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 new SpringAnimation(this, RECT_SCALE_PROGRESS)
                         .setSpring(
                                 new SpringForce(1f)
-                                        .setStiffness(mRectStiffness)
+                                        .setStiffness(mRectStiffness * stiffnessScale)
                                         .setDampingRatio(mRectDamping))
                         .setStartVelocity(mCos ? Utilities.boundToRange(
                                 -velocityPxPerMs.y * 1000 / Math.max(1f, mStartRect.height()), 0f, 8f)
-                                : velocityPxPerMs.y * minVisibleChange / durationScale)
+                                : velocityPxPerMs.y * minVisibleChange)
                         .setMaxValue(mCos ? 1.25f : 1f)
                         .setMinimumVisibleChange(minVisibleChange)
                         .addEndListener((animation, canceled, value, velocity) -> {
@@ -370,6 +369,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         for (Animator.AnimatorListener animatorListener : mAnimatorListeners) {
             animatorListener.onAnimationStart(null);
         }
+        if (mNothing && !ValueAnimator.areAnimatorsEnabled()) end();
         if (mCos && !ValueAnimator.areAnimatorsEnabled()) end();
     }
 
@@ -391,7 +391,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                 mRectScaleAnim.skipToEnd();
             }
             mCurrentScaleProgress = mRectScaleAnim.getSpring().getFinalPosition();
-            if (mUseIconSpringConfig || mCos) {
+            if (mCos || mNothing) {
                 mCurrentCenterX = mTargetRect.centerX();
                 mCurrentY = getTrackedYFromRect(mTargetRect);
             }
@@ -452,8 +452,14 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         if (!mOnUpdateListeners.isEmpty()) {
             float startWidth = mStartRect.width();
             float startHeight = mStartRect.height();
-            float currentWidth = startWidth + mCurrentScaleProgress * (mTargetRect.width() - startWidth);
-            float currentHeight = startHeight + mCurrentScaleProgress * (mTargetRect.height() - startHeight);
+            float sizeProgress = mNothing
+                    ? NothingAppAnimation.getSizeProgress(mCurrentScaleProgress)
+                    : mCurrentScaleProgress;
+            float currentWidth = startWidth + sizeProgress * (mTargetRect.width() - startWidth);
+            float currentHeight = mNothing
+                    ? NothingAppAnimation.getHeight(sizeProgress, startWidth, startHeight,
+                            mTargetRect.width(), mTargetRect.height())
+                    : startHeight + sizeProgress * (mTargetRect.height() - startHeight);
             if (mCos && startWidth > 0 && mTargetRect.width() > 0) {
                 currentWidth = Math.max(mTargetRect.width() * 0.95f, currentWidth);
                 currentHeight = currentWidth * Utilities.mapRange(
@@ -615,6 +621,22 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         }
     }
 
+    public static final class NothingSpringConfig extends DefaultSpringConfig {
+        public NothingSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect) {
+            super(context, deviceProfile, startRect, targetRect);
+            stiffnessX = NothingAppAnimation.STIFFNESS_X;
+            stiffnessY = NothingAppAnimation.STIFFNESS_Y;
+            rectStiffness = NothingAppAnimation.STIFFNESS_SCALE;
+            dampingX = dampingY = rectDamping = NothingAppAnimation.DAMPING_RATIO;
+        }
+
+        public NothingSpringConfig(Context context, DeviceProfile deviceProfile,
+                RectF startRect, RectF targetRect, @Tracking int tracking) {
+            this(context, deviceProfile, startRect, targetRect);
+            this.tracking = tracking;
+        }
+    }
     public static final class CosSpringConfig extends DefaultSpringConfig {
         public CosSpringConfig(Context context, DeviceProfile deviceProfile,
                 RectF startRect, RectF targetRect) {
@@ -629,22 +651,6 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                     Math.abs(targetRect.centerY() - startRect.centerY()));
             rectDamping = CosAppAnimation.bounceDamping(
                     0.05f * targetRect.width(), startRect.width() - targetRect.width());
-        }
-    }
-    public static final class IconSpringConfig extends DefaultSpringConfig {
-
-        public IconSpringConfig(Context context, DeviceProfile deviceProfile,
-                RectF startRect, RectF targetRect) {
-            super(context, deviceProfile, startRect, targetRect);
-            tracking = TRACKING_CENTER;
-            float stiffnessScale = 1f / (OosAppCloseAnimation.DURATION_SCALE
-                    * OosAppCloseAnimation.DURATION_SCALE);
-            stiffnessX = 700f * stiffnessScale;
-            stiffnessY = 900f * stiffnessScale;
-            rectStiffness = 900f * stiffnessScale;
-            dampingX = 0.9f;
-            dampingY = 0.9f;
-            rectDamping = 0.9f;
         }
     }
 

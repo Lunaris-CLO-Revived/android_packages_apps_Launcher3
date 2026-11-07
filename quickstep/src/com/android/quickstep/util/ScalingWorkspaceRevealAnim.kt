@@ -51,6 +51,7 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
 import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
 import com.android.launcher3.uioverrides.QuickstepLauncher
 import com.android.launcher3.util.InteractionBoost
+import com.android.quickstep.cos.CosAppAnimation
 import com.android.quickstep.views.RecentsView
 import com.android.systemui.shared.system.BlurUtils
 
@@ -93,9 +94,9 @@ class ScalingWorkspaceRevealAnim(
         val BLUR_INTERPOLATOR = Interpolators.clampToProgress(EMPHASIZED, 0f, 0.6f)
     }
 
-    private val isIconClose = siblingAnimation?.isIconCloseAnimation == true
+    private val isNothingAnimation = !CosAppAnimation.isEnabled(launcher)
     private val duration =
-        if (isIconClose) OosAppCloseAnimation.WORKSPACE_REVEAL_DURATION_MS else SCALE_DURATION_MS
+        if (isNothingAnimation) NothingAppAnimation.WORKSPACE_DURATION_MS else SCALE_DURATION_MS
     private val animation = PendingAnimation(duration)
     private var blurLayer: SurfaceControl? = null
     private var surfaceTransactionApplier: SurfaceTransactionApplier =
@@ -155,20 +156,28 @@ class ScalingWorkspaceRevealAnim(
         if (playAlphaReveal) {
             // Fade in quickly at the beginning of the animation, so the content doesn't look like
             // it's popping into existence out of nowhere.
-            val fadeClamp = FADE_DURATION_MS.toFloat() / duration
-            workspace.alpha = if (isIconClose) 0.85f else MIN_ALPHA
+            val fadeDuration = if (isNothingAnimation) {
+                NothingAppAnimation.WORKSPACE_FADE_DURATION_MS
+            } else FADE_DURATION_MS
+            val fadeClamp = fadeDuration.toFloat() / duration
+            val startAlpha = if (isNothingAnimation) {
+                if (workspace.alpha != MAX_ALPHA) workspace.alpha
+                else NothingAppAnimation.WORKSPACE_MIN_ALPHA
+            } else MIN_ALPHA
+            workspace.alpha = startAlpha
             animation.setFloat(
                 workspace,
                 VIEW_ALPHA,
                 MAX_ALPHA,
                 Interpolators.clampToProgress(LINEAR, 0f, fadeClamp),
             )
-            hotseat.alpha = if (isIconClose) 0.85f else MIN_ALPHA
+            hotseat.alpha = startAlpha
             // This needs to use setViewAlpha instead of setFloat (like workspace).
             // This is because hotseat visibility can also be changed based off of alpha in
             // WorkspaceRevealAnim which also calls setViewAlpha.
             // b/428257480 Ideally we should be settings MultiValueAlpha with 2 channels instead.
-            val hotseatDelay = HOTSEAT_FADE_DELAY_MS.toFloat() / duration
+            val hotseatDelay = if (isNothingAnimation) 0f
+                else HOTSEAT_FADE_DELAY_MS.toFloat() / duration
             animation.setViewAlpha(
                 hotseat,
                 MAX_ALPHA,
@@ -264,7 +273,7 @@ class ScalingWorkspaceRevealAnim(
                 override fun onAnimationCancel(animation: Animator) {
                     super.onAnimationCancel(animation)
                     Log.d(TAG, "onAnimationCancel")
-                    if (isIconClose) siblingAnimation?.cancel()
+                    if (siblingAnimation?.isNothing == true) siblingAnimation.cancel()
                     applyBlur(0f, 0f)
                 }
 
