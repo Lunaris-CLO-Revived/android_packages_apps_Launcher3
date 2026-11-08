@@ -472,6 +472,66 @@ open class ModelWriter(
         execute { it.deleteCollectionAndContentsFromDatabase(info) }
     }
 
+    override fun ungroupFolderInDatabase(folder: FolderInfo, items: ArrayList<ItemInfo>) {
+        val values = ArrayList<ContentValues>(items.size)
+        for (item in items) {
+            val position = ContentValues()
+            position.put(Favorites.CONTAINER, item.container)
+            position.put(Favorites.CELLX, item.cellX)
+            position.put(Favorites.CELLY, item.cellY)
+            position.put(Favorites.RANK, item.rank)
+            position.put(Favorites.SCREEN, item.screenId)
+            values.add(position)
+        }
+        modelExecutor.execute {
+            val changeLog = ChangeLog()
+            try {
+                model.modelDbController.newTransaction().use { transaction ->
+                    for (i in items.indices) {
+                        if (
+                            model.modelDbController.update(
+                                values[i],
+                                itemIdMatch(items[i].id) +
+                                    " AND " +
+                                    Favorites.CONTAINER +
+                                    "=" +
+                                    folder.id,
+                                null,
+                            ) != 1
+                        ) {
+                            throw IllegalStateException("Folder item no longer exists")
+                        }
+                    }
+                    val emptyFolder =
+                        itemIdMatch(folder.id) +
+                            " AND NOT EXISTS (SELECT 1 FROM " +
+                            Favorites.TABLE_NAME +
+                            " WHERE " +
+                            Favorites.CONTAINER +
+                            "=" +
+                            folder.id +
+                            ")"
+                    if (model.modelDbController.delete(emptyFolder, null) != 1) {
+                        throw IllegalStateException("Folder contents changed before ungrouping")
+                    }
+                    transaction.commit()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Unable to ungroup folder", e)
+                model.forceReload()
+                return@execute
+            }
+            changeLog.itemsModified.addAll(items)
+            changeLog.itemsRemoved.add(folder)
+            bgDataModel.updateItems(items, modificationSource)
+            bgDataModel.removeItems(context, listOf(folder), modificationSource)
+            if (folder.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)) {
+                FolderThumbnailManager.delete(context, folder.id)
+            }
+            launcherStateNotifier.notifyModelChanged(changeLog, this.owner)
+        }
+    }
+
     /**
      * Deletes the widget info and the widget id.
      *
