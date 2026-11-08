@@ -1743,7 +1743,7 @@ public class Launcher extends StatefulActivity<LauncherState>
      * Search pill spot they still hide once pages settle, so the Search pill comes back.
      */
     private boolean keepsPageIndicatorShown() {
-        if (mHotseat != null && mHotseat.isCompactSearchBarEnabled()) {
+        if (mHotseat != null && mHotseat.isSearchPillPageIndicatorEnabled()) {
             return false;
         }
         return !LauncherPrefs.AUTO_HIDE_DOTS.get(this)

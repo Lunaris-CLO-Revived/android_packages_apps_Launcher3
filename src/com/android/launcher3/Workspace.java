@@ -486,6 +486,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
         DeviceProfile grid = mLauncher.getDeviceProfile();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) mPageIndicator.getLayoutParams();
+        lp.height = getResources().getDimensionPixelSize(R.dimen.workspace_page_indicator_height);
+        mPageIndicator.setTranslationX(0f);
         // Set insets for page indicator
         lp.topMargin = lp.leftMargin = lp.rightMargin = 0;
         lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
