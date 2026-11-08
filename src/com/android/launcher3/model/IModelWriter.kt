@@ -16,6 +16,7 @@
 package com.android.launcher3.model
 
 import com.android.launcher3.model.data.CollectionInfo
+import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.ui.LauncherUiStateNotifier
@@ -137,6 +138,8 @@ interface IModelWriter {
 
     fun deleteCollectionAndContentsFromDatabase(info: CollectionInfo)
 
+    fun ungroupFolderInDatabase(folder: FolderInfo, items: ArrayList<ItemInfo>) {}
+
     fun deleteWidgetInfo(
         info: LauncherAppWidgetInfo,
         holder: LauncherWidgetHolder?,
@@ -247,6 +250,8 @@ interface TransactionContext {
      * @param info The [CollectionInfo] representing the collection to delete.
      */
     fun deleteCollectionAndContentsFromDatabase(info: CollectionInfo)
+
+    fun ungroupFolderInDatabase(folder: FolderInfo, items: ArrayList<ItemInfo>) {}
 
     /**
      * Deletes a widget info and its associated widget ID.
