@@ -265,6 +265,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
     override fun bindItemsUpdated(updates: Set<ItemInfo>) {
         if (useModelRepositoryBinding()) return
         bindWorkspaceItemsUpdated(updates)
+        launcher.workspace.batchEditor.refreshIcons()
     }
 
     /**
@@ -294,6 +295,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
 
     override fun bindWorkspaceComponentsRemoved(matcher: Predicate<ItemInfo?>) {
         if (useModelRepositoryBinding()) return
+        launcher.workspace.batchEditor.onItemsRemoved { matcher.test(it) }
         bindWorkspaceItemsRemoved(matcher)
     }
 

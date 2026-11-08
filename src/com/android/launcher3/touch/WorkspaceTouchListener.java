@@ -238,6 +238,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
 
     @Override
     public boolean onDoubleTap(MotionEvent event) {
+        if (!mLauncher.isInState(NORMAL)) return false;
         if (LauncherPrefs.SLEEP_GESTURE.get(mWorkspace.getContext())) {
             if (LauncherPrefs.SLEEP_GESTURE_HAPTIC.get(mWorkspace.getContext())) {
                 VibratorWrapper.INSTANCE.get(mWorkspace.getContext())
