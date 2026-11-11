@@ -1,5 +1,11 @@
 package com.android.launcher3.qsb;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.Keyframe;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
@@ -13,17 +19,26 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.Toast;
 
+import com.android.app.animation.Interpolators;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Reorderable;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.graphics.ThemeManager;
+import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.MultiTranslateDelegate;
+import com.android.launcher3.views.FloatingIconViewCompanion;
 
 public class QsbLayoutGoogle extends FrameLayout
-        implements Reorderable, SharedPreferences.OnSharedPreferenceChangeListener {
+        implements Reorderable, FloatingIconViewCompanion,
+        SharedPreferences.OnSharedPreferenceChangeListener {
 
     private static final String TAG = "QsbLayoutGoogle";
+
+    private static final long SQUISH_DURATION_MS = 400L;
+    private static final float LANDING_SQUISH_INTENSITY = 0.55f;
+    private boolean mLandingSquish;
+    private static final long ACTION_LAUNCH_DELAY_MS = 120L;
 
     private ImageView mMicIcon;
     private ImageView mGoogleIcon;
@@ -33,7 +48,14 @@ public class QsbLayoutGoogle extends FrameLayout
 
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
     private float mScaleForReorderBounce = 1f;
-    private ThemeManager.ThemeChangeListener mThemeChangeListener;
+    private final ThemeManager.ThemeChangeListener mThemeChangeListener = this::setIcons;
+
+    private ObjectAnimator mSquishAnimator;
+    private View mSquishingView;
+    private boolean mIsLaunching;
+    private Runnable mPendingLaunchAction;
+    private final Runnable mLaunchRunnable = this::launchPendingAction;
+    private final Runnable mResetLaunchingRunnable = () -> mIsLaunching = false;
 
     public QsbLayoutGoogle(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -54,19 +76,15 @@ public class QsbLayoutGoogle extends FrameLayout
         mLensIcon = findViewById(R.id.lens_icon);
         mAiModeButton = findViewById(R.id.ai_mode_button);
 
+        setTag(createQsbItemInfo(new Intent("android.search.action.GLOBAL_SEARCH")
+                .setPackage(Utilities.GSA_PACKAGE)));
+
         setIcons();
         setupMicIcon();
         setupLensIcon();
         setupAiModeButton();
 
-        mThemeChangeListener = this::setIcons;
-        ThemeManager.INSTANCE.get(mContext).addChangeListener(mThemeChangeListener);
-        LauncherPrefs.getPrefs(mContext).registerOnSharedPreferenceChangeListener(this);
-
-        String searchPackage = QsbContainerView.getSearchWidgetPackageName(mContext);
-        if (searchPackage != null) {
-            setOnClickListener(v -> launchSearchActivity(searchPackage));
-        }
+        setupMainSearch();
 
         post(() -> {
             View parent = (View) getParent();
@@ -74,6 +92,18 @@ public class QsbLayoutGoogle extends FrameLayout
                 parent.setBackground(new QsbOuterDrawable(mContext));
             }
         });
+    }
+
+    private void setupMainSearch() {
+        String searchPackage = Utilities.GSA_PACKAGE;
+        if (searchPackage != null) {
+            setOnClickListener(v -> {
+                View target = getParent() instanceof View ? (View) getParent() : this;
+                handleClickWithSquish(target, () -> launchSearchActivity(target, searchPackage));
+            });
+        } else {
+            setOnClickListener(null);
+        }
     }
 
     @Override
@@ -90,17 +120,44 @@ public class QsbLayoutGoogle extends FrameLayout
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        cancelSquishAnimation();
+        setIcons();
+        setupMainSearch();
+        setupMicIcon();
+        setupLensIcon();
+        setupAiModeButton();
+        ThemeManager.INSTANCE.get(mContext).addChangeListener(mThemeChangeListener);
+        LauncherPrefs.getPrefs(mContext).registerOnSharedPreferenceChangeListener(this);
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        cancelSquishAnimation();
         super.onDetachedFromWindow();
-        if (mThemeChangeListener != null) {
-            ThemeManager.INSTANCE.get(mContext).removeChangeListener(mThemeChangeListener);
-            mThemeChangeListener = null;
-        }
+        ThemeManager.INSTANCE.get(mContext).removeChangeListener(mThemeChangeListener);
         LauncherPrefs.getPrefs(mContext).unregisterOnSharedPreferenceChangeListener(this);
         setOnClickListener(null);
         if (mMicIcon != null) mMicIcon.setOnClickListener(null);
         if (mLensIcon != null) mLensIcon.setOnClickListener(null);
         if (mAiModeButton != null) mAiModeButton.setOnClickListener(null);
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) {
+            cancelSquishAnimation();
+        }
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (!isVisible) {
+            cancelSquishAnimation();
+        }
     }
 
     @Override
@@ -143,22 +200,31 @@ public class QsbLayoutGoogle extends FrameLayout
 
     private void setupMicIcon() {
         if (mMicIcon == null) return;
-        mMicIcon.setOnClickListener(view -> {
-            try {
-                Intent intent = new Intent();
-                if (Utilities.isMusicSearchEnabled(view.getContext())) {
-                    intent.setAction("com.google.android.googlequicksearchbox.MUSIC_SEARCH");
-                    intent.setPackage(QsbContainerView.getSearchWidgetPackageName(view.getContext()));
-                } else {
-                    intent.setAction("android.intent.action.VOICE_COMMAND");
-                }
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                view.getContext().startActivity(intent);
-            } catch (Exception e) {
-                mMicIcon.setVisibility(View.GONE);
-                Log.e(TAG, "Mic icon launch failed", e);
+        mMicIcon.setOnClickListener(view -> handleClickWithSquish(mMicIcon, () -> {
+            if (Utilities.isMusicSearchEnabled(mContext)) {
+                launchAiMusicSearch(mMicIcon);
+                return;
             }
-        });
+
+            Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND);
+            try {
+                startActivitySafely(mMicIcon, intent);
+            } catch (ActivityNotFoundException e) {
+                try {
+                    String searchPackage = Utilities.GSA_PACKAGE;
+                    if (searchPackage != null) {
+                        Intent gsaVoice = new Intent(Intent.ACTION_VOICE_COMMAND).setPackage(searchPackage);
+                        startActivitySafely(mMicIcon, gsaVoice);
+                    } else {
+                        Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Exception ex) {
+                    Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
+                }
+            } catch (SecurityException e) {
+                Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
+            }
+        }));
     }
 
     private void setupLensIcon() {
@@ -168,45 +234,61 @@ public class QsbLayoutGoogle extends FrameLayout
             return;
         }
         mLensIcon.setVisibility(View.VISIBLE);
-        mLensIcon.setOnClickListener(v -> {
+        mLensIcon.setOnClickListener(v -> handleClickWithSquish(mLensIcon, () -> {
             try {
-                mContext.startActivity(new Intent(Intent.ACTION_VIEW)
-                        .setComponent(new ComponentName(
-                                Utilities.GSA_PACKAGE, Utilities.LENS_ACTIVITY))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        .setData(Uri.parse(Utilities.LENS_URI))
-                        .putExtra("LensHomescreenShortcut", true));
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setComponent(new ComponentName(
+                        Utilities.GSA_PACKAGE, Utilities.LENS_ACTIVITY));
+                intent.setData(Uri.parse(Utilities.LENS_URI));
+                intent.putExtra("LensHomescreenShortcut", true);
+                startActivitySafely(mLensIcon, intent);
             } catch (Exception e) {
-                mLensIcon.setVisibility(View.GONE);
-                Log.e(TAG, "Lens launch failed", e);
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(Utilities.LENS_URI));
+                    intent.setPackage(Utilities.GSA_PACKAGE);
+                    intent.putExtra("LensHomescreenShortcut", true);
+                    startActivitySafely(mLensIcon, intent);
+                } catch (Exception ex) {
+                    mLensIcon.setVisibility(View.GONE);
+                    Log.e(TAG, "Lens launch failed", ex);
+                }
             }
-        });
+        }));
     }
 
-    private void launchSearchActivity(String searchPackage) {
+    private void launchSearchActivity(View view, String searchPackage) {
         try {
-            mContext.startActivity(new Intent("android.search.action.GLOBAL_SEARCH")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .setPackage(searchPackage));
+            Intent intent = new Intent("android.search.action.GLOBAL_SEARCH")
+                    .setPackage(searchPackage);
+            startActivitySafely(view, intent);
             return;
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             Log.d(TAG, "GLOBAL_SEARCH not found for " + searchPackage);
         }
+
         try {
             Intent intent = mContext.getPackageManager().getLaunchIntentForPackage(searchPackage);
             if (intent != null) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                mContext.startActivity(intent);
+                startActivitySafely(view, intent);
                 return;
             }
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             Log.d(TAG, "Launch intent not found for " + searchPackage);
         }
+
         try {
-            mContext.startActivity(new Intent(Intent.ACTION_VIEW)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    .setPackage(searchPackage));
-        } catch (ActivityNotFoundException e) {
+            Intent intent = new Intent(Intent.ACTION_WEB_SEARCH)
+                    .setPackage(searchPackage);
+            startActivitySafely(view, intent);
+            return;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Log.d(TAG, "ACTION_WEB_SEARCH not found for " + searchPackage);
+        }
+
+        try {
+            Intent fallback = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"));
+            startActivitySafely(view, fallback);
+        } catch (Exception e) {
             Toast.makeText(mContext, R.string.activity_not_found, Toast.LENGTH_SHORT).show();
             Log.e(TAG, "No search activity found for: " + searchPackage);
         }
@@ -214,13 +296,13 @@ public class QsbLayoutGoogle extends FrameLayout
 
     private void setupAiModeButton() {
         if (mAiModeButton == null) return;
-        mAiModeButton.setOnClickListener(v -> {
+        mAiModeButton.setOnClickListener(v -> handleClickWithSquish(mAiModeButton, () -> {
             if (LauncherPrefs.DOCK_UNIVERSAL_SEARCH.get(mContext)) {
                 UniversalSearchLauncher.launch(mContext);
                 return;
             }
             if (Utilities.isAiMusicSearchEnabled(mContext)) {
-                launchAiMusicSearch();
+                launchAiMusicSearch(mAiModeButton);
                 return;
             }
 
@@ -236,9 +318,8 @@ public class QsbLayoutGoogle extends FrameLayout
             for (String activityName : aiActivities) {
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW)
-                            .setComponent(new ComponentName(Utilities.GSA_PACKAGE, activityName))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    mContext.startActivity(intent);
+                            .setComponent(new ComponentName(Utilities.GSA_PACKAGE, activityName));
+                    startActivitySafely(mAiModeButton, intent);
                     Log.d(TAG, "Successfully launched AI activity: " + activityName);
                     return;
                 } catch (ActivityNotFoundException e) {
@@ -257,9 +338,8 @@ public class QsbLayoutGoogle extends FrameLayout
             for (String intentAction : aiIntents) {
                 try {
                     Intent intent = new Intent(intentAction)
-                            .setPackage(Utilities.GSA_PACKAGE)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    mContext.startActivity(intent);
+                            .setPackage(Utilities.GSA_PACKAGE);
+                    startActivitySafely(mAiModeButton, intent);
                     Log.d(TAG, "Launched via intent action: " + intentAction);
                     return;
                 } catch (ActivityNotFoundException e) {
@@ -269,29 +349,25 @@ public class QsbLayoutGoogle extends FrameLayout
                 }
             }
 
-            String searchPackage = QsbContainerView.getSearchWidgetPackageName(mContext);
+            String searchPackage = Utilities.GSA_PACKAGE;
             if (searchPackage != null) {
                 try {
                     Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
                             .setPackage(searchPackage);
-                    mContext.startActivity(intent);
+                    startActivitySafely(mAiModeButton, intent);
                     Log.d(TAG, "Falling back to voice command");
-                } catch (ActivityNotFoundException e) {
+                } catch (Exception e) {
                     Log.e(TAG, "No AI or voice activities found");
-                    Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
-                } catch (SecurityException e) {
-                    Log.e(TAG, "Security exception: " + e.getMessage());
                     Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
                 }
             } else {
                 Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
             }
-        });
+        }));
     }
 
-    private void launchAiMusicSearch() {
-        String searchPackage = QsbContainerView.getSearchWidgetPackageName(mContext);
+    private void launchAiMusicSearch(View view) {
+        String searchPackage = Utilities.GSA_PACKAGE;
         if (searchPackage == null) {
             Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
             return;
@@ -299,26 +375,167 @@ public class QsbLayoutGoogle extends FrameLayout
         try {
             Intent intent = new Intent(Intent.ACTION_MAIN)
                     .setAction("com.google.android.googlequicksearchbox.MUSIC_SEARCH")
-                    .setPackage(searchPackage)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            mContext.startActivity(intent);
+                    .setPackage(searchPackage);
+            startActivitySafely(view, intent);
             Log.d(TAG, "Successfully launched AI music search");
         } catch (ActivityNotFoundException e) {
             Log.d(TAG, "Music search not found, falling back to voice command");
             try {
                 Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND)
-                        .setPackage(searchPackage)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                mContext.startActivity(intent);
-            } catch (ActivityNotFoundException e2) {
-                Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
-            } catch (SecurityException e2) {
+                        .setPackage(searchPackage);
+                startActivitySafely(view, intent);
+            } catch (Exception e2) {
                 Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
             }
         } catch (SecurityException e) {
             Toast.makeText(mContext, R.string.ai_mode_not_available, Toast.LENGTH_SHORT).show();
         }
     }
+
+    private void handleClickWithSquish(View target, Runnable action) {
+        if (mIsLaunching || !isAttachedToWindow() || !isShown()) return;
+        removeCallbacks(mResetLaunchingRunnable);
+        mIsLaunching = true;
+        mPendingLaunchAction = action;
+
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            launchPendingAction();
+            return;
+        }
+
+        playSquishAnimation(target);
+        postDelayed(mLaunchRunnable,
+                (long) (ACTION_LAUNCH_DELAY_MS * ValueAnimator.getDurationScale()));
+    }
+
+    private void launchPendingAction() {
+        Runnable action = mPendingLaunchAction;
+        mPendingLaunchAction = null;
+        if (action == null) return;
+        if (!isAttachedToWindow() || !isShown() || getWindowVisibility() != VISIBLE) {
+            cancelSquishAnimation();
+            return;
+        }
+        try {
+            action.run();
+        } finally {
+            if (isAttachedToWindow() && isShown()) {
+                postDelayed(mResetLaunchingRunnable, 300);
+            } else {
+                mIsLaunching = false;
+            }
+        }
+    }
+
+    /** Gentler squish played when the app-close animation lands on the search bar. */
+    public void playLandingSquishAnimation() {
+        if (mIsLaunching || !isAttachedToWindow() || !isShown()) return;
+        mLandingSquish = true;
+        playSquishAnimation();
+    }
+
+    public void playSquishAnimation() {
+        playSquishAnimation(getParent() instanceof View parent ? parent : this);
+    }
+
+    private void playSquishAnimation(View target) {
+        if (target == null) return;
+        final float k = mLandingSquish ? LANDING_SQUISH_INTENSITY : 1f;
+        mLandingSquish = false;
+
+        if (mSquishAnimator != null) {
+            mSquishAnimator.cancel();
+        }
+
+        mSquishingView = target;
+        target.setScaleX(1f);
+        target.setScaleY(1f);
+        if (target.getWidth() > 0 && target.getHeight() > 0) {
+            target.setPivotX(target.getWidth() / 2f);
+            target.setPivotY(target.getHeight() / 2f);
+        }
+
+        Keyframe kf0X = Keyframe.ofFloat(0f, 1f);
+        Keyframe kf1X = Keyframe.ofFloat(120f / 400f, 1f + 0.066f * k);
+        kf1X.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        Keyframe kf2X = Keyframe.ofFloat(260f / 400f, 1f - 0.033f * k);
+        kf2X.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        Keyframe kf3X = Keyframe.ofFloat(1f, 1f);
+        kf3X.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        PropertyValuesHolder pvhScaleX = PropertyValuesHolder.ofKeyframe(
+                View.SCALE_X, kf0X, kf1X, kf2X, kf3X);
+
+        Keyframe kf0Y = Keyframe.ofFloat(0f, 1f);
+        Keyframe kf1Y = Keyframe.ofFloat(120f / 400f, 1f - 0.055f * k);
+        kf1Y.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        Keyframe kf2Y = Keyframe.ofFloat(260f / 400f, 1f + 0.033f * k);
+        kf2Y.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        Keyframe kf3Y = Keyframe.ofFloat(1f, 1f);
+        kf3Y.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+        PropertyValuesHolder pvhScaleY = PropertyValuesHolder.ofKeyframe(
+                View.SCALE_Y, kf0Y, kf1Y, kf2Y, kf3Y);
+
+        mSquishAnimator = ObjectAnimator.ofPropertyValuesHolder(target, pvhScaleX, pvhScaleY);
+        mSquishAnimator.setDuration(SQUISH_DURATION_MS);
+        mSquishAnimator.setInterpolator(Interpolators.LINEAR);
+        mSquishAnimator.addUpdateListener(anim -> {
+            target.invalidate();
+            invalidate();
+            if (target.getParent() instanceof View parent) {
+                parent.invalidate();
+            }
+        });
+        mSquishAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                resetSquishState();
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                resetSquishState();
+            }
+        });
+        mSquishAnimator.start();
+    }
+
+    private void resetSquishState() {
+        if (mSquishingView != null) {
+            mSquishingView.setScaleX(1f);
+            mSquishingView.setScaleY(1f);
+            mSquishingView.invalidate();
+            mSquishingView = null;
+        }
+        mSquishAnimator = null;
+        invalidate();
+    }
+
+    private void cancelSquishAnimation() {
+        removeCallbacks(mLaunchRunnable);
+        removeCallbacks(mResetLaunchingRunnable);
+        mPendingLaunchAction = null;
+        mLandingSquish = false;
+        if (mSquishAnimator != null) {
+            mSquishAnimator.cancel();
+        }
+        resetSquishState();
+        mIsLaunching = false;
+    }
+
+    private ItemInfo createQsbItemInfo(Intent intent) {
+        return QsbActivityLauncher.createItemInfo(intent);
+    }
+
+    private void startActivitySafely(View view, Intent intent) {
+        QsbActivityLauncher.startActivity(mContext, view, intent);
+    }
+
+    @Override
+    public void setIconVisible(boolean visible) {
+    }
+
+    @Override
+    public void setForceHideDot(boolean hide) {}
 
     @Override public MultiTranslateDelegate getTranslateDelegate() { return mTranslateDelegate; }
 
