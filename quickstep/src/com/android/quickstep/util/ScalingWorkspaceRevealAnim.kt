@@ -207,7 +207,9 @@ class ScalingWorkspaceRevealAnim(
                 // Add a blur animation to the scrim layer.
                 val maxBlurRadius = LauncherPrefs.BLUR_DEPTH.get(launcher)
                 val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
-                blurAnimator.interpolator = BLUR_INTERPOLATOR
+                blurAnimator.interpolator = if (isNothingAnimation) {
+                    Interpolators.clampToProgress(EMPHASIZED, 0f, 0.666f)
+                } else BLUR_INTERPOLATOR
                 var lastBlurRadius = -1
                 blurAnimator.addUpdateListener {
                     val blurRadius = (maxBlurRadius * blurAnimator.animatedValue as Float).toInt()
@@ -221,7 +223,9 @@ class ScalingWorkspaceRevealAnim(
 
                 transitionConfig.setInterpolator(
                     StateAnimationConfig.ANIM_SCRIM_FADE,
-                    BLUR_INTERPOLATOR,
+                    if (isNothingAnimation) {
+                        Interpolators.clampToProgress(EMPHASIZED, 0f, 0.666f)
+                    } else BLUR_INTERPOLATOR,
                 )
                 launcher.workspace.stateTransitionAnimation.setScrim(
                     animation,
@@ -273,7 +277,6 @@ class ScalingWorkspaceRevealAnim(
                 override fun onAnimationCancel(animation: Animator) {
                     super.onAnimationCancel(animation)
                     Log.d(TAG, "onAnimationCancel")
-                    if (siblingAnimation?.isNothing == true) siblingAnimation.cancel()
                     applyBlur(0f, 0f)
                 }
 

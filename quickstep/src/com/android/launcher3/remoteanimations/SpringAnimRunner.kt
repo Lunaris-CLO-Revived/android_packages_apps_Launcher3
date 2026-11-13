@@ -50,8 +50,10 @@ constructor(
 ) : OnUpdateListener {
 
     private val matrix = Matrix()
+    private val currentWindowMatrix = Matrix()
     private val tmpPos = Point()
     private val currentAnimTargetRectF = RectF()
+    private val launcherRect = RectF()
     private val endRadius = targetRect.width().coerceAtLeast(1f) / 2f
     private val surfaceApplier = SurfaceTransactionApplier(activityContext.dragLayer)
     private val transaction = SurfaceTransaction()
@@ -95,7 +97,14 @@ constructor(
 
     private var lastCornerRadius = -1f
 
+    protected fun getCurrentLauncherRect(): RectF = launcherRect
+
+    protected fun getCurrentMatrix(): Matrix = currentWindowMatrix
+
+    protected fun getCurrentCrop(): Rect = tmpRect
+
     override fun onUpdate(currentRectF: RectF, progress: Float) {
+        launcherRect.set(currentRectF)
         appTargets ?: return
         for (i in appTargets.indices.reversed()) {
             val target = appTargets[i]
@@ -137,6 +146,7 @@ constructor(
                 matrix.setScale(scale, scale)
                 matrix.postTranslate(currentAnimTargetRectF.left, currentAnimTargetRectF.top)
 
+                currentWindowMatrix.set(matrix)
                 tmpRectF.round(tmpRect)
                 builder
                     .setMatrix(matrix)
@@ -156,7 +166,7 @@ constructor(
     }
 
     /** Alpha interpolates between [1, 0] between progress values [start, end] */
-    private fun getWindowAlpha(progress: Float): Float =
+    open protected fun getWindowAlpha(progress: Float): Float =
         when {
             progress <= ALPHA_START_PROGRESS -> 1f
             progress >= alphaEndProgress -> 0f
