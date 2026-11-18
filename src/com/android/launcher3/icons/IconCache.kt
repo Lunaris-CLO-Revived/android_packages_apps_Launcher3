@@ -209,6 +209,25 @@ constructor(
         }
     }
 
+    private fun getLookupFlagForIconStyle(
+        info: ItemInfoWithIcon,
+        lookupFlag: CacheLookupFlag,
+    ): CacheLookupFlag {
+        val target = info.targetComponent
+        if (
+            info.itemType == com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION &&
+                target != null &&
+                com.android.launcher3.customization.IconDatabase.shouldUseThemedIcon(
+                    context,
+                    com.android.launcher3.util.ComponentKey(target, info.user),
+                    false,
+                )
+        ) {
+            return lookupFlag.withThemeIcon()
+        }
+        return lookupFlag
+    }
+
     /** Updates {@param application} only if a valid entry is found. */
     @Synchronized
     fun updateTitleAndIcon(application: AppInfo) {
@@ -218,7 +237,7 @@ constructor(
                 application.user,
                 { null },
                 LauncherActivityCachingLogic,
-                application.matchingLookupFlag,
+                getLookupFlagForIconStyle(application, application.matchingLookupFlag),
             )
         applyCacheEntry(entry, application)
     }
@@ -390,7 +409,7 @@ constructor(
                 infoInOut.user,
                 activityInfoProvider,
                 LauncherActivityCachingLogic,
-                lookupFlag,
+                getLookupFlagForIconStyle(infoInOut, lookupFlag),
             )
         applyCacheEntry(entry, infoInOut)
     }
@@ -444,7 +463,7 @@ constructor(
                     false
                 } else true
             }
-            .groupBy { BulkLookupKey(it.itemInfo.user, it.lookupFlag) }
+            .groupBy { BulkLookupKey(it.itemInfo.user, getLookupFlagForIconStyle(it.itemInfo, it.lookupFlag)) }
             .forEach { (bulkLookupKey, sectionRequestInfos) ->
                 Trace.beginSection("loadIconSubsectionInBulk")
                 loadIconSubsection(bulkLookupKey, sectionRequestInfos)
@@ -527,7 +546,7 @@ constructor(
                                     lai,
                                     entry,
                                     LauncherActivityCachingLogic,
-                                    iconRequestInfo.lookupFlag.withUsePackageIcon(false),
+                                    sectionKey.lookupFlag.withUsePackageIcon(false),
                                     usePackageTitle = loadFallbackTitle,
                                     cn,
                                     sectionKey.user,

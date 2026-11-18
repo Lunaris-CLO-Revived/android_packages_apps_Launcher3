@@ -70,6 +70,14 @@ constructor(
     @SuppressLint("UseCompatLoadingForDrawables")
     @WorkerThread
     fun getFullDrawable(info: ItemInfo, width: Int, height: Int, useTheme: Boolean): Result? {
+        var useTheme = useTheme
+        if (info is ItemInfoWithIcon) {
+            useTheme =
+                (info.resolveIconCreationFlags(
+                    context,
+                    if (useTheme) BitmapInfo.FLAG_THEMED else 0,
+                ) and BitmapInfo.FLAG_THEMED) != 0
+        }
         var mainIcon: Drawable? = null
 
         var badge: Drawable? = null
@@ -143,7 +151,10 @@ constructor(
 
         // Inject theme icon drawable
         if (Utilities.ATLEAST_T && useTheme) {
-            val themeController = themeManager.themeController
+            val themeController =
+                com.android.launcher3.icons.PerAppIconThemeController.getThemedController(
+                    themeManager
+                )
             if (themeController != null) {
                 result =
                     themeController.createThemedAdaptiveIcon(
