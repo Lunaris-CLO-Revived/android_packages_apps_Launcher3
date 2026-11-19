@@ -22,6 +22,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.content.res.AssetManager;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
 import android.text.TextUtils;
@@ -63,6 +64,7 @@ public class LauncherIconProvider extends IconProvider {
     private static final String LAWNICONS_ICON_MAP_XML = "grayscale_icon_map";
 
     private Map<String, ThemeData> mThemedIconMap;
+    private AssetManager mThemedIconMapAssets;
 
     protected final ThemeManager mThemeManager;
     protected final Context mContext;
@@ -94,10 +96,14 @@ public class LauncherIconProvider extends IconProvider {
     }
 
     private Map<String, ThemeData> getThemedIconMap() {
-        if (mThemedIconMap != null) {
-            return mThemedIconMap;
+        Resources res = mContext.getResources();
+        Map<String, ThemeData> cached = mThemedIconMap;
+        if (cached != null
+                && (cached == DISABLED_MAP || mThemedIconMapAssets == res.getAssets())) {
+            return cached;
         }
-        ArrayMap<String, ThemeData> map = loadIconMapFromResource(mContext.getResources(), R.xml.grayscale_icon_map);
+        AssetManager assets = res.getAssets();
+        ArrayMap<String, ThemeData> map = loadIconMapFromResource(res, R.xml.grayscale_icon_map);
         if (Utils.isPackageInstalled(mContext, LAWNICONS_PACKAGE)
                 && Utils.isPackageEnabled(mContext, LAWNICONS_PACKAGE)) {
             Map<String, ThemeData> m = loadExternalIcons();
@@ -105,8 +111,9 @@ public class LauncherIconProvider extends IconProvider {
                 map.putAll(m);
             }
         }
+        mThemedIconMapAssets = assets;
         mThemedIconMap = map;
-        return mThemedIconMap;
+        return map;
     }
 
     private Map<String, ThemeData> loadExternalIcons() {
