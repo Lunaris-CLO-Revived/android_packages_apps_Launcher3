@@ -99,179 +99,181 @@ object ShapesProvider {
             bottomRight = ShapeCorner(CornerStyle.ROUND, 0.75f),
             bottomLeft = ShapeCorner(CornerStyle.ROUND, 0.75f),
         )
-    // Generated from MaterialShapes.VerySunny on the 100x100 viewport.
     private const val VERY_SUNNY_PATH =
         "M50.001 99.329 C47.255 99.329 44.509 97.988 42.902 95.306 C41.71 93.317 40.519 91.328 39.327 89.339 C37.453 86.212 33.753 84.678 30.216 85.564 C27.963 86.128 25.711 86.692 23.458 87.256 C17.393 88.774 11.899 83.278 13.419 77.213 C13.982 74.964 14.546 72.715 15.11 70.466 C15.996 66.93 14.464 63.229 11.337 61.355 C9.346 60.16 7.354 58.966 5.362 57.772 C0 54.557 0.001 46.786 5.365 43.572 C7.353 42.381 9.342 41.189 11.331 39.997 C14.459 38.123 15.992 34.423 15.107 30.886 C14.543 28.634 13.979 26.381 13.415 24.129 C11.896 18.063 17.392 12.569 23.457 14.089 C25.706 14.653 27.955 15.217 30.204 15.78 C33.741 16.667 37.441 15.135 39.316 12.008 C40.51 10.016 41.704 8.024 42.898 6.033 C46.113 0.67 53.885 0.672 57.098 6.035 C58.29 8.024 59.482 10.013 60.673 12.002 C62.547 15.129 66.247 16.662 69.784 15.777 C72.037 15.213 74.289 14.649 76.542 14.085 C82.607 12.567 88.101 18.063 86.581 24.128 C86.018 26.377 85.454 28.625 84.89 30.874 C84.004 34.411 85.536 38.111 88.663 39.986 C90.654 41.18 92.646 42.375 94.638 43.569 C100 46.784 99.999 54.555 94.635 57.769 C92.647 58.96 90.658 60.152 88.669 61.344 C85.541 63.218 84.008 66.917 84.893 70.454 C85.457 72.707 86.021 74.96 86.585 77.212 C88.104 83.278 82.608 88.772 76.543 87.252 C74.294 86.688 72.045 86.124 69.796 85.561 C66.259 84.674 62.559 86.206 60.684 89.333 C59.49 91.325 58.296 93.316 57.102 95.308 C55.494 97.989 52.748 99.33 50.001 99.329 Z"
-    // Generated from MaterialShapes.Clover8Leaf on the 100x100 viewport.
     private const val COMPLEX_CLOVER_PATH =
         "M50 7.129 C50.726 6.743 51.453 6.358 52.179 5.972 C63.216 0.111 76.83 6.119 79.939 18.223 C80.064 18.711 80.189 19.198 80.314 19.686 C81.101 19.927 81.887 20.167 82.673 20.408 C94.622 24.069 100 37.943 93.64 48.7 C93.383 49.133 93.127 49.567 92.871 50 C93.257 50.726 93.642 51.453 94.028 52.179 C99.889 63.216 93.881 76.83 81.777 79.939 C81.289 80.064 80.802 80.189 80.314 80.314 C80.073 81.101 79.833 81.887 79.592 82.673 C75.931 94.622 62.057 100 51.3 93.64 C50.867 93.383 50.433 93.127 50 92.871 C49.274 93.257 48.547 93.642 47.821 94.028 C36.784 99.889 23.17 93.881 20.061 81.777 C19.936 81.289 19.811 80.802 19.686 80.314 C18.899 80.073 18.113 79.833 17.327 79.592 C5.378 75.931 0 62.057 6.36 51.3 C6.617 50.867 6.873 50.433 7.129 50 C6.743 49.274 6.358 48.547 5.972 47.821 C0.111 36.784 6.119 23.17 18.223 20.061 C18.711 19.936 19.198 19.811 19.686 19.686 C19.927 18.899 20.167 18.113 20.408 17.327 C24.069 5.378 37.943 0 48.7 6.36 C49.133 6.617 49.567 6.873 50 7.129 Z"
 
-    val iconShapes: Array<IconShapeModel> =
-        if (LauncherFlags.enableLauncherIconShapes()) {
-            arrayOf(
-                IconShapeModel(
-                    key = CIRCLE_KEY,
-                    titleId = R.string.circle_shape_title,
-                    pathString = CIRCLE_PATH,
-                ),
-                IconShapeModel(
-                    key = SQUARE_KEY,
-                    titleId = R.string.square_shape_title,
-                    pathString = SQUARE_PATH,
-                    folderRadiusRatio = 1 / 3f,
-                    shapeRadius = 17.33f,
-                ),
-                IconShapeModel(
-                    key = FOUR_SIDED_COOKIE_KEY,
-                    titleId = R.string.four_sided_cookie_shape_title,
-                    pathString = FOUR_SIDED_COOKIE_PATH,
-                    folderRadiusRatio = 1 / 3f,
-                    shapeRadius = 13.5f,
-                ),
-                IconShapeModel(
-                    key = SEVEN_SIDED_COOKIE_KEY,
-                    titleId = R.string.seven_sided_cookie_shape_title,
-                    pathString = SEVEN_SIDED_COOKIE_PATH,
-                ),
-                IconShapeModel(
-                    key = ARCH_KEY,
-                    titleId = R.string.arch_shape_title,
-                    pathString = ARCH_PATH,
-                    shapeRadius = 7.8f,
-                    folderRadiusRatio = 1 / 4f,
-                ),
-                IconShapeModel(
-                    key = PEBBLE_KEY,
-                    titleId = R.string.pebble_shape_title,
-                    pathString = PEBBLE_PATH,
-                    folderRadiusRatio = 1f,
-                    shapeRadius = 26f,
-                ),
-                IconShapeModel(
-                    key = VESSEL_KEY,
-                    titleId = R.string.vessel_shape_title,
-                    pathString = VESSEL_PATH,
-                    folderRadiusRatio = 1 / 3f,
-                    shapeRadius = 13f,
-                ),
-                IconShapeModel(
-                    key = PURE_SQUARE_KEY,
-                    titleId = R.string.pure_square_shape_title,
-                    pathString = PURE_SQUARE_PATH,
-                    folderRadiusRatio = 0f,
-                    shapeRadius = 0f,
-                ),
-                IconShapeModel(
-                    key = SQUIRCLE_KEY,
-                    titleId = R.string.squircle_shape_title,
-                    pathString = SQUIRCLE_PATH,
-                    folderRadiusRatio = 1 / 3f,
-                    shapeRadius = 12f,
-                ),
-                IconShapeModel(
-                    key = TAPERED_RECT_KEY,
-                    titleId = R.string.tapered_rect_shape_title,
-                    pathString = TAPERED_RECT_PATH,
-                    folderRadiusRatio = 1 / 3f,
-                    shapeRadius = 10f,
-                ),
-                IconShapeModel(
-                    key = TEARDROP_KEY,
-                    titleId = R.string.teardrop_shape_title,
-                    pathString = TEARDROP_PATH,
-                    folderRadiusRatio = 1 / 2f,
-                    shapeRadius = 16f,
-                ),
-                IconShapeModel(
-                    key = ROUNDED_RECT_KEY,
-                    titleId = R.string.rounded_rect_shape_title,
-                    pathString = ROUNDED_RECT_PATH,
-                    folderRadiusRatio = 1 / 4f,
-                    shapeRadius = 8f,
-                ),
-                IconShapeModel(
-                    key = CLOUDY_KEY,
-                    titleId = R.string.cloudy_shape_title,
-                    pathString = CLOUDY_PATH,
-                ),
-                IconShapeModel(
-                    key = CYLINDRICAL_KEY,
-                    titleId = R.string.cylindrical_shape_title,
-                    pathString = CYLINDRICAL_PATH,
-                ),
-                IconShapeModel(
-                    key = FLOWER_KEY,
-                    titleId = R.string.flower_shape_title,
-                    pathString = FLOWER_PATH,
-                ),
-                IconShapeModel(
-                    key = HEART_KEY,
-                    titleId = R.string.heart_shape_title,
-                    pathString = HEART_PATH,
-                ),
-                IconShapeModel(
-                    key = HEXAGON_KEY,
-                    titleId = R.string.hexagon_shape_title,
-                    pathString = HEXAGON_PATH,
-                ),
-                IconShapeModel(
-                    key = ROUNDED_HEXAGON_KEY,
-                    titleId = R.string.rounded_hexagon_shape_title,
-                    pathString = ROUNDED_HEXAGON_PATH,
-                ),
-                IconShapeModel(
-                    key = IOS_STYLE_KEY,
-                    titleId = R.string.ios_style_shape_title,
-                    pathString = IOS_STYLE_PATH,
-                ),
-                IconShapeModel(
-                    key = LEAF_KEY,
-                    titleId = R.string.leaf_shape_title,
-                    pathString = LEAF_PATH,
-                ),
-                IconShapeModel(
-                    key = MEOW_KEY,
-                    titleId = R.string.meow_shape_title,
-                    pathString = MEOW_PATH,
-                ),
-                IconShapeModel(
-                    key = SAMSUNG_STYLE_KEY,
-                    titleId = R.string.samsung_style_shape_title,
-                    pathString = SAMSUNG_STYLE_PATH,
-                ),
-                IconShapeModel(
-                    key = STRETCHED_KEY,
-                    titleId = R.string.stretched_shape_title,
-                    pathString = STRETCHED_PATH,
-                ),
-                IconShapeModel(
-                    key = DIAMOND_KEY,
-                    titleId = R.string.diamond_shape_title,
-                    pathString = DIAMOND_PATH,
-                ),
-                IconShapeModel(
-                    key = EGG_KEY,
-                    titleId = R.string.egg_shape_title,
-                    pathString = EGG_PATH,
-                ),
-                IconShapeModel(
-                    key = VERY_SUNNY_KEY,
-                    titleId = R.string.very_sunny_shape_title,
-                    pathString = VERY_SUNNY_PATH,
-                ),
-                IconShapeModel(
-                    key = COMPLEX_CLOVER_KEY,
-                    titleId = R.string.complex_clover_shape_title,
-                    pathString = COMPLEX_CLOVER_PATH,
-                ),
+    private val CUSTOM_ICON_SHAPES: Array<IconShapeModel> =
+        arrayOf(
+            IconShapeModel(
+                key = CIRCLE_KEY,
+                titleId = R.string.circle_shape_title,
+                pathString = CIRCLE_PATH,
+            ),
+            IconShapeModel(
+                key = SQUARE_KEY,
+                titleId = R.string.square_shape_title,
+                pathString = SQUARE_PATH,
+                folderRadiusRatio = 1 / 3f,
+                shapeRadius = 17.33f,
+            ),
+            IconShapeModel(
+                key = FOUR_SIDED_COOKIE_KEY,
+                titleId = R.string.four_sided_cookie_shape_title,
+                pathString = FOUR_SIDED_COOKIE_PATH,
+                folderRadiusRatio = 1 / 3f,
+                shapeRadius = 13.5f,
+            ),
+            IconShapeModel(
+                key = SEVEN_SIDED_COOKIE_KEY,
+                titleId = R.string.seven_sided_cookie_shape_title,
+                pathString = SEVEN_SIDED_COOKIE_PATH,
+            ),
+            IconShapeModel(
+                key = ARCH_KEY,
+                titleId = R.string.arch_shape_title,
+                pathString = ARCH_PATH,
+                shapeRadius = 7.8f,
+                folderRadiusRatio = 1 / 4f,
+            ),
+            IconShapeModel(
+                key = PEBBLE_KEY,
+                titleId = R.string.pebble_shape_title,
+                pathString = PEBBLE_PATH,
+                folderRadiusRatio = 1f,
+                shapeRadius = 26f,
+            ),
+            IconShapeModel(
+                key = VESSEL_KEY,
+                titleId = R.string.vessel_shape_title,
+                pathString = VESSEL_PATH,
+                folderRadiusRatio = 1 / 3f,
+                shapeRadius = 13f,
+            ),
+            IconShapeModel(
+                key = PURE_SQUARE_KEY,
+                titleId = R.string.pure_square_shape_title,
+                pathString = PURE_SQUARE_PATH,
+                folderRadiusRatio = 0f,
+                shapeRadius = 0f,
+            ),
+            IconShapeModel(
+                key = SQUIRCLE_KEY,
+                titleId = R.string.squircle_shape_title,
+                pathString = SQUIRCLE_PATH,
+                folderRadiusRatio = 1 / 3f,
+                shapeRadius = 12f,
+            ),
+            IconShapeModel(
+                key = TAPERED_RECT_KEY,
+                titleId = R.string.tapered_rect_shape_title,
+                pathString = TAPERED_RECT_PATH,
+                folderRadiusRatio = 1 / 3f,
+                shapeRadius = 10f,
+            ),
+            IconShapeModel(
+                key = TEARDROP_KEY,
+                titleId = R.string.teardrop_shape_title,
+                pathString = TEARDROP_PATH,
+                folderRadiusRatio = 1 / 2f,
+                shapeRadius = 16f,
+            ),
+            IconShapeModel(
+                key = ROUNDED_RECT_KEY,
+                titleId = R.string.rounded_rect_shape_title,
+                pathString = ROUNDED_RECT_PATH,
+                folderRadiusRatio = 1 / 4f,
+                shapeRadius = 8f,
+            ),
+            IconShapeModel(
+                key = CLOUDY_KEY,
+                titleId = R.string.cloudy_shape_title,
+                pathString = CLOUDY_PATH,
+            ),
+            IconShapeModel(
+                key = CYLINDRICAL_KEY,
+                titleId = R.string.cylindrical_shape_title,
+                pathString = CYLINDRICAL_PATH,
+            ),
+            IconShapeModel(
+                key = FLOWER_KEY,
+                titleId = R.string.flower_shape_title,
+                pathString = FLOWER_PATH,
+            ),
+            IconShapeModel(
+                key = HEART_KEY,
+                titleId = R.string.heart_shape_title,
+                pathString = HEART_PATH,
+            ),
+            IconShapeModel(
+                key = HEXAGON_KEY,
+                titleId = R.string.hexagon_shape_title,
+                pathString = HEXAGON_PATH,
+            ),
+            IconShapeModel(
+                key = ROUNDED_HEXAGON_KEY,
+                titleId = R.string.rounded_hexagon_shape_title,
+                pathString = ROUNDED_HEXAGON_PATH,
+            ),
+            IconShapeModel(
+                key = IOS_STYLE_KEY,
+                titleId = R.string.ios_style_shape_title,
+                pathString = IOS_STYLE_PATH,
+            ),
+            IconShapeModel(
+                key = LEAF_KEY,
+                titleId = R.string.leaf_shape_title,
+                pathString = LEAF_PATH,
+            ),
+            IconShapeModel(
+                key = MEOW_KEY,
+                titleId = R.string.meow_shape_title,
+                pathString = MEOW_PATH,
+            ),
+            IconShapeModel(
+                key = SAMSUNG_STYLE_KEY,
+                titleId = R.string.samsung_style_shape_title,
+                pathString = SAMSUNG_STYLE_PATH,
+            ),
+            IconShapeModel(
+                key = STRETCHED_KEY,
+                titleId = R.string.stretched_shape_title,
+                pathString = STRETCHED_PATH,
+            ),
+            IconShapeModel(
+                key = DIAMOND_KEY,
+                titleId = R.string.diamond_shape_title,
+                pathString = DIAMOND_PATH,
+            ),
+            IconShapeModel(
+                key = EGG_KEY,
+                titleId = R.string.egg_shape_title,
+                pathString = EGG_PATH,
+            ),
+            IconShapeModel(
+                key = VERY_SUNNY_KEY,
+                titleId = R.string.very_sunny_shape_title,
+                pathString = VERY_SUNNY_PATH,
+            ),
+            IconShapeModel(
+                key = COMPLEX_CLOVER_KEY,
+                titleId = R.string.complex_clover_shape_title,
+                pathString = COMPLEX_CLOVER_PATH,
+            ),
+        )
+
+    private val DEFAULT_ICON_SHAPES: Array<IconShapeModel> =
+        arrayOf(
+            IconShapeModel(
+                key = CIRCLE_KEY,
+                titleId = R.string.circle_shape_title,
+                pathString = CIRCLE_PATH,
             )
-        } else {
-            arrayOf(
-                IconShapeModel(
-                    key = CIRCLE_KEY,
-                    titleId = R.string.circle_shape_title,
-                    pathString = CIRCLE_PATH,
-                )
-            )
-        }
+        )
+
+    val iconShapes: Array<IconShapeModel>
+        get() =
+            if (LauncherFlags.enableLauncherIconShapes()) CUSTOM_ICON_SHAPES
+            else DEFAULT_ICON_SHAPES
 }
