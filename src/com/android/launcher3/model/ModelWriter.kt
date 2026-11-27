@@ -167,9 +167,7 @@ open class ModelWriter(
             outChangeLog.itemsRemoved.addAll(items)
             for (item in items) {
                 model.modelDbController.delete(itemIdMatch(item.id), null)
-                if (item is FolderInfo && item.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)) {
-                    FolderThumbnailManager.delete(context, item.id)
-                }
+                deleteFolderCover(item)
             }
             bgDataModel.removeItems(context, items, modificationSource)
         }
@@ -179,6 +177,7 @@ open class ModelWriter(
             model.modelDbController.delete(Favorites.CONTAINER + "=" + info.id, null)
             model.modelDbController.delete(Favorites._ID + "=" + info.id, null)
             val itemsToDelete = info.getContents() + info
+            deleteFolderCover(info)
             bgDataModel.removeItems(context, itemsToDelete, modificationSource)
         }
 
@@ -525,10 +524,14 @@ open class ModelWriter(
             changeLog.itemsRemoved.add(folder)
             bgDataModel.updateItems(items, modificationSource)
             bgDataModel.removeItems(context, listOf(folder), modificationSource)
-            if (folder.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)) {
-                FolderThumbnailManager.delete(context, folder.id)
-            }
+            deleteFolderCover(folder)
             launcherStateNotifier.notifyModelChanged(changeLog, this.owner)
+        }
+    }
+
+    private fun deleteFolderCover(item: ItemInfo) {
+        if (item is FolderInfo && item.hasOption(FolderInfo.FLAG_CUSTOM_THUMBNAIL)) {
+            FolderThumbnailManager.delete(context, item.id)
         }
     }
 
