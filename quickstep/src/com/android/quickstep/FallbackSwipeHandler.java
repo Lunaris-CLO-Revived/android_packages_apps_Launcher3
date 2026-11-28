@@ -71,7 +71,9 @@ import com.android.launcher3.util.ObjectWrapper;
 import com.android.launcher3.util.StableViewInfo;
 import com.android.quickstep.fallback.FallbackActivityRecentsView;
 import com.android.quickstep.fallback.RecentsState;
+import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.ActiveGestureLog;
+import com.android.quickstep.util.LunarisBarAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.SurfaceTransaction.SurfaceProperties;
 import com.android.quickstep.util.TransformParams;
@@ -80,6 +82,7 @@ import com.android.quickstep.views.TaskView;
 import com.android.systemui.shared.recents.model.Task;
 import com.android.systemui.shared.recents.model.Task.TaskKey;
 import com.android.systemui.shared.system.InputConsumerController;
+import com.android.systemui.shared.system.QuickStepContract;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -197,7 +200,14 @@ public class FallbackSwipeHandler extends
         if (appCanEnterPip) {
             return new FallbackPipToHomeAnimationFactory();
         }
-        mActiveAnimationFactory = new FallbackHomeAnimationFactory(duration, targetTaskView);
+        RectF islandTarget = !mRunningOverHome && !mIsSwipeForSplit && !mIsSwipingPipToHome
+                && targetTaskView == null && mRemoteTargetHandles.length == 1
+                && getOrientationHandler() == RecentsPagedOrientationHandler.PORTRAIT
+                ? LunarisBarAnimation.getTarget(mContext,
+                        mContainer != null ? mContainer.getDragLayer() : null, mDp, runningTaskTarget)
+                : null;
+        mActiveAnimationFactory = new FallbackHomeAnimationFactory(
+                duration, targetTaskView, islandTarget);
         startHomeIntent(
                 mActiveAnimationFactory,
                 runningTaskTarget,
@@ -326,6 +336,7 @@ public class FallbackSwipeHandler extends
         private final AnimatedFloat mRecentsAlpha = new AnimatedFloat();
 
         private final RectF mTargetRect = new RectF();
+        @Nullable private final RectF mIslandTarget;
         private SurfaceControl mSurfaceControl;
 
         private boolean mAnimationFinished;
@@ -335,9 +346,14 @@ public class FallbackSwipeHandler extends
         @Nullable private final TaskView mTargetTaskView;
 
         private RectFSpringAnim mSpringAnim;
-        FallbackHomeAnimationFactory(long duration, @Nullable TaskView targetTaskView) {
+        FallbackHomeAnimationFactory(long duration, @Nullable TaskView targetTaskView,
+                @Nullable RectF islandTarget) {
             mDuration = duration;
             mTargetTaskView = targetTaskView;
+            mIslandTarget = islandTarget;
+            if (islandTarget != null) {
+                mTargetRect.set(islandTarget);
+            }
 
             if (mRunningOverHome) {
                 float currentShift = getCurrentShiftValue();
@@ -375,6 +391,32 @@ public class FallbackSwipeHandler extends
                 mTargetRect.set(super.getWindowTargetRect());
             }
             return mTargetRect;
+        }
+
+        @Override
+        public boolean isWidget() {
+            return mIslandTarget != null;
+        }
+
+        @Override
+        public float getEndRadius(RectF cropRectF) {
+            return mIslandTarget != null ? mIslandTarget.height() / 2f
+                    : super.getEndRadius(cropRectF);
+        }
+
+        @Override
+        protected float getWindowCornerRadius(float progress) {
+            return mIslandTarget != null
+                    ? LunarisBarAnimation.getCornerRadius(
+                            QuickStepContract.getWindowCornerRadius(mContext),
+                            mIslandTarget.height() / 2f, progress)
+                    : super.getWindowCornerRadius(progress);
+        }
+
+        @Override
+        protected float getWindowAlpha(float progress) {
+            return mIslandTarget != null ? LunarisBarAnimation.getWindowAlpha(progress)
+                    : super.getWindowAlpha(progress);
         }
 
         private void updateRecentsActivityTransformDuringHomeAnim(SurfaceProperties builder,
@@ -494,7 +536,7 @@ public class FallbackSwipeHandler extends
                 @NonNull Intent intent,
                 @NonNull TaskKey key,
                 @Nullable IBinder launchCookie) {
-            if (mRunningOverHome) {
+            if (mRunningOverHome || mIslandTarget != null) {
                 return;
             }
             if (key.getComponent() == null) {
