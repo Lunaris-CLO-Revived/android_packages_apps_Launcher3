@@ -2645,17 +2645,22 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 break;
             }
         }
+        boolean useFallbackClose = shouldPlayFallbackClosingAnimation(appTargets);
         RectF islandTarget = null;
-        if (!fromPredictiveBack && !shouldPlayFallbackClosingAnimation(appTargets)
-                && getRotationChange(appTargets) == 0) {
+        if (!useFallbackClose && getRotationChange(appTargets) == 0
+                && !mLauncher.isInState(OVERVIEW) && !mLauncher.getWorkspace().isOverlayShown()) {
+            RemoteAnimationTarget closingTarget = null;
             for (RemoteAnimationTarget target : appTargets) {
-                if (target.mode == MODE_CLOSING) {
-                    islandTarget = LunarisBarAnimation.getTarget(mLauncher, target);
+                if (target.mode != MODE_CLOSING) continue;
+                if (closingTarget != null) {
+                    closingTarget = null;
                     break;
                 }
+                closingTarget = target;
             }
+            islandTarget = LunarisBarAnimation.getTarget(mLauncher, closingTarget);
         }
-        View launcherView = findLauncherView(appTargets);
+        View launcherView = islandTarget == null ? findLauncherView(appTargets) : null;
         if (mCosAppAnimations && islandTarget == null && launcherView != null
                 && FolderIcon.getAppCloseCover(launcherView) == null
                 && launcherView.getTag() instanceof ItemInfo info
@@ -2693,7 +2698,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         boolean playFallBackAnimation = (islandTarget == null && launcherView == null
                 && launcherIsForceInvisibleOrOpening)
                 || mLauncher.getWorkspace().isOverlayShown()
-                || shouldPlayFallbackClosingAnimation(appTargets);
+                || useFallbackClose;
 
         boolean playWorkspaceReveal = true;
         boolean skipAllAppsScale = false;
