@@ -1084,7 +1084,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             mUnlockAnimationController.cancel();
         }
         if (mAppTransitionManager != null) {
-            mAppTransitionManager.finishNothingAnimations();
+            mAppTransitionManager.finishNothingAnimationsOnStop();
         }
         super.onStop();
         TaskbarInteractor ti = mTaskbarInteractor;
