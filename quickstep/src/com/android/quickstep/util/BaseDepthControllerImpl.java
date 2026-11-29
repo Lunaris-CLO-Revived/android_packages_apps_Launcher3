@@ -86,11 +86,17 @@ public class BaseDepthControllerImpl<
     protected static final String TAG = "BaseDepthController";
     private static final boolean DEBUG = false;
     private static final long WALLPAPER_ZOOM_HANDOFF_DURATION_MS = 700;
+    private static final float WALLPAPER_ZOOM_MIN_DELTA = 0.0005f;
+    private static final float DEPTH_QUANTIZATION = 1024f;
     private float mLastWallpaperZoom = -1f;
+    private float mLastWallpaperDepth = Float.NaN;
     @Nullable private IBinder mWallpaperWindowToken;
     private boolean mDisposed;
     private boolean mWallpaperZoomSuppressed;
+    private boolean mAllowWallpaperZooming;
+    private boolean mAlternativeWallpaperZooming;
     @Nullable private ValueAnimator mWallpaperZoomHandoffAnimator;
+    private float mWallpaperZoomHandoffStart;
     private float mWallpaperZoomHandoffTarget;
     protected float mAppAnimationBlur = -1f;
     private float mAppWallpaperDepth = Float.NaN;
@@ -194,6 +200,8 @@ public class BaseDepthControllerImpl<
                 mPreferenceChangeListener,
                 LauncherPrefs.ALLOW_WALLPAPER_ZOOMING,
                 LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING);
+        mAllowWallpaperZooming = LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer);
+        mAlternativeWallpaperZooming = LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING.get(mContainer);
     }
 
     @Override
@@ -249,6 +257,16 @@ public class BaseDepthControllerImpl<
 
     protected void onInvalidSurface() { }
 
+    public float getCurrentWallpaperDepth(float fallback) {
+        if (!Float.isNaN(mAppWallpaperDepth)) {
+            return mAppWallpaperDepth;
+        }
+        if (!Float.isNaN(mLastWallpaperDepth)) {
+            return mLastWallpaperDepth;
+        }
+        return fallback;
+    }
+
     public void setAppAnimationBlur(float radius) {
         mAppAnimationBlur = radius;
         onDepthAndBlurApplied();
@@ -266,8 +284,11 @@ public class BaseDepthControllerImpl<
             applyWallpaperZoom(false);
         });
         animator.addListener(new AnimatorListenerAdapter() {
+            private boolean mCanceled;
+
             @Override
             public void onAnimationStart(Animator animation) {
+                mCanceled = false;
                 float currentDepth = Float.isNaN(mAppWallpaperDepth)
                         ? startDepth : mAppWallpaperDepth;
                 ValueAnimator previous = mAppWallpaperAnimator;
@@ -279,11 +300,18 @@ public class BaseDepthControllerImpl<
             }
 
             @Override
+            public void onAnimationCancel(Animator animation) {
+                mCanceled = true;
+            }
+
+            @Override
             public void onAnimationEnd(Animator animation) {
                 if (mAppWallpaperAnimator == animation) {
                     mAppWallpaperAnimator = null;
                     mAppWallpaperDepth = Float.NaN;
-                    applyWallpaperZoom(false);
+                    if (!mCanceled) {
+                        applyWallpaperZoom(false);
+                    }
                 }
             }
         });
@@ -293,7 +321,15 @@ public class BaseDepthControllerImpl<
     private void onPreferenceChanged(String key) {
         if (LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.getSharedPrefKey().equals(key)
                 || LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING.getSharedPrefKey().equals(key)) {
-            mContainer.getMainExecutor().execute(() -> applyWallpaperZoom(/* force */ true));
+            mContainer.getMainExecutor().execute(() -> {
+                if (mDisposed) {
+                    return;
+                }
+                mAllowWallpaperZooming = LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer);
+                mAlternativeWallpaperZooming =
+                        LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING.get(mContainer);
+                applyWallpaperZoom(/* force */ true);
+            });
         }
     }
 
@@ -436,15 +472,17 @@ public class BaseDepthControllerImpl<
         depth = Utilities.boundToRange(depth, 0, 1);
         // Depth of the container state we are in or transitioning to.
         float targetStateDepth = mContainer.getStateManager().getState().getDepth(mContainer);
+        float backgroundAppDepth = mContainer.getBackgroundAppState().getDepth(mContainer);
 
         float depthF;
-        if (depth == targetStateDepth) {
-            // Always apply the target state depth.
+        if (depth == targetStateDepth || depth == backgroundAppDepth
+                || depth == 0f || depth == 1f) {
+            // Always apply exact target/endpoint depths without quantization drift.
             depthF = depth;
         } else {
-            // Round out the depth to dedupe frequent, non-perceptable updates
-            int depthI = (int) (depth * 128);
-            depthF = depthI / 128f;
+            // Round to fine sub-pixel steps to dedupe float noise while keeping
+            // wallpaper zoom smooth at high refresh rates.
+            depthF = Math.round(depth * DEPTH_QUANTIZATION) / DEPTH_QUANTIZATION;
         }
         if (Float.compare(mDepth, depthF) == 0) {
             return;
@@ -537,18 +575,28 @@ public class BaseDepthControllerImpl<
         if (mDisposed || mWallpaperZoomSuppressed) {
             return;
         }
-        float zoom = getWallpaperZoom();
-        if (!force && mWallpaperZoomHandoffAnimator != null
-                && Float.compare(zoom, mWallpaperZoomHandoffTarget) == 0) {
-            return;
+        float rawDepth = getCurrentRawWallpaperDepth();
+        float zoom = getWallpaperZoom(rawDepth);
+        if (!force && mWallpaperZoomHandoffAnimator != null) {
+            if (Float.compare(zoom, mWallpaperZoomHandoffTarget) == 0) {
+                return;
+            }
+            if (mLastWallpaperZoom >= 0f && isBetweenCurrentAndHandoffTarget(zoom, mLastWallpaperZoom)) {
+                return;
+            }
         }
         cancelWallpaperZoomHandoff();
-        submitWallpaperZoom(zoom, force);
+        if (submitWallpaperZoom(zoom, force)) {
+            mLastWallpaperDepth = rawDepth;
+        }
     }
 
-    private float getWallpaperZoom() {
-        float depth = Float.isNaN(mAppWallpaperDepth)
-                ? getCurrentWallpaperZoomDepth() : mAppWallpaperDepth;
+    private float getCurrentRawWallpaperDepth() {
+        return Float.isNaN(mAppWallpaperDepth) ? getCurrentWallpaperZoomDepth() : mAppWallpaperDepth;
+    }
+
+    private float getWallpaperZoom(float rawDepth) {
+        float depth = rawDepth;
         if (mCosWallpaperMotion) {
             depth = Utilities.boundToRange(depth / Math.max(0.01f,
                     mContainer.getBackgroundAppState().getDepth(mContainer)), 0f, 1f);
@@ -557,33 +605,39 @@ public class BaseDepthControllerImpl<
                 ? 0f
                 : mapDepthToWallpaperZoom(
                         depth,
-                        LauncherPrefs.ALLOW_WALLPAPER_ZOOMING.get(mContainer),
-                        LauncherPrefs.ALTERNATIVE_WALLPAPER_ZOOMING.get(mContainer));
+                        mAllowWallpaperZooming,
+                        mAlternativeWallpaperZooming);
     }
 
-    private void submitWallpaperZoom(float zoom, boolean force) {
+    private boolean submitWallpaperZoom(float zoom, boolean force) {
         if (mDisposed) {
-            return;
+            return false;
         }
         View rootView = mContainer.getRootView();
         if (rootView == null) {
-            return;
+            return false;
         }
         IBinder windowToken = rootView.getWindowToken();
         if (windowToken == null) {
-            return;
+            return false;
         }
 
+        float targetStateDepth = mContainer.getStateManager().getState().getDepth(mContainer);
+        float backgroundAppDepth = mContainer.getBackgroundAppState().getDepth(mContainer);
+        boolean atEndpoint = zoom == 0f || zoom == 1f
+                || (Float.isNaN(mAppWallpaperDepth)
+                        && (Float.compare(mDepth, targetStateDepth) == 0
+                                || Float.compare(mDepth, backgroundAppDepth) == 0));
         if (force || windowToken != mWallpaperWindowToken
-                || (!Float.isNaN(mAppWallpaperDepth) && mLastWallpaperZoom != zoom)
-                || Math.abs(mLastWallpaperZoom - zoom) >= 0.015f
-                || (zoom == 0f && mLastWallpaperZoom != 0f)
-                || (zoom == 1f && mLastWallpaperZoom != 1f)) {
+                || (!Float.isNaN(mAppWallpaperDepth) && Float.compare(mLastWallpaperZoom, zoom) != 0)
+                || Math.abs(mLastWallpaperZoom - zoom) >= WALLPAPER_ZOOM_MIN_DELTA
+                || (atEndpoint && Float.compare(mLastWallpaperZoom, zoom) != 0)) {
             mWallpaperManager.setWallpaperZoomOut(windowToken, zoom);
 
             mLastWallpaperZoom = zoom;
             mWallpaperWindowToken = windowToken;
         }
+        return true;
     }
 
     protected void onWallpaperWindowDetached() {
@@ -591,40 +645,75 @@ public class BaseDepthControllerImpl<
         cancelWallpaperZoomHandoff();
         mWallpaperWindowToken = null;
         mLastWallpaperZoom = -1f;
+        mLastWallpaperDepth = Float.NaN;
     }
 
     private void animateWallpaperZoomHandoff() {
         cancelWallpaperZoomHandoff();
 
-        float targetZoom = getWallpaperZoom();
+        float rawDepth = getCurrentRawWallpaperDepth();
+        float targetZoom = getWallpaperZoom(rawDepth);
         float startZoom = mLastWallpaperZoom < 0f ? targetZoom : mLastWallpaperZoom;
         if (Float.compare(startZoom, targetZoom) == 0) {
-            submitWallpaperZoom(targetZoom, /* force */ true);
+            if (submitWallpaperZoom(targetZoom, /* force */ true) && !mWallpaperZoomSuppressed) {
+                mLastWallpaperDepth = rawDepth;
+            }
             return;
         }
 
         ValueAnimator animator = ValueAnimator.ofFloat(startZoom, targetZoom);
+        mWallpaperZoomHandoffStart = startZoom;
         mWallpaperZoomHandoffTarget = targetZoom;
         mWallpaperZoomHandoffAnimator = animator;
         animator.setDuration(WALLPAPER_ZOOM_HANDOFF_DURATION_MS);
         animator.setInterpolator(Interpolators.EMPHASIZED_DECELERATE);
-        animator.addUpdateListener(animation -> submitWallpaperZoom(
-                (Float) animation.getAnimatedValue(), /* force */ false));
+        animator.addUpdateListener(animation -> {
+            if (mWallpaperZoomHandoffAnimator != animation) {
+                return;
+            }
+            float animatedZoom = (Float) animation.getAnimatedValue();
+            if (!mWallpaperZoomSuppressed) {
+                float liveRawDepth = getCurrentRawWallpaperDepth();
+                float liveTargetZoom = getWallpaperZoom(liveRawDepth);
+                if (!isBetweenCurrentAndHandoffTarget(liveTargetZoom, animatedZoom)) {
+                    cancelWallpaperZoomHandoff();
+                    if (submitWallpaperZoom(liveTargetZoom, /* force */ false)) {
+                        mLastWallpaperDepth = liveRawDepth;
+                    }
+                    return;
+                }
+            }
+            submitWallpaperZoom(animatedZoom, /* force */ false);
+        });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
                 if (mWallpaperZoomHandoffAnimator == animation) {
                     mWallpaperZoomHandoffAnimator = null;
+                    if (!mWallpaperZoomSuppressed) {
+                        applyWallpaperZoom(/* force */ false);
+                    }
                 }
             }
         });
         animator.start();
     }
 
+    private boolean isBetweenCurrentAndHandoffTarget(float targetZoom, float currentZoom) {
+        if (mWallpaperZoomHandoffTarget > mWallpaperZoomHandoffStart) {
+            return targetZoom > currentZoom && targetZoom <= mWallpaperZoomHandoffTarget;
+        }
+        if (mWallpaperZoomHandoffTarget < mWallpaperZoomHandoffStart) {
+            return targetZoom < currentZoom && targetZoom >= mWallpaperZoomHandoffTarget;
+        }
+        return false;
+    }
+
     private void cancelWallpaperZoomHandoff() {
         if (mWallpaperZoomHandoffAnimator != null) {
-            mWallpaperZoomHandoffAnimator.cancel();
+            ValueAnimator animator = mWallpaperZoomHandoffAnimator;
             mWallpaperZoomHandoffAnimator = null;
+            animator.cancel();
         }
     }
 

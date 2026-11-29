@@ -61,7 +61,6 @@ import static com.android.launcher3.taskbar.TaskbarStashController.TASKBAR_STASH
 import static com.android.launcher3.testing.shared.TestProtocol.WALLPAPER_OPEN_ANIMATION_FINISHED_MESSAGE;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE;
-import static com.android.launcher3.util.window.RefreshRateTracker.getSingleFrameMs;
 import static com.android.launcher3.views.FloatingIconView.SHAPE_PROGRESS_DURATION;
 import static com.android.quickstep.TaskViewUtils.findTaskViewToLaunch;
 import static com.android.quickstep.util.AnimUtils.clampToDuration;
@@ -777,6 +776,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         windowBounds.round(originalBounds);
         spring.addOnUpdateListener(new SpringAnimRunner(appTargets, originalBounds, originalBounds,
                 startRadius, endRadius, MODE_OPENING, applier) {
+            private int mLastScrimBlurRadius = -1;
+
             @Override
             public void onUpdate(RectF rect, float progress) {
                 if (cropToInset) {
@@ -812,8 +813,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             getCornerRadius(progress), getWindowAlpha(progress));
                 }
                 if (scrim != null && scrim.isValid()) {
-                    transaction.forSurface(scrim).setAlpha(scrimAlpha * progress)
-                            .setBackgroundBlurRadius(Math.round(mMaxBlurRadius * progress));
+                    SurfaceProperties scrimBuilder = transaction.forSurface(scrim)
+                            .setAlpha(scrimAlpha * progress);
+                    int blurRadius = Math.round(mMaxBlurRadius * progress);
+                    if (Math.abs(blurRadius - mLastScrimBlurRadius) >= MIN_BLUR_RADIUS_DELTA_PX
+                            || blurRadius == 0 || blurRadius >= mMaxBlurRadius) {
+                        scrimBuilder.setBackgroundBlurRadius(blurRadius);
+                        mLastScrimBlurRadius = blurRadius;
+                    }
                 }
             }
         });
@@ -867,7 +874,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 .setDuration(NothingAppAnimation.LAUNCH_DURATION_MS));
         if (launcherClosing && !translucent) {
             Pair<AnimatorSet, Runnable> content = getLauncherContentAnimator(true,
-                    getSingleFrameMs(mLauncher), false, scrim != null);
+                    0, false, scrim != null);
             animation.play(content.first);
             if (mLauncher.isInState(ALL_APPS) || mLauncher.isInState(OVERVIEW)) {
                 animation.play(getBackgroundAnimator(scrim != null));
@@ -1803,7 +1810,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         state.setDuration(CosAppAnimation.LAUNCH_DURATION);
         state.setInterpolator(CosAppAnimation.OPEN);
         AnimatorSet result = new AnimatorSet();
-        result.playTogether(state, depth.animateAppWallpaperDepth(depth.stateDepth.getValue(),
+        result.playTogether(state, depth.animateAppWallpaperDepth(
+                depth.getCurrentWallpaperDepth(depth.stateDepth.getValue()),
                 BACKGROUND_APP.getDepth(mLauncher), CosAppAnimation.WALLPAPER_OPEN_DURATION,
                 CosAppAnimation.WALLPAPER_OPEN));
         boolean contentBlur = !scrimHandlesBlur && isAppLaunchBlurEnabled()
@@ -1935,6 +1943,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
     public void interruptNothingLaunch() {
         if (mCosAppAnimations) return;
+        if (mNothingWorkspaceAnimation != null) {
+            mNothingWorkspaceAnimation.detachCurrentAnimation();
+        }
         RectFSpringAnim spring = mActiveNothingLaunch;
         AnimatorSet animation = mActiveNothingLaunchAnimation;
         if (spring != null) spring.interrupt();
@@ -1955,10 +1966,24 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     }
 
     public void finishNothingAnimations() {
+        if (mNothingWorkspaceAnimation != null) {
+            mNothingWorkspaceAnimation.detachCurrentAnimation();
+        }
         AnimatorSet animation = mActiveNothingLaunchAnimation;
         if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
         if (animation != null) animation.cancel();
         if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.reset();
+        mNothingDrawerAlpha = Float.NaN;
+    }
+
+    public void finishNothingAnimationsOnStop() {
+        if (mNothingWorkspaceAnimation != null) {
+            mNothingWorkspaceAnimation.detachCurrentAnimation();
+        }
+        AnimatorSet animation = mActiveNothingLaunchAnimation;
+        if (mActiveNothingLaunch != null) mActiveNothingLaunch.cancel();
+        if (animation != null) animation.cancel();
+        if (mNothingWorkspaceAnimation != null) mNothingWorkspaceAnimation.onActivityStopped();
         mNothingDrawerAlpha = Float.NaN;
     }
 
@@ -2688,10 +2713,12 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             } else {
                 anim.play(mCosAppAnimations
                         ? new CosWorkspaceRevealAnim(mLauncher, rectFSpringAnim,
-                                rectFSpringAnim.getTargetRect(), !fromPredictiveBack, true)
+                                rectFSpringAnim.getTargetRect(), !fromPredictiveBack, true,
+                                fromPredictiveBack)
                                 .getAnimators()
                         : getNothingWorkspaceAnimation().createRevealAnimation(rectFSpringAnim,
-                                rectFSpringAnim.getTargetRect(), !fromPredictiveBack, true));
+                                rectFSpringAnim.getTargetRect(), !fromPredictiveBack, true,
+                                fromPredictiveBack));
 
                 // We play StaggeredWorkspaceAnim as a part of the closing window animation.
                 playWorkspaceReveal = false;
@@ -2770,11 +2797,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 });
             } else if (playWorkspaceReveal) {
                 anim.play(mCosAppAnimations
-                        ? new CosWorkspaceRevealAnim(mLauncher, null, null, true, true)
+                        ? new CosWorkspaceRevealAnim(mLauncher, null, null, !fromPredictiveBack,
+                                true, fromPredictiveBack)
                                 .getAnimators()
                         : getNothingWorkspaceAnimation().createRevealAnimation(
                                 rectFSpringAnim, rectFSpringAnim == null ? null
-                                        : rectFSpringAnim.getTargetRect(), true, true));
+                                        : rectFSpringAnim.getTargetRect(), !fromPredictiveBack,
+                                true, fromPredictiveBack));
             }
         }
 
@@ -2932,6 +2961,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             final boolean skipFirstFrame;
             RectFSpringAnim windowSpring = null;
             if (!mCosAppAnimations && !launchingFromRecents) {
+                if (mNothingWorkspaceAnimation != null) {
+                    mNothingWorkspaceAnimation.detachCurrentAnimation();
+                }
                 if (mNothingSpring != null) mNothingSpring.interrupt();
                 if (mNothingAnimation != null) mNothingAnimation.cancel();
                 windowSpring = composeNothingLaunchAnimator(anim, mV, appTargets,

@@ -185,7 +185,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mCos = config instanceof CosSpringConfig;
         mNothing = config instanceof NothingSpringConfig;
         mQsb = config instanceof QsbSpringConfig;
-        mFrameUpdate = mCos ? this::dispatchFrameUpdate : null;
+        mFrameUpdate = (mCos || mNothing) ? this::dispatchFrameUpdate : null;
 
         mCurrentY = getTrackedYFromRect(mStartRect);
     }
@@ -245,6 +245,11 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         if (mEnding || mEndNotified) return;
         mInterrupted = true;
         mEnding = true;
+        if (mUpdatePending) {
+            mChoreographer.removeCallbacks(Choreographer.CALLBACK_INSETS_ANIMATION,
+                    mFrameUpdate, null);
+            mUpdatePending = false;
+        }
         for (Animator.AnimatorListener listener : mAnimatorListeners) {
             listener.onAnimationCancel(null);
         }
@@ -379,10 +384,12 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         float stiffnessScale = mNothing && ValueAnimator.areAnimatorsEnabled()
                 ? 1f / ValueAnimator.getDurationScale() : 1f;
 
+        if (mCos || mNothing) {
+            mChoreographer = Choreographer.getInstance();
+        }
         if (mCos) {
             if ((endX - startX) * xVelocityPxPerS < 0) xVelocityPxPerS *= 0.25f;
             if ((endY - startY) * yVelocityPxPerS < 0) yVelocityPxPerS = 0f;
-            mChoreographer = Choreographer.getInstance();
             mCosStartTime = 0;
             mCosFadeProgress = 0f;
             mCosDurationScale = ValueAnimator.getDurationScale();
@@ -516,7 +523,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
             return;
         }
 
-        if (mCos && !mEnding) {
+        if ((mCos || mNothing) && !mEnding) {
             if (!mUpdatePending) {
                 mUpdatePending = true;
                 mChoreographer.postCallback(Choreographer.CALLBACK_INSETS_ANIMATION,
