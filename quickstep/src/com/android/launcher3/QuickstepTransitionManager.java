@@ -135,6 +135,7 @@ import com.android.launcher3.anim.AnimatorListeners;
 import com.android.launcher3.compat.AccessibilityManagerCompat;
 import com.android.launcher3.desktop.DesktopAppLaunchTransition.AppLaunchType;
 import com.android.launcher3.dragndrop.DragLayer;
+import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.remoteanimations.AnimOpenProperties;
 import com.android.launcher3.remoteanimations.ContainerAnimationRunner;
@@ -164,6 +165,7 @@ import com.android.quickstep.util.AlreadyStartedBackAnimState;
 import com.android.quickstep.util.AnimatorBackState;
 import com.android.quickstep.util.BackAnimState;
 import com.android.quickstep.util.CrossDisplayMoveTransition;
+import com.android.quickstep.util.FolderCoverCloseAnimation;
 import com.android.quickstep.util.MultiValueUpdateListener;
 import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.NothingTransitionState;
@@ -2193,6 +2195,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         RectF targetRect = new RectF();
         final boolean isQsbTarget = launcherView != null && mLauncher.getHotseat() != null
                 && mLauncher.getHotseat().isQsbView(launcherView);
+        boolean animateToLauncherView = launcherView != null
+                && !RemoveAnimationSettingsTracker.INSTANCE.get(mLauncher)
+                        .isRemoveAnimationEnabled();
+        FolderCoverCloseAnimation cover = islandTarget == null && animateToLauncherView
+                ? FolderCoverCloseAnimation.from(mLauncher, launcherView) : null;
 
         RemoteAnimationTarget runningTaskTarget = null;
         boolean isTransluscent = false;
@@ -2207,6 +2214,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // Get floating view and target rect.
         if (islandTarget != null) {
             targetRect.set(islandTarget);
+        } else if (cover != null) {
+            targetRect.set(cover.bounds());
         } else if (launcherView instanceof LauncherAppWidgetHostView) {
             Size windowSize = new Size(mDeviceProfile.getDeviceProperties().getWidthPx(),
                     mDeviceProfile.getDeviceProperties().getHeightPx());
@@ -2216,8 +2225,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             floatingWidget = FloatingWidgetView.getFloatingWidgetView(mLauncher,
                     (LauncherAppWidgetHostView) launcherView, targetRect, windowSize,
                     getWindowCornerRadius(mLauncher), isTransluscent, fallbackBackgroundColor);
-        } else if (launcherView != null && !RemoveAnimationSettingsTracker.INSTANCE.get(
-                mLauncher).isRemoveAnimationEnabled()) {
+        } else if (animateToLauncherView) {
             floatingIconView = getFloatingIconView(mLauncher, launcherView, null,
                     mLauncher.getTaskbarInteractor() == null
                             ? null
@@ -2229,7 +2237,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         final boolean useNothingSpring = isQsbTarget || !mCosAppAnimations;
         final boolean useCosSpring = mCosAppAnimations && !isQsbTarget
-                && (floatingIconView != null || islandTarget != null)
+                && (floatingIconView != null || islandTarget != null || cover != null)
                 && !isTransluscent;
         RectFSpringAnim anim = new RectFSpringAnim(isQsbTarget
                 ? new RectFSpringAnim.QsbSpringConfig(mLauncher, mDeviceProfile,
@@ -2395,7 +2403,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             super.onUpdate(currentRectF, progress);
                         }
                     });
-        } else if (islandTarget != null) {
+        } else if (islandTarget != null || cover != null) {
             anim.addOnUpdateListener(new SpringAnimRunner(targets, targetRect,
                     closingWindowStartRectF, mLauncher, startWindowCornerRadius) {
                 @Override
@@ -2405,13 +2413,17 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 @Override
                 protected float getWindowAlpha(float progress) {
-                    return LunarisBarAnimation.getWindowAlpha(progress);
+                    return cover != null ? cover.getWindowAlpha(progress)
+                            : LunarisBarAnimation.getWindowAlpha(progress);
                 }
 
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
-                    setWindowCornerRadius(LunarisBarAnimation.getCornerRadius(
-                            startWindowCornerRadius, islandTarget.height() / 2f, progress));
+                    if (anim.isWindowDetached()) return;
+                    setWindowCornerRadius(cover != null
+                            ? cover.getWindowCornerRadius(startWindowCornerRadius, progress)
+                            : LunarisBarAnimation.getCornerRadius(
+                                    startWindowCornerRadius, islandTarget.height() / 2f, progress));
                     super.onUpdate(currentRectF, progress);
                 }
             });
@@ -2645,6 +2657,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
         View launcherView = findLauncherView(appTargets);
         if (mCosAppAnimations && islandTarget == null && launcherView != null
+                && FolderIcon.getAppCloseCover(launcherView) == null
                 && launcherView.getTag() instanceof ItemInfo info
                 && info.shouldUseBackgroundAnimation()) {
             // Try to create a return animation

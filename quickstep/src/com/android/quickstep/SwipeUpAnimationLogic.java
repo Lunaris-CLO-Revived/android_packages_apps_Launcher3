@@ -211,6 +211,11 @@ public abstract class SwipeUpAnimationLogic implements
             return false;
         }
 
+        /** Whether the window should be cropped to the target aspect ratio during the animation. */
+        public boolean shouldCropWindowToTarget() {
+            return isWidget();
+        }
+
         public boolean shouldUseCosCloseAnimation() {
             return false;
         }
@@ -526,7 +531,7 @@ public abstract class SwipeUpAnimationLogic implements
             float endRadius = factory.getEndRadius(cropRectF);
             mEndRadius = factory.isQsb()
                     ? endRadius
-                    : (mNothingAnimation && !factory.isWidget()
+                    : (mNothingAnimation && !factory.shouldCropWindowToTarget()
                             ? endRadius * spring.getTargetRect().width() / Math.max(1f, cropRectF.width())
                             : endRadius);
 
@@ -573,7 +578,7 @@ public abstract class SwipeUpAnimationLogic implements
                         mAnimationFactory.update(currentRect, progress,
                                 mMatrix.mapRadius(cornerRadius), 0);
                     }
-                } else if (mAnimationFactory.isWidget()) {
+                } else if (mAnimationFactory.shouldCropWindowToTarget()) {
                     RectF cropRectF = new RectF();
                     float scale;
                     if (mCropRectF.height() > mCropRectF.width()) {
@@ -598,7 +603,10 @@ public abstract class SwipeUpAnimationLogic implements
                                 mWindowCurrentRect.top);
                     }
                     cropRectF.round(mCropRect);
-
+                    if (mAnimationFactory.isWidget()) {
+                        mAnimationFactory.update(currentRect, progress,
+                                mMatrix.mapRadius(cornerRadius), 0);
+                    }
                     float windowRadius = mAnimationFactory.getWindowCornerRadius(progress);
                     if (mAnimationFactory.isWidget() && windowRadius >= 0f) {
                         // The corner radius in the window is scaled by the matrix. So the radius
