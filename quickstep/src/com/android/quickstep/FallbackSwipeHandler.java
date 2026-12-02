@@ -82,7 +82,6 @@ import com.android.quickstep.views.TaskView;
 import com.android.systemui.shared.recents.model.Task;
 import com.android.systemui.shared.recents.model.Task.TaskKey;
 import com.android.systemui.shared.system.InputConsumerController;
-import com.android.systemui.shared.system.QuickStepContract;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -200,7 +199,8 @@ public class FallbackSwipeHandler extends
         if (appCanEnterPip) {
             return new FallbackPipToHomeAnimationFactory();
         }
-        RectF islandTarget = !mRunningOverHome && !mIsSwipeForSplit && !mIsSwipingPipToHome
+        RectF islandTarget = !mRunningOverHome && !mHandOffAnimationToHome
+                && !mIsSwipeForSplit && !mIsSwipingPipToHome
                 && targetTaskView == null && mRemoteTargetHandles.length == 1
                 && getOrientationHandler() == RecentsPagedOrientationHandler.PORTRAIT
                 ? LunarisBarAnimation.getTarget(mContext,
@@ -337,6 +337,7 @@ public class FallbackSwipeHandler extends
 
         private final RectF mTargetRect = new RectF();
         @Nullable private final RectF mIslandTarget;
+        private final float mIslandStartRadius;
         private SurfaceControl mSurfaceControl;
 
         private boolean mAnimationFinished;
@@ -351,6 +352,8 @@ public class FallbackSwipeHandler extends
             mDuration = duration;
             mTargetTaskView = targetTaskView;
             mIslandTarget = islandTarget;
+            mIslandStartRadius = islandTarget == null ? 0f
+                    : mRemoteTargetHandles[0].getTaskViewSimulator().getScaledCornerRadius();
             if (islandTarget != null) {
                 mTargetRect.set(islandTarget);
             }
@@ -408,8 +411,7 @@ public class FallbackSwipeHandler extends
         protected float getWindowCornerRadius(float progress) {
             return mIslandTarget != null
                     ? LunarisBarAnimation.getCornerRadius(
-                            QuickStepContract.getWindowCornerRadius(mContext),
-                            mIslandTarget.height() / 2f, progress)
+                            mIslandStartRadius, mIslandTarget.height() / 2f, progress)
                     : super.getWindowCornerRadius(progress);
         }
 
