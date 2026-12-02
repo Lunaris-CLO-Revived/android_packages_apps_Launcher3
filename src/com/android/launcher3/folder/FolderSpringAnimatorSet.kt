@@ -35,6 +35,7 @@ import com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM
 import com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY
 import com.android.launcher3.LauncherAnimUtils.getScaleProperty
 import com.android.launcher3.R
+import com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY
 import com.android.launcher3.Utilities.isDarkTheme
 import com.android.launcher3.anim.SpringAnimationBuilder
 import com.android.launcher3.apppairs.AppPairIcon
@@ -262,11 +263,11 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 // Set up the Folder background.
                 val isOpening = animationData.isOpening
                 val initialColor = folderIcon.previewBackgroundColor
-                val finalColor = Themes.getAttrColor(context, R.attr.folderBackgroundColor)
+                val finalColor = folder.expandedBackgroundColor
                 folderBackground.mutate()
                 folderBackground.setColor(if (isOpening) initialColor else finalColor)
                 // TODO: convert to spring animation?
-                animatorSet.play(
+                val backgroundAnimator =
                     ObjectAnimator.ofArgb(
                             folderBackground,
                             "color",
@@ -274,7 +275,8 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                             if (isOpening) finalColor else initialColor,
                         )
                         .apply { duration = animationData.defaultDuration.toLong() }
-                )
+                folder.animateBlurWith(backgroundAnimator, isOpening)
+                animatorSet.play(backgroundAnimator)
 
                 val footerAlphaDuration: Int
                 var footerStartDelay = 0
