@@ -651,12 +651,17 @@ public class LoaderTask implements Runnable {
             UserIconInfo iconInfo = cachedUserInfo.getIconInfo();
             UserHandle user = iconInfo.user;
 
-            // Query for the set of apps
-            final List<LauncherActivityInfo> apps = mLauncherApps.getActivityList(null, user);
-            // Fail if we don't have any apps
-            // TODO: Fix this. Only fail for the current user.
+            List<LauncherActivityInfo> apps = null;
+            try {
+                apps = mLauncherApps.getActivityList(null, user);
+            } catch (SecurityException e) {
+                Log.e(TAG, "Failed to get launcher activity list for user " + user, e);
+            }
             if (apps == null || apps.isEmpty()) {
-                return allActivityList;
+                if (user.equals(Process.myUserHandle())) {
+                    return allActivityList;
+                }
+                continue;
             }
             boolean quietMode = cachedUserInfo.isQuietModeEnabled();
 
@@ -753,22 +758,13 @@ public class LoaderTask implements Runnable {
                 logASplit("getAppInfoIconRequestInfo:"
                             + " matching archived info found, loading icon blob into icon request."
                             + " Component=" + appInfo.getTargetComponent());
-                IconRequestInfo<AppInfo> iconRequestInfo = new IconRequestInfo<>(
+                return new IconRequestInfo<>(
                         appInfo,
                         activityInfo,
                         workspaceIconRequest.get().iconBlob,
                         workspaceIconRequest.get().isBlobFullBleed,
                         DEFAULT_LOOKUP_FLAG.withUseLowRes(false)
                 );
-                if (!iconRequestInfo.loadIconFromDbBlob(mContext)) {
-                    Log.d(TAG, "AppInfo Icon failed to load from blob, using cache.");
-                    mIconCache.getTitleAndIcon(
-                            appInfo,
-                            iconRequestInfo.launcherActivityInfo,
-                            DEFAULT_LOOKUP_FLAG
-                    );
-                }
-                return iconRequestInfo;
             } else {
                 Log.d(TAG, "App not archived or workspace info not found"
                         + ", creating IconRequestInfo without icon blob."
