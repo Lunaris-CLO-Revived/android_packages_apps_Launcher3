@@ -16,11 +16,13 @@
 package com.android.quickstep;
 
 import static com.android.app.animation.Interpolators.ACCELERATE_2;
+import static com.android.app.animation.Interpolators.DECELERATE;
 import static com.android.app.animation.Interpolators.INSTANT;
 import static com.android.app.animation.Interpolators.LINEAR;
 import static com.android.launcher3.LauncherAnimUtils.SCRIM_COLORS;
 import static com.android.launcher3.MotionEventsUtils.isTrackpadMultiFingerSwipe;
 import static com.android.launcher3.desktop.DesktopStateProvider.getDesktopState;
+import static com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE;
 import static com.android.quickstep.AbsSwipeUpHandler.RECENTS_ATTACH_DURATION;
 import static com.android.quickstep.GestureState.GestureEndTarget.HOME;
 import static com.android.quickstep.GestureState.GestureEndTarget.LAST_TASK;
@@ -50,6 +52,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.R;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.statehandlers.DesktopVisibilityController;
@@ -61,11 +64,15 @@ import com.android.launcher3.taskbar.TaskbarUiStateMonitor;
 import com.android.launcher3.util.ImmediateAnimator;
 import com.android.launcher3.util.ThreadedAnimator;
 import com.android.launcher3.util.WindowBounds;
+import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.ScrimColors;
 import com.android.launcher3.views.ScrimColorsEvaluator;
 import com.android.launcher3.views.ScrimView;
+import com.android.quickstep.fallback.RecentsDepthController;
+import com.android.quickstep.fallback.RecentsState;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.AnimatorControllerWithResistance;
+import com.android.quickstep.util.BaseDepthController;
 import com.android.quickstep.util.ContextInitListener;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
@@ -100,6 +107,9 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
 
     @Nullable
     public abstract CONTAINER_TYPE getCreatedContainer();
+
+    @Nullable
+    public abstract BaseDepthController getDepthController();
 
     @Nullable
     protected Runnable mOnInitBackgroundStateUICallback = null;
@@ -314,12 +324,36 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
             ScrimView scrimView = container.getScrimView();
             ObjectAnimator animScrim = ObjectAnimator.ofObject(scrimView, SCRIM_COLORS,
                     ScrimColorsEvaluator.INSTANCE, getOverviewScrimColorForState(container, state));
-            animScrim.setDuration(duration);
-            animScrim.setInterpolator(
-                    recentsView == null || !recentsView.isKeyboardTaskFocusPending()
-                            ? LINEAR : INSTANT);
 
-            return new ImmediateAnimator(animScrim);
+            AnimatorSet animatorSet = new AnimatorSet();
+            BaseDepthController depthController = getDepthController();
+            Float targetDepth = null;
+            if (depthController != null) {
+                if (state instanceof LauncherState
+                        && container.asContext() instanceof ActivityContext) {
+                    targetDepth = ((LauncherState) state).getDepth(
+                            (Context & ActivityContext) container.asContext());
+                } else if (depthController instanceof RecentsDepthController
+                        && state instanceof RecentsState) {
+                    targetDepth = ((RecentsDepthController) depthController)
+                            .getDepth((RecentsState) state);
+                }
+            }
+
+            if (targetDepth != null) {
+                ObjectAnimator animDepth = ObjectAnimator.ofFloat(
+                        depthController.getStateDepth(), MULTI_PROPERTY_VALUE, targetDepth);
+                animatorSet.playTogether(animScrim, animDepth);
+            } else {
+                animatorSet.play(animScrim);
+            }
+
+            animatorSet.setDuration(duration);
+            animatorSet.setInterpolator(
+                    recentsView == null || !recentsView.isKeyboardTaskFocusPending()
+                            ? DECELERATE : INSTANT);
+
+            return new ImmediateAnimator(animatorSet);
         }
         return null;
     }
