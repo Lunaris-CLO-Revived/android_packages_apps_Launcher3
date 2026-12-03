@@ -1447,8 +1447,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     protected void onPageBeginTransition() {
-        mLauncher.onPageBeginTransition();
-
         // Widget resize frame doesn't receive events to close when talkback is enabled. For that
         // case, close it here.
         // Open folders are already animated closed on first touch outside. If page is swiped after,
@@ -1581,7 +1579,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
     }
 
-    private void resetPageTransition() {
+    public void resetPageTransition() {
         mPageTransition.reset();
         if (isSpringScrolling()) {
             setCurrentPage(getNextPage());
