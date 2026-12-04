@@ -39,6 +39,7 @@ import com.android.launcher3.util.PendingRequestArgs
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 import com.android.launcher3.widget.WidgetManagerHelper
+import com.android.launcher3.widget.WidgetStackEditDialog
 import com.android.launcher3.widget.WidgetStackView
 
 /**
@@ -100,6 +101,8 @@ class PopupControllerForExtraHomeScreenItems<T>(
                 is FolderIcon -> AppWidgetResizeFrame.showForFolder(view, cellLayout)
 
                 is LauncherAppWidgetHostView -> AppWidgetResizeFrame.showForWidget(view, cellLayout)
+
+                is WidgetStackView -> AppWidgetResizeFrame.showForWidgetStack(view, cellLayout)
             }
         }
     }
@@ -145,6 +148,20 @@ class PopupControllerForExtraHomeScreenItems<T>(
                     } else if (itemInfo is LauncherAppWidgetInfo) {
                         launcher.startWidgetStackPicker(itemInfo, null)
                     }
+                }
+            }
+        }
+
+        // 1b. "Edit stack" for managing order/widgets (One UI style)
+        if (itemView is WidgetStackView) {
+            addShortcutRow(
+                popup = popup,
+                iconResId = R.drawable.ic_edit,
+                labelResId = R.string.edit_widget_stack,
+            ) {
+                AbstractFloatingView.closeAllOpenViews(activityContext)
+                if (launcher != null) {
+                    WidgetStackEditDialog.show(launcher, itemView)
                 }
             }
         }
