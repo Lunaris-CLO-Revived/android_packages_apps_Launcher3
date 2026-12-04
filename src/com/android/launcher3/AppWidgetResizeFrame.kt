@@ -184,10 +184,15 @@ private class WidgetStackResizeTarget(
     val stackView: WidgetStackView,
     bounds: WidgetStackView.StackResizeBounds,
     private val updateFrameAppearance: () -> Unit,
+    private val onBoundsChanged: () -> Unit,
 ) : ResizeTarget {
-    private val layoutListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-        updateFrameAppearance()
-    }
+    private val layoutListener =
+        OnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            updateFrameAppearance()
+            if (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom) {
+                onBoundsChanged()
+            }
+        }
 
     override val view: View = stackView
     override val itemInfo: ItemInfo = stackView.tag as WidgetStackInfo
@@ -195,7 +200,8 @@ private class WidgetStackResizeTarget(
     override val minSpanY: Int = bounds.minSpanY
     override val maxSpanX: Int = bounds.maxSpanX
     override val maxSpanY: Int = bounds.maxSpanY
-    override val visualScale: Float = 1f
+    override val visualScale: Float
+        get() = stackView.getScaleToFit()
     override val canResizeFromLeft: Boolean = bounds.canResizeHorizontal
     override val canResizeFromTop: Boolean = bounds.canResizeVertical
 
@@ -415,6 +421,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var xDown = 0
     private var yDown = 0
     private var ignoreCurrentTouchSequence = false
+    private var isResizing = false
 
     init {
         launcher.dragController.addDragSessionListener(this)
@@ -747,6 +754,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 stackView = stackView,
                 bounds = bounds,
                 updateFrameAppearance = { setCornerRadiusFromStack() },
+                onBoundsChanged = {
+                    if (!isResizing && mIsOpen) {
+                        post {
+                            if (!isResizing && mIsOpen) {
+                                snapToTarget(false)
+                            }
+                        }
+                    }
+                },
             )
         setupForTarget(target, cellLayout, dragLayer)
         if (!bounds.canResizeHorizontal) {
@@ -843,6 +859,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         val anyBordersActive =
             isLeftBorderActive || isRightBorderActive || isTopBorderActive || isBottomBorderActive
 
+        isResizing = anyBordersActive
         if (anyBordersActive) {
             dragHandles.left.alpha = if (isLeftBorderActive) VISIBLE_ALPHA else DIMMED_ALPHA
             dragHandles.right.alpha = if (isRightBorderActive) VISIBLE_ALPHA else DIMMED_ALPHA
@@ -1067,6 +1084,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private fun onTouchUp() {
+        isResizing = false
         val dp = launcher.deviceProfile
         val xThreshold = cellLayout.cellWidth + dp.workspaceProfile.cellLayoutBorderSpacePx.x
         val yThreshold = cellLayout.cellHeight + dp.workspaceProfile.cellLayoutBorderSpacePx.y
@@ -1076,7 +1094,19 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         deltaX = 0
         deltaY = 0
 
-        post { snapToTarget(true) }
+        if (resizeTarget.view.isLayoutRequested) {
+            resizeTarget.view.post {
+                if (mIsOpen && !isResizing) {
+                    snapToTarget(true)
+                }
+            }
+        } else {
+            post {
+                if (mIsOpen && !isResizing) {
+                    snapToTarget(true)
+                }
+            }
+        }
     }
 
     /**
@@ -1300,6 +1330,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // Mark the frame as closed before removing it from drag layer so drag layer knows not
             // to asynchronously call `close()` again (which happens with `AbstractFloatingView`s
             // that get removed without being closed).
+            isResizing = false
             mIsOpen = false
             dragLayer.removeView(this)
             launcher.dragController.removeDragSessionListener(this)
