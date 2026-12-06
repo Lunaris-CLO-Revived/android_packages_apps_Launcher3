@@ -295,6 +295,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
 
     override fun bindWorkspaceComponentsRemoved(matcher: Predicate<ItemInfo?>) {
         if (useModelRepositoryBinding()) return
+        com.android.launcher3.views.UninstallDissolveView.playForRemovedItems(launcher, matcher)
         launcher.workspace.batchEditor.onItemsRemoved { matcher.test(it) }
         bindWorkspaceItemsRemoved(matcher)
     }
