@@ -941,7 +941,8 @@ public class DeviceProfile {
                 int sideSpacing = isQsbInline
                         ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2
                         : (mDeviceProperties.getAvailableWidthPx()
-                                - (getHotseatQsbWidth() + iconExtraSpacePx)) / 2;
+                                - (getHotseatQsbWidth() + iconExtraSpacePx
+                                        + mHotseatProfile.getExtraWidthPx())) / 2;
                 if (isRtl) {
                     hotseatBarPadding.left = sideSpacing + mDeviceProperties.getInsets().left;
                     hotseatBarPadding.right = sideSpacing + getAdditionalQsbSpace()
@@ -959,7 +960,8 @@ public class DeviceProfile {
             int sideSpacing = isQsbInline
                     ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2
                     : (mDeviceProperties.getAvailableWidthPx()
-                            - (getHotseatQsbWidth() + iconExtraSpacePx)) / 2;
+                            - (getHotseatQsbWidth() + iconExtraSpacePx
+                                    + mHotseatProfile.getExtraWidthPx())) / 2;
             if (isRtl) {
                 hotseatBarPadding.set(sideSpacing + mDeviceProperties.getInsets().left,
                         0,
@@ -1428,6 +1430,8 @@ public class DeviceProfile {
         writer.println(
                 prefix + pxToDpStr("mHotseatWidthPx", mHotseatProfile.getWidthPx())
         );
+        writer.println(prefix + pxToDpStr("mHotseatExtraWidthPx",
+                mHotseatProfile.getExtraWidthPx()));
         writer.println(prefix + pxToDpStr("hotseatCellHeightPx",
                 mHotseatProfile.getCellHeightPx()));
         writer.println(prefix + pxToDpStr("hotseatBarBottomSpacePx",

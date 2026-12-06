@@ -18,6 +18,8 @@ package com.android.launcher3;
 
 import static com.android.launcher3.LauncherPrefs.ALLAPPS_ICON_CUSTOMIZATION;
 import static com.android.launcher3.LauncherPrefs.DB_FILE;
+import static com.android.launcher3.LauncherPrefs.DOCK_CUSTOM_ICON_COUNT;
+import static com.android.launcher3.LauncherPrefs.DOCK_ICON_COUNT;
 import static com.android.launcher3.LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE;
 import static com.android.launcher3.LauncherPrefs.FIXED_LANDSCAPE_MODE;
 import static com.android.launcher3.LauncherPrefs.FONT_SIZE;
@@ -115,6 +117,9 @@ public class InvariantDeviceProfile {
     public static final int TYPE_TABLET = 2;
     public static final int TYPE_DESKTOP = 3;
 
+    public static final int MIN_CUSTOM_DOCK_ICONS = 2;
+    public static final int MAX_CUSTOM_DOCK_ICONS = 7;
+
     private static final float ICON_SIZE_DEFINED_IN_APP_DP = 48;
 
     // Constants that affects the interpolation curve between statically defined device profile
@@ -187,6 +192,10 @@ public class InvariantDeviceProfile {
      * sizes that share the same DB.
      */
     public int numDatabaseHotseatIcons;
+
+    public int numGridHotseatIcons;
+
+    public boolean isCustomDockIconCount;
 
     public float[] hotseatBarBottomSpace;
     public float[] hotseatQsbSpace;
@@ -466,7 +475,8 @@ public class InvariantDeviceProfile {
         numShownHotseatIcons = closestProfile.numHotseatIcons;
         numDatabaseHotseatIcons = deviceType == TYPE_MULTI_DISPLAY || deviceType == TYPE_DESKTOP
                 ? closestProfile.numDatabaseHotseatIcons : closestProfile.numHotseatIcons;
-
+        numGridHotseatIcons = numDatabaseHotseatIcons;
+        applyCustomDockIconCount(closestProfile);
         hotseatBarBottomSpace = displayOption.hotseatBarBottomSpace;
         hotseatQsbSpace = displayOption.hotseatQsbSpace;
 
@@ -546,6 +556,24 @@ public class InvariantDeviceProfile {
                             numMinShownHotseatIconsForTablet
                     )
                 );
+    }
+
+    private void applyCustomDockIconCount(GridOption grid) {
+        isCustomDockIconCount = false;
+        if (deviceType != TYPE_PHONE) {
+            return;
+        }
+        numDatabaseHotseatIcons = Math.max(numDatabaseHotseatIcons, MAX_CUSTOM_DOCK_ICONS);
+        if (grid.mIsFixedLandscape || !mPrefs.get(DOCK_CUSTOM_ICON_COUNT)) {
+            return;
+        }
+        int count = mPrefs.get(DOCK_ICON_COUNT);
+        if (count <= 0) {
+            return;
+        }
+        numShownHotseatIcons = Utilities.boundToRange(
+                count, MIN_CUSTOM_DOCK_ICONS, MAX_CUSTOM_DOCK_ICONS);
+        isCustomDockIconCount = true;
     }
 
     DeviceProfile.Builder newDPBuilder(LauncherDisplayInfo info) {

@@ -32,6 +32,7 @@ data class HotseatWithBorderAndSpace(
     var columnSpan: Int,
     var qsbWidth: Int,
     var borderSpace: Int,
+    var extraWidthPx: Int = 0,
 )
 
 data class HotseatProfile(
@@ -58,6 +59,7 @@ data class HotseatProfile(
     val qsbWidth: Int, // only used when isQsbInline
     val borderSpace: Int,
     val isQsbInline: Boolean,
+    val extraWidthPx: Int = 0,
 ) {
 
     fun recalculateHotseatWidthAndBorderSpace(
@@ -105,6 +107,7 @@ data class HotseatProfile(
             columnSpan = hotseatWithBorderAndSpace.columnSpan,
             qsbWidth = hotseatWithBorderAndSpace.qsbWidth,
             borderSpace = hotseatWithBorderAndSpace.borderSpace,
+            extraWidthPx = hotseatWithBorderAndSpace.extraWidthPx,
         )
     }
 
@@ -224,12 +227,34 @@ data class HotseatProfile(
 
             // Spaces should be correct when the nav buttons are not inline
             if (!hotseatProfileInitialValues.areNavButtonsInline) {
+                var hotseatExtraWidthPx = 0
+                if (
+                    inv.isCustomDockIconCount &&
+                        !hotseatProfileInitialValues.isQsbInline &&
+                        !deviceProperties.isTwoPanels &&
+                        borderAndSpace.borderSpace < hotseatProfileInitialValues.minIconSpacePx
+                ) {
+                    val minIconSpacePx = hotseatProfileInitialValues.minIconSpacePx
+                    val requiredWidthPx =
+                        workspaceProfile.iconSizePx * numShownHotseatIcons +
+                            minIconSpacePx * (numShownHotseatIcons - 1)
+                    val maxWidthPx =
+                        deviceProperties.availableWidthPx - 2 * workspaceProfile.edgeMarginPx
+                    val widthPx = minOf(requiredWidthPx, maxWidthPx)
+                    if (widthPx > borderAndSpace.widthPx) {
+                        hotseatExtraWidthPx = widthPx - borderAndSpace.widthPx
+                        borderAndSpace.widthPx = widthPx
+                        borderAndSpace.borderSpace =
+                            maxOf(0, calculateHotseatBorderSpace(widthPx, 0))
+                    }
+                }
                 return HotseatWithBorderAndSpace(
                     widthPx = borderAndSpace.widthPx,
                     numShownIcons = numShownHotseatIcons,
                     columnSpan = borderAndSpace.columnSpan,
                     qsbWidth = hotseatQsbWidth,
                     borderSpace = borderAndSpace.borderSpace,
+                    extraWidthPx = hotseatExtraWidthPx,
                 )
             }
 
@@ -424,6 +449,7 @@ data class HotseatProfile(
                 qsbWidth = hotseatWithBorderAndSpace.qsbWidth,
                 borderSpace = hotseatWithBorderAndSpace.borderSpace,
                 isQsbInline = hotseatProfileInitialValues.isQsbInline,
+                extraWidthPx = hotseatWithBorderAndSpace.extraWidthPx,
             )
         }
     }
