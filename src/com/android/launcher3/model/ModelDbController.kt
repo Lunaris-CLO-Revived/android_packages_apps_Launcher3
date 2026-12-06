@@ -402,7 +402,7 @@ internal constructor(
                 .appendQueryParameter("version", "1")
                 .appendQueryParameter("gridWidth", grid.numColumns.toString())
                 .appendQueryParameter("gridHeight", grid.numRows.toString())
-                .appendQueryParameter("hotseatSize", grid.numDatabaseHotseatIcons.toString())
+                .appendQueryParameter("hotseatSize", grid.numGridHotseatIcons.toString())
                 .build()
         }
     }
