@@ -770,6 +770,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         cl.setOnInterceptTouchListener(this);
         cl.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         super.onViewAdded(child);
+        if (mBatchEditor != null) mBatchEditor.onPagesChanged();
     }
 
     @Override
@@ -778,6 +779,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             mPageTransition.reset();
         }
         super.onViewRemoved(child);
+        if (mBatchEditor != null) mBatchEditor.onPagesChanged();
     }
 
     /**
