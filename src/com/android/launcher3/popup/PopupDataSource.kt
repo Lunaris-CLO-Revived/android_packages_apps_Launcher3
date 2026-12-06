@@ -27,6 +27,8 @@ import com.android.launcher3.AbstractFloatingViewHelper
 import com.android.launcher3.DropTargetHandler
 import com.android.launcher3.Flags.enableHomeScreenFilesCopyPaste
 import com.android.launcher3.Flags.enableHomeScreenFilesRenaming
+import com.android.launcher3.Flags
+import com.android.launcher3.FolderUngrouper
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherConstants
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
@@ -45,6 +47,7 @@ import com.android.launcher3.homescreenfiles.HomeScreenFilesRenameDialogFactory
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils
 import com.android.launcher3.homescreenfiles.homeScreenFile
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.folder.FolderThumbnailManager
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
@@ -118,11 +121,13 @@ object FolderSystemShortcuts : PopupDataMapper {
                 listOf(
                     PopupDataSource.setFolderThumbnailPopupData,
                     PopupDataSource.resetFolderThumbnailPopupData,
+                    PopupDataSource.ungroupFolderPopupData,
                     PopupDataSource.removePopupData,
                 )
             } else {
                 listOf(
                     PopupDataSource.setFolderThumbnailPopupData,
+                    PopupDataSource.ungroupFolderPopupData,
                     PopupDataSource.removePopupData,
                 )
             }
@@ -261,6 +266,22 @@ object CustomWidgetSystemShortcuts : PopupDataMapper {
 }
 
 object UnusedShortcuts {
+
+    private val handleUngroupFolder =
+        { activityContext: ActivityContext, _: ItemInfo, view: View ->
+            if (activityContext is Launcher && view is FolderIcon) {
+                AbstractFloatingView.closeAllOpenViews(activityContext)
+                FolderUngrouper.ungroup(activityContext, view)
+            }
+        }
+
+    val ungroupFolderPopupData =
+        PopupData(
+            iconResId = R.drawable.ic_folder_ungroup,
+            labelResId = R.string.batch_edit_ungroup_folder,
+            popupAction = handleUngroupFolder,
+            category = PopupCategory.SYSTEM_SHORTCUT_FIXED,
+        )
 
     private val handleAddToHomeScreenFromAllApps =
         { activityContext: ActivityContext, itemInfo: ItemInfo, view: View ->
