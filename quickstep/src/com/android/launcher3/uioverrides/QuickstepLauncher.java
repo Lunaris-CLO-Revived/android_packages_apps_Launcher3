@@ -100,6 +100,7 @@ import android.media.permission.SafeCloseable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IRemoteCallback;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
@@ -172,6 +173,7 @@ import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.statemanager.StateManager.AtomicAnimationFactory;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
 import com.android.launcher3.statemanager.StateManager.StateListener;
+import com.android.launcher3.taskbar.TaskbarActivityContext;
 import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.taskbar.TaskbarUiState;
 import com.android.launcher3.taskbar.TaskbarUiStateMonitor;
@@ -230,6 +232,7 @@ import com.android.quickstep.util.AsyncClockEventDelegate;
 import com.android.quickstep.util.LauncherUnfoldAnimationController;
 import com.android.quickstep.util.QuickstepOnboardingPrefs;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
+import com.android.quickstep.util.ScreenOffSuctionAnimator;
 import com.android.quickstep.util.SplitTask;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.SystemUiFlagUtils;
@@ -296,6 +299,8 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     private OverviewActionsView<?> mActionsView;
     private SysUIConnectionTracker mSysUIConnectionTracker;
+    @Nullable
+    private ScreenOffSuctionAnimator mScreenOffAnimator;
     // Can be set from taskbar ui thread, read access has to follow below pattern
     //   TaskbarInteractor it = mTaskbarInteractor;
     //   if (ti != null) { ti.xxx(); }
@@ -744,6 +749,10 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         OverviewComponentObserver.INSTANCE.get(this)
                 .removeOverviewChangeListener(mOverviewChangeListener);
+        if (mScreenOffAnimator != null) {
+            mScreenOffAnimator.destroy();
+            mScreenOffAnimator = null;
+        }
 
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onDestroy();
@@ -1433,7 +1442,35 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     @Override
     public void onSleepEvent(MotionEvent ev) {
         super.onSleepEvent(ev);
-        SystemUiProxy.INSTANCE.get(this).onSleepEvent(ev);
+        if (mScreenOffAnimator != null && mScreenOffAnimator.isRunning()) {
+            return;
+        }
+        final float x = ev.getRawX();
+        final float y = ev.getRawY();
+        final long downTime = ev.getDownTime();
+        final Runnable sleep = () -> {
+            final MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(),
+                    MotionEvent.ACTION_DOWN, x, y, 0);
+            SystemUiProxy.INSTANCE.get(this).onSleepEvent(event);
+            event.recycle();
+        };
+        if (LauncherPrefs.SLEEP_GESTURE_ANIMATION.get(this)) {
+            if (mScreenOffAnimator == null) {
+                mScreenOffAnimator = new ScreenOffSuctionAnimator(this);
+            }
+            if (mScreenOffAnimator.start(x, y, getTaskbarRootView(), sleep)) {
+                return;
+            }
+        }
+        sleep.run();
+    }
+
+    @Nullable
+    private View getTaskbarRootView() {
+        TaskbarManager taskbarManager = mTISBindHelper.getTaskbarManager();
+        TaskbarActivityContext context = taskbarManager != null
+                ? taskbarManager.getCurrentActivityContext() : null;
+        return context != null ? context.getDragLayer() : null;
     }
 
     @Override
