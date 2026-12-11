@@ -30,6 +30,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import androidx.core.graphics.ColorUtils
+import com.android.internal.graphics.drawable.AxBlurCustomization
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ActivityContextSingleton
@@ -191,12 +192,14 @@ constructor(
         val blurDrawable =
             viewRoot.createBackgroundBlurDrawable()?.apply {
                 setVisible(false, false)
-                setBlurRadius(folderBlurRadius.toInt())
+                applyCustomizationToBlurDrawable(this, folderBlurRadius)
                 radii.applyTo(this)
             } ?: return null
 
         // Each sheet owns its snapshot so the icon picker can sit above the app info sheet.
-        val shared = captureBackdrop("bottomSheetBlur", folderBlurRadius) ?: return null
+        val resolvedBackdropRadius =
+            AxBlurCustomization.getInstance(context).state.resolveRadius(context, folderBlurRadius)
+        val shared = captureBackdrop("bottomSheetBlur", resolvedBackdropRadius) ?: return null
         shared.refCount = 1
         surface.setColor(getBlurSurfaceColor())
 
@@ -303,7 +306,7 @@ constructor(
         val radii = getBlurCornerRadii(surface, view)
         val blurDrawable =
             viewRoot.createBackgroundBlurDrawable()?.apply {
-                setBlurRadius(popupBlurRadius)
+                applyCustomizationToBlurDrawable(this, popupBlurRadius.toFloat())
                 radii.applyTo(this)
                 setVisible(true, false)
             } ?: return
@@ -454,6 +457,26 @@ constructor(
             return fallbackColor
         }
         return getBlurSurfaceColor()
+    }
+
+    private fun applyCustomizationToBlurDrawable(
+        blurDrawable: BackgroundBlurDrawable,
+        defaultRadiusPx: Float,
+    ) {
+        val state = AxBlurCustomization.getInstance(context).state
+        blurDrawable.setBlurRadius(state.resolveRadius(context, defaultRadiusPx).toInt())
+        val rim = state.rim
+        if (rim != null && rim.isLiquidGlass()) {
+            val density = context.resources.displayMetrics.density
+            blurDrawable.setLiquidGlass(
+                rim.resolveLiquidRefractionPx(density),
+                rim.resolveLiquidBevelWidthPx(density),
+                rim.resolveLiquidChroma(),
+                rim.resolveLiquidEdgePower(),
+            )
+        } else {
+            blurDrawable.setLiquidGlass(0f, 0f, 0f, 0f)
+        }
     }
 
     private fun getBlurSurfaceColor(): Int {

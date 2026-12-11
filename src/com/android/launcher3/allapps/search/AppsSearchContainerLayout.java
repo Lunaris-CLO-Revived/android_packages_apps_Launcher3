@@ -260,7 +260,8 @@ public class AppsSearchContainerLayout extends ExtendedEditText
 
     private boolean isBlurAvailable() {
         return mCrossWindowBlurEnabled && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                || mBackdropBlur.isTintOverrideEnabled()) && isHardwareAccelerated();
+                || mBackdropBlur.isTintOverrideEnabled()
+                || mBackdropBlur.isLiquidGlassActive()) && isHardwareAccelerated();
     }
 
     private boolean canDrawBlur() {

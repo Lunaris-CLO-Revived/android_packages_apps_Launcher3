@@ -780,8 +780,10 @@ public class Hotseat extends CellLayout implements Insettable {
     }
 
     private boolean canBlurHotseat() {
-        return mShowHotseatBg && mHotseatBlur && mCrossWindowBlurEnabled && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                || mBackdropBlur.isTintOverrideEnabled())
+        return mShowHotseatBg && mHotseatBlur && mCrossWindowBlurEnabled
+                && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive())
                 && mCountX > 0 && mCountY > 0 && mCellWidth > 0 && mCellHeight > 0
                 && isAttachedToWindow() && isHardwareAccelerated() && isShown()
                 && getWindowVisibility() == VISIBLE;
