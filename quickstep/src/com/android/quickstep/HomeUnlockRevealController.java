@@ -33,9 +33,12 @@ import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.ScreenOnTracker;
 import com.android.launcher3.views.HomeClockView;
 import com.android.quickstep.util.HomeUnlockReveal;
+import com.android.quickstep.util.IosHomeUnlockReveal;
+import com.android.quickstep.util.WorkspaceUnlockAnimation;
 import com.android.systemui.shared.system.smartspace.ILauncherUnlockAnimationController;
 import com.android.systemui.shared.system.smartspace.SmartspaceState;
 
+import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 
 public final class HomeUnlockRevealController
@@ -44,7 +47,8 @@ public final class HomeUnlockRevealController
     private static final long PREPARE_TIMEOUT_MS = 2000;
 
     private QuickstepLauncher mLauncher;
-    private HomeUnlockReveal mWorkspaceAnimation;
+    private WorkspaceUnlockAnimation mWorkspaceAnimation;
+    private String mActiveStyle;
     private ValueAnimator mAnimator;
     private boolean mAnimatingToUnlocked;
     private boolean mPrepared;
@@ -60,7 +64,7 @@ public final class HomeUnlockRevealController
 
     public HomeUnlockRevealController(QuickstepLauncher launcher) {
         mLauncher = launcher;
-        mWorkspaceAnimation = new HomeUnlockReveal(launcher);
+        ensureWorkspaceAnimation();
         ScreenOnTracker.INSTANCE.get(launcher).addListener(mScreenOnListener);
         LauncherPrefs.getPrefs(launcher).registerOnSharedPreferenceChangeListener(this);
         SystemUiProxy proxy = SystemUiProxy.INSTANCE.get(launcher);
@@ -75,6 +79,7 @@ public final class HomeUnlockRevealController
         Runnable prepare = () -> {
             cancel();
             if (isEnabled()) {
+                ensureWorkspaceAnimation();
                 mPrepared = mWorkspaceAnimation.prepareForUnlock();
                 if (mPrepared) {
                     mLauncher.getDragLayer().postDelayed(mPrepareTimeout, PREPARE_TIMEOUT_MS);
@@ -148,13 +153,13 @@ public final class HomeUnlockRevealController
             mAnimator = animator;
             mAnimatingToUnlocked = unlocked;
             animator.setDuration(Math.round(
-                    mWorkspaceAnimation.getDuration() * Math.abs(to - from)));
+                    mWorkspaceAnimation.getDuration(duration) * Math.abs(to - from)));
             long revealStartDelay = Math.max(0L, startDelay);
             animator.setStartDelay(unlocked ? revealStartDelay / 2 : revealStartDelay);
             HomeClockView clock = mLauncher.findViewById(R.id.home_clock);
             if (clock != null) {
                 long clockDuration = unlocked ? Math.round(
-                        mWorkspaceAnimation.getClockDuration() * Math.abs(to - from))
+                        mWorkspaceAnimation.getClockDuration(duration) * Math.abs(to - from))
                         : animator.getDuration();
                 clock.onUnlockAnimation(unlocked, clockDuration, animator.getStartDelay());
             }
@@ -206,13 +211,36 @@ public final class HomeUnlockRevealController
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences preferences, String key) {
-        if (key == null || LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION.getSharedPrefKey().equals(key)) {
+        if (key == null
+                || LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION.getSharedPrefKey().equals(key)
+                || LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION_STYLE.getSharedPrefKey().equals(key)) {
             MAIN_EXECUTOR.execute(() -> {
-                if (!isEnabled()) {
+                if (mLauncher == null) {
+                    return;
+                }
+                if (!isEnabled() || !Objects.equals(mActiveStyle, getStyle())) {
                     cancel();
                 }
             });
         }
+    }
+
+    private String getStyle() {
+        return LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION_STYLE.get(mLauncher);
+    }
+
+    private void ensureWorkspaceAnimation() {
+        String style = getStyle();
+        if (mWorkspaceAnimation != null && Objects.equals(mActiveStyle, style)) {
+            return;
+        }
+        if (mWorkspaceAnimation != null) {
+            mWorkspaceAnimation.reset();
+        }
+        mActiveStyle = style;
+        mWorkspaceAnimation = LauncherPrefs.WORKSPACE_UNLOCK_STYLE_IOS.equals(style)
+                ? new IosHomeUnlockReveal(mLauncher)
+                : new HomeUnlockReveal(mLauncher);
     }
 
     private boolean isEnabled() {
@@ -254,6 +282,7 @@ public final class HomeUnlockRevealController
         proxy.removeOnStateChangeListener(mSystemUiConnectionListener);
         proxy.clearLauncherUnlockAnimationController(this);
         mWorkspaceAnimation = null;
+        mActiveStyle = null;
         mLauncher = null;
     }
 }

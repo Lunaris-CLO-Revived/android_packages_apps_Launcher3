@@ -625,6 +625,11 @@
 
     <string name="workspace_unlock_animation_title">Unlock reveal animation</string>
     <string name="workspace_unlock_animation_summary">Fade, scale, and slide in home screen items when unlocking</string>
+    <string name="workspace_unlock_animation_style_title">Unlock animation style</string>
+    <string name="workspace_unlock_animation_style_coloros">ColorOS</string>
+    <string name="workspace_unlock_animation_style_ios">iOS</string>
+    <string name="workspace_unlock_animation_speed_title">Unlock animation speed</string>
+    <string name="workspace_unlock_animation_intensity_title">Scatter intensity</string>
 
     <string name="workspace_page_transition_title">Page transition</string>
     <string name="workspace_page_transition_card">Card</string>

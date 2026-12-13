@@ -42,7 +42,8 @@ import com.android.launcher3.widget.NavigableAppWidgetHostView;
 import java.util.ArrayList;
 import java.util.Comparator;
 
-public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListener {
+public final class HomeUnlockReveal
+        implements WorkspaceUnlockAnimation, ViewTreeObserver.OnPreDrawListener {
     private static final float LANDING_TOLERANCE = 0.02f;
     private static final double CLOCK_LAG = 0.04;
     private static final double CLOCK_LANDING_FRACTION = 0.772;
@@ -252,8 +253,18 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
         return true;
     }
 
+    @Override
+    public long getDuration(long requestedDuration) {
+        return getDuration();
+    }
+
     public long getDuration() {
         return Math.round(mDuration * 1000);
+    }
+
+    @Override
+    public long getClockDuration(long requestedDuration) {
+        return getClockDuration();
     }
 
     public long getClockDuration() {

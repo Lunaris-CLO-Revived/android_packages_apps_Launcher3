@@ -179,6 +179,41 @@
             launcher:iconSpaceReserved="false" />
 
         <ListPreference
+            android:key="pref_workspace_unlock_animation_style"
+            android:title="@string/workspace_unlock_animation_style_title"
+            android:summary="%s"
+            android:entries="@array/workspace_unlock_animation_style_entries"
+            android:entryValues="@array/workspace_unlock_animation_style_values"
+            android:defaultValue="coloros"
+            android:persistent="true"
+            android:dependency="pref_workspace_unlock_animation"
+            launcher:iconSpaceReserved="false" />
+
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_workspace_unlock_animation_speed"
+            android:title="@string/workspace_unlock_animation_speed_title"
+            android:persistent="true"
+            android:max="200"
+            settings:min="50"
+            settings:interval="10"
+            settings:units="%"
+            android:defaultValue="100"
+            android:dependency="pref_workspace_unlock_animation"
+            launcher:iconSpaceReserved="false" />
+
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_workspace_unlock_animation_intensity"
+            android:title="@string/workspace_unlock_animation_intensity_title"
+            android:persistent="true"
+            android:max="200"
+            settings:min="20"
+            settings:interval="10"
+            settings:units="%"
+            android:defaultValue="100"
+            android:dependency="pref_workspace_unlock_animation"
+            launcher:iconSpaceReserved="false" />
+
+        <ListPreference
             android:key="pref_workspace_page_transition"
             android:title="@string/workspace_page_transition_title"
             android:summary="%s"
