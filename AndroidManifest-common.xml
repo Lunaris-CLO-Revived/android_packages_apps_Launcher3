@@ -232,6 +232,13 @@
             android:exported="false"
             android:autoRemoveFromRecents="true" />
 
+        <activity
+            android:name="com.android.launcher3.settings.NotificationDotBlocklistActivity"
+            android:label="@string/notification_dot_block_list_apps_title"
+            android:theme="@style/HomeSettings.Theme"
+            android:exported="false"
+            android:autoRemoveFromRecents="true" />
+
         <!-- Homescreen -->
         <activity
             android:name="com.android.launcher3.settings.SettingsHomescreen"

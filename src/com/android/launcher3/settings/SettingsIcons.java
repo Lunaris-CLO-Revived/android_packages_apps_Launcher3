@@ -30,6 +30,8 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
 
+import java.util.Set;
+
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -60,6 +62,11 @@ import com.android.launcher3.settings.preference.ReloadingListPreference;
 public class SettingsIcons extends ComposeSettingsActivity {
 
     private static final String NOTIFICATION_DOTS_PREFERENCE_KEY = "pref_icon_badging";
+    private static final String NOTIFICATION_BADGE_COUNT_KEY = "pref_notification_badge_count";
+    private static final String NOTIFICATION_DOT_AVATAR_KEY = "pref_notification_dot_avatar";
+    private static final String NOTIFICATION_DOT_BLOCK_LIST_ENABLED_KEY =
+            "pref_notification_dot_block_list_enabled";
+    private static final String NOTIFICATION_DOT_BLOCK_LIST_KEY = "pref_notification_dot_block_list";
     private static final String ICON_SHAPE_PREFERENCE_KEY = "pref_icon_shape";
     private static final String FOLDER_SHAPE_PREFERENCE_KEY = "pref_folder_shape";
 
@@ -217,7 +224,16 @@ public class SettingsIcons extends ComposeSettingsActivity {
         protected boolean initPreference(Preference preference) {
             switch (preference.getKey()) {
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
+                case NOTIFICATION_BADGE_COUNT_KEY:
+                case NOTIFICATION_DOT_AVATAR_KEY:
+                case NOTIFICATION_DOT_BLOCK_LIST_ENABLED_KEY:
                     return BuildConfig.NOTIFICATION_DOTS_ENABLED;
+                case NOTIFICATION_DOT_BLOCK_LIST_KEY:
+                    if (!BuildConfig.NOTIFICATION_DOTS_ENABLED) {
+                        return false;
+                    }
+                    setupNotificationDotBlocklistPreference(preference);
+                    return true;
                 case IconDatabase.KEY_ICON_PACK:
                     setupIconPackPreference(preference);
                     return true;
@@ -282,6 +298,23 @@ public class SettingsIcons extends ComposeSettingsActivity {
             preference.setSummary(pkgLabel);
             preference.setOnPreferenceClickListener(p -> {
                 startActivity(new Intent(getContext(), IconPackSettingsActivity.class));
+                return true;
+            });
+        }
+
+        private void setupNotificationDotBlocklistPreference(Preference preference) {
+            Context context = getContext();
+            if (context == null) {
+                return;
+            }
+            Set<String> blocked = LauncherPrefs.getPrefs(context)
+                    .getStringSet(LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, null);
+            int count = blocked == null ? 0 : blocked.size();
+            preference.setSummary(count == 0
+                    ? context.getString(R.string.notification_dot_block_list_apps_summary)
+                    : context.getString(R.string.notification_dot_block_list_apps_count, count));
+            preference.setOnPreferenceClickListener(p -> {
+                startActivity(new Intent(context, NotificationDotBlocklistActivity.class));
                 return true;
             });
         }

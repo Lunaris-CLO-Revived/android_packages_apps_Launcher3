@@ -315,6 +315,10 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val BLUR_DEPTH = backedUpItem("pref_blur_depth", 45)
         @JvmField val DARK_STATUS_BAR = backedUpItem("pref_dark_status_bar", false)
         @JvmField val NOTIFICATION_BADGE_COUNT = backedUpItem("pref_notification_badge_count", false)
+        @JvmField val NOTIFICATION_DOT_AVATAR = backedUpItem("pref_notification_dot_avatar", false)
+        @JvmField val NOTIFICATION_DOT_BLOCK_LIST_ENABLED =
+            backedUpItem("pref_notification_dot_block_list_enabled", false)
+        const val NOTIFICATION_DOT_BLOCK_LIST_KEY = "pref_notification_dot_block_list"
         @JvmField val DOCK_MUSIC_SEARCH = backedUpItem("pref_dock_music_search", false)
         @JvmField val DOCK_UNIVERSAL_SEARCH = backedUpItem("pref_dock_universal_search", false)
         @JvmField val COMPACT_SEARCH_BAR = backedUpItem("pref_compact_search_bar", false)

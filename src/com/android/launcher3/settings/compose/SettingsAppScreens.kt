@@ -63,6 +63,13 @@ object SettingsAppScreens {
     }
 
     @JvmStatic
+    fun showNotificationDotBlocklist(activity: ComposeSettingsActivity) {
+        activity.setContent {
+            HomeSettingsTheme { NotificationDotBlocklistScreen(activity::finish) }
+        }
+    }
+
+    @JvmStatic
     fun showIconPacks(activity: ComposeSettingsActivity) {
         activity.setContent { HomeSettingsTheme { IconPacksScreen(activity::finish) } }
     }
@@ -203,6 +210,79 @@ private fun PinnedAppsScreen(onBack: () -> Unit) {
                         prefs
                             .edit()
                             .putStringSet(PinnedAppsActivity.PREF_PINNED_APPS_LIST, pinned.toSet())
+                            .apply()
+                    },
+                ) {
+                    Checkbox(checked, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationDotBlocklistScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { LauncherPrefs.getPrefs(context) }
+    val revision = packageRevision()
+    var blocked by remember {
+        mutableStateOf(
+            prefs.getStringSet(LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, emptySet())
+                .orEmpty()
+                .toSet()
+        )
+    }
+    LaunchedEffect(revision) {
+        blocked =
+            prefs
+                .getStringSet(LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, emptySet())
+                .orEmpty()
+                .toSet()
+    }
+    val apps by
+        produceState<List<AppChoice>?>(null, revision) {
+            value =
+                withContext(Dispatchers.IO) {
+                    val pm = context.packageManager
+                    pm.queryIntentActivities(
+                            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                            0,
+                        )
+                        .map {
+                            AppChoice(
+                                it.activityInfo.packageName,
+                                it.loadLabel(pm).toString(),
+                                it.loadIcon(pm),
+                            )
+                        }
+                        .distinctBy { it.key }
+                        .sortedBy { it.label.lowercase() }
+                }
+        }
+    AppListScaffold(stringResource(R.string.notification_dot_block_list_apps_title), onBack) { query ->
+        val filtered = if (query.isEmpty()) {
+            apps
+        } else {
+            apps?.filter {
+                it.label.contains(query, true) || it.key.contains(query, true)
+            }
+        }
+        if (filtered == null) item("loading") { AppLoading() }
+        else {
+            if (filtered.isEmpty()) item("empty") { EmptyApps(query) }
+            items(filtered, key = { it.key }) { app ->
+                val checked = app.key in blocked
+                AppChoiceRow(
+                    app,
+                    checked,
+                    Modifier.animateItem().toggleable(checked, role = Role.Checkbox) {
+                        blocked = if (it) blocked + app.key else blocked - app.key
+                        prefs
+                            .edit()
+                            .putStringSet(
+                                LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY,
+                                HashSet(blocked),
+                            )
                             .apply()
                     },
                 ) {

@@ -102,6 +102,8 @@ import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.dot.DotInfo;
 import com.android.launcher3.dot.NotificationBadgeCounter;
+import com.android.launcher3.dot.NotificationDotAvatarCache;
+import com.android.launcher3.dot.NotificationDotAvatarRenderer;
 import com.android.launcher3.dragndrop.DragOptions.PreDragCondition;
 import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.folder.FolderIcon;
@@ -241,6 +243,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private ColorStateList mTextColorStateList;
     @ViewDebug.ExportedProperty(category = "launcher")
     private DotInfo mDotInfo;
+    private NotificationDotAvatarCache.Avatar mDotAvatar;
+    private int mLastDotCount;
+    private boolean mShowBadgeCount;
     private final DotRenderer mDotRenderer;
     private final NotificationBadgeCounter mNotificationBadgeCounter;
     private final int mDotColor;
@@ -512,6 +517,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
      */
     public void reset() {
         mDotInfo = null;
+        mDotAvatar = null;
+        mLastDotCount = 0;
         cancelDotScaleAnim();
         mDotParams.scale = 0f;
         mForceHideDot = false;
@@ -558,6 +565,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             @Override
             public void onAnimationEnd(Animator animation) {
                 mDotScaleAnim = null;
+                if (mDotInfo == null && mDotParams.scale == 0f) {
+                    mDotAvatar = null;
+                    mLastDotCount = 0;
+                }
             }
         });
         mDotScaleAnim.start();
@@ -2021,18 +2032,16 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             final int scrollX = getScrollX();
             final int scrollY = getScrollY();
             canvas.translate(scrollX, scrollY);
-            if (shouldShowNotificationCount()) {
+            if (mDotAvatar != null) {
+                NotificationDotAvatarRenderer.draw(canvas, mDotParams, mDotAvatar);
+            } else if (mShowBadgeCount && (mDotInfo != null || mLastDotCount > 0)) {
                 mNotificationBadgeCounter.draw(canvas, mDotParams, mDotColor,
-                        mDotInfo == null ? 0 : mDotInfo.getNotificationCount());
+                        mDotInfo != null ? mDotInfo.getNotificationCount() : mLastDotCount);
             } else {
                 mDotRenderer.draw(canvas, mDotParams);
             }
             canvas.translate(-scrollX, -scrollY);
         }
-    }
-
-    private boolean shouldShowNotificationCount() {
-        return mDotInfo != null && LauncherPrefs.NOTIFICATION_BADGE_COUNT.get(getContext());
     }
 
     /** Draws a background behind the App Title label when required. **/
@@ -2535,6 +2544,20 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             boolean wasDotted = mDotInfo != null;
             mDotInfo = mActivity.getDotInfoForItem(itemInfo);
             boolean isDotted = mDotInfo != null;
+            mShowBadgeCount = LauncherPrefs.NOTIFICATION_BADGE_COUNT.get(getContext());
+            boolean avatarEnabled = LauncherPrefs.NOTIFICATION_DOT_AVATAR.get(getContext());
+            if (isDotted) {
+                mLastDotCount = mDotInfo.getNotificationCount();
+                mDotAvatar = avatarEnabled
+                        ? NotificationDotAvatarCache.getLatestAvatar(
+                                mDotInfo, ShortcutUtil.getShortcutIdIfPinnedShortcut(itemInfo))
+                        : null;
+            } else if (!animate || !isShown()) {
+                mDotAvatar = null;
+                mLastDotCount = 0;
+            } else if (!avatarEnabled) {
+                mDotAvatar = null;
+            }
             float newDotScale = isDotted ? 1f : 0;
             if (wasDotted || isDotted) {
                 // Animate when a dot is first added or when it is removed.

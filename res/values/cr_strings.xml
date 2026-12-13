@@ -814,4 +814,12 @@
     <string name="widget_blur_summary">Apply translucent glass blur to widget backgrounds</string>
     <string name="widget_clear_background_title">Remove widget backgrounds</string>
     <string name="widget_clear_background_summary">Make widget backgrounds transparent</string>
+
+    <string name="notification_dot_avatar_title">Sender avatar</string>
+    <string name="notification_dot_avatar_desc">Show sender picture inside notification dots</string>
+    <string name="notification_dot_block_list_title">Hide notification dots per app</string>
+    <string name="notification_dot_block_list_desc">Hide notification dots for selected apps</string>
+    <string name="notification_dot_block_list_apps_title">Hidden dot apps</string>
+    <string name="notification_dot_block_list_apps_summary">Select apps to hide notification dots for</string>
+    <string name="notification_dot_block_list_apps_count">%1$d selected</string>
 </resources>

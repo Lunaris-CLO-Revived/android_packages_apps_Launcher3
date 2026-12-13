@@ -42,6 +42,9 @@ import com.android.launcher3.views.ActivityContext;
 import kotlin.Unit;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import javax.inject.Inject;
@@ -56,6 +59,8 @@ public class PopupDataProvider {
     private final ActivityContext mContext;
     private final AllAppsStore mAppsStore;
     private final BgDataModel mBgDataModel;
+    private boolean mBlockListEnabled;
+    private Set<String> mBlockedPackages = Collections.emptySet();
 
     @Inject
     public PopupDataProvider(
@@ -71,16 +76,32 @@ public class PopupDataProvider {
         mContext.closeOnDestroy(mNotificationRepo.getUpdateStream().forEach(
                 mContext.getUiExecutor(), this::updateNotificationDots));
         SharedPreferences prefs = LauncherPrefs.getPrefs(mContext.asContext());
-        SharedPreferences.OnSharedPreferenceChangeListener notificationBadgeCountListener =
+        updateBlockListPrefs(prefs);
+        SharedPreferences.OnSharedPreferenceChangeListener notificationDotPrefListener =
                 (sharedPreferences, key) -> {
-                    if (LauncherPrefs.NOTIFICATION_BADGE_COUNT.getSharedPrefKey().equals(key)) {
+                    if (LauncherPrefs.NOTIFICATION_BADGE_COUNT.getSharedPrefKey().equals(key)
+                            || LauncherPrefs.NOTIFICATION_DOT_AVATAR.getSharedPrefKey().equals(key)
+                            || LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_ENABLED
+                                    .getSharedPrefKey().equals(key)
+                            || LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY.equals(key)) {
+                        updateBlockListPrefs(sharedPreferences);
                         mContext.getUiExecutor().execute(
                                 () -> updateNotificationDots(packageUserKey -> true));
                     }
                 };
-        prefs.registerOnSharedPreferenceChangeListener(notificationBadgeCountListener);
+        prefs.registerOnSharedPreferenceChangeListener(notificationDotPrefListener);
         mContext.closeOnDestroy(() ->
-                prefs.unregisterOnSharedPreferenceChangeListener(notificationBadgeCountListener));
+                prefs.unregisterOnSharedPreferenceChangeListener(notificationDotPrefListener));
+    }
+
+    private void updateBlockListPrefs(SharedPreferences prefs) {
+        mBlockListEnabled = LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_ENABLED
+                .get(mContext.asContext());
+        Set<String> blocked = prefs.getStringSet(
+                LauncherPrefs.NOTIFICATION_DOT_BLOCK_LIST_KEY, null);
+        mBlockedPackages = (blocked == null || blocked.isEmpty())
+                ? Collections.emptySet()
+                : new HashSet<>(blocked);
     }
 
     private Unit updateNotificationDots(Predicate<PackageUserKey> updatedDots) {
@@ -126,8 +147,12 @@ public class PopupDataProvider {
         if (!ShortcutUtil.supportsShortcuts(info)) {
             return null;
         }
-        DotInfo dotInfo = mNotificationRepo.getPackageUserToDotInfos()
-                .get(PackageUserKey.fromItemInfo(info));
+        PackageUserKey key = PackageUserKey.fromItemInfo(info);
+        if (mBlockListEnabled && key != null && key.mPackageName != null
+                && mBlockedPackages.contains(key.mPackageName)) {
+            return null;
+        }
+        DotInfo dotInfo = mNotificationRepo.getPackageUserToDotInfos().get(key);
         if (dotInfo == null) {
             return null;
         }
