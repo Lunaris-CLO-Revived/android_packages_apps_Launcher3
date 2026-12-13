@@ -688,6 +688,28 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="widgets_category"
+        android:title="@string/widgets_category_title">
+
+        <SwitchPreferenceCompat
+            android:key="pref_widget_blur"
+            android:title="@string/widget_blur_title"
+            android:summary="@string/widget_blur_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_widget_clear_background"
+            android:title="@string/widget_clear_background_title"
+            android:summary="@string/widget_clear_background_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:title="@string/home_screen_actions">
 
         <Preference

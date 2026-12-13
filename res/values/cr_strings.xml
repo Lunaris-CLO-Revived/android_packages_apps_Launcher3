@@ -808,4 +808,10 @@
     <string name="underlay_close_button_content_description">Close</string>
     <string name="ambient_cue_expand_action">Expand suggestions</string>
     <string name="widgets_full_sheet_cancel_button_description">Clear search</string>
+
+    <string name="widgets_category_title">Widgets</string>
+    <string name="widget_blur_title">Widget glass</string>
+    <string name="widget_blur_summary">Apply translucent glass blur to widget backgrounds</string>
+    <string name="widget_clear_background_title">Remove widget backgrounds</string>
+    <string name="widget_clear_background_summary">Make widget backgrounds transparent</string>
 </resources>

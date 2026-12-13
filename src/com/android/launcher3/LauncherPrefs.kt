@@ -363,6 +363,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val HOTSEAT_OPACITY = backedUpItem("pref_hotseat_opacity", 40)
         @JvmField val HOTSEAT_BLUR = backedUpItem("pref_hotseat_blur", true)
         @JvmField val FOLDER_PREVIEW_BLUR = backedUpItem("pref_folder_preview_blur", false)
+        @JvmField val WIDGET_BLUR = backedUpItem("pref_widget_blur", false)
+        @JvmField val WIDGET_CLEAR_BACKGROUND = backedUpItem("pref_widget_clear_background", false)
         @JvmField val HOTSEAT_SHAPE = backedUpItem("pref_hotseat_shape", "capsule")
         @JvmField val HOTSEAT_QSB_OPACITY = backedUpItem("pref_hotseat_qsb_opacity", 100)
         @JvmField val HOTSEAT_QSB_STROKE_WIDTH = backedUpItem("pref_hotseat_qsb_stroke_width", 0)
