@@ -21,6 +21,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.*
+import android.os.Bundle
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
@@ -103,33 +104,77 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
         update(context)
     }
 
-    private fun update(context: Context) {
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-        val appWidgetIds = appWidgetManager.getAppWidgetIds(
-            ComponentName(context, PhotoWidgetProvider::class.java)
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        val bitmap = loadConfiguredBitmap(context)
+        val pendingIntent = createPickerIntent(context)
+        updateSingleWidget(context, appWidgetManager, appWidgetId, newOptions, bitmap, pendingIntent)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        appWidgetIds.forEach { WidgetShapes.clearShape(context, it) }
+    }
+
+    private fun createPickerIntent(context: Context): PendingIntent {
+        val intent = Intent(context, PhotoPickerActivity::class.java)
+        return PendingIntent.getActivity(
+            context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (appWidgetIds.isEmpty()) return
+    }
+
+    private fun loadConfiguredBitmap(context: Context): Bitmap? {
         val photoFilePath = Settings.System.getString(
             context.contentResolver, "home_photo_widget_uri"
         )
         val isGrayscale = Settings.System.getIntForUser(
             context.contentResolver, "home_photo_widget_grayscale", 0, UserHandle.USER_CURRENT
         ) == 1
-        val bitmap = loadBitmap(photoFilePath, isGrayscale)
+        return loadBitmap(photoFilePath, isGrayscale)
+    }
+
+    private fun update(context: Context) {
+        val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
+        val appWidgetIds = appWidgetManager.getAppWidgetIds(
+            ComponentName(context, PhotoWidgetProvider::class.java)
+        )
+        if (appWidgetIds.isEmpty()) return
+        val bitmap = loadConfiguredBitmap(context)
+        val pendingIntent = createPickerIntent(context)
         appWidgetIds.forEach { appWidgetId ->
-            val shape = WidgetShapes.getShape(context, appWidgetId)
-            // The heart is a non-convex path, so the framework cannot clip the photo to it.
-            // Inset the photo instead so the heart stays visible around it.
-            val heartInset = if (shape == WidgetShapes.HEART) {
-                (8 * context.resources.displayMetrics.density).toInt()
-            } else {
-                0
-            }
-            val remoteViews = RemoteViews(context.packageName, getLayoutId()).apply {
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            updateSingleWidget(context, appWidgetManager, appWidgetId, options, bitmap, pendingIntent)
+        }
+    }
+
+    private fun updateSingleWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        options: Bundle?,
+        bitmap: Bitmap?,
+        pendingIntent: PendingIntent,
+    ) {
+        val shape = WidgetShapes.getShape(context, appWidgetId)
+        val backgroundRes = WidgetShapes.getBackground(shape, false)
+        // The heart is a non-convex path, so the framework cannot clip the photo to it.
+        // Inset the photo instead so the heart stays visible around it.
+        val heartInset = if (shape == WidgetShapes.HEART) {
+            (8 * context.resources.displayMetrics.density).toInt()
+        } else {
+            0
+        }
+        val remoteViews = WidgetShapes.buildResponsiveViews(context, options) { tileSize ->
+            RemoteViews(context.packageName, getLayoutId()).apply {
+                WidgetShapes.applyTileBounds(this, tileSize)
                 // The shape lives on the view carrying android.R.id.background so the launcher
                 // clips the widget to the selected outline.
-                setInt(android.R.id.background, "setBackgroundResource",
-                    WidgetShapes.getBackground(shape, false))
+                setInt(android.R.id.background, "setBackgroundResource", backgroundRes)
                 setViewPadding(
                     R.id.widget_image, heartInset, heartInset, heartInset, heartInset
                 )
@@ -137,17 +182,19 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
                     setImageViewBitmap(R.id.widget_image, bitmap)
                     setViewVisibility(R.id.widget_image, View.VISIBLE)
                     setViewVisibility(R.id.widget_add_photo_text, View.GONE)
+                    setViewVisibility(R.id.widget_add_photo_icon, View.GONE)
+                } else if (tileSize.isSingleCell) {
+                    setViewVisibility(R.id.widget_image, View.GONE)
+                    setViewVisibility(R.id.widget_add_photo_text, View.GONE)
+                    setViewVisibility(R.id.widget_add_photo_icon, View.VISIBLE)
                 } else {
                     setViewVisibility(R.id.widget_image, View.GONE)
                     setViewVisibility(R.id.widget_add_photo_text, View.VISIBLE)
+                    setViewVisibility(R.id.widget_add_photo_icon, View.GONE)
                 }
-                val intent = Intent(context, PhotoPickerActivity::class.java)
-                val pendingIntent = PendingIntent.getActivity(
-                    context, 0, intent, PendingIntent.FLAG_IMMUTABLE
-                )
-                setOnClickPendingIntent(android.R.id.background, pendingIntent)
+                setOnClickPendingIntent(R.id.widget_root, pendingIntent)
             }
-            appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
         }
+        appWidgetManager.updateAppWidget(appWidgetId, remoteViews)
     }
 }
