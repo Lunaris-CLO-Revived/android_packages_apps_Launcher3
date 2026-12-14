@@ -215,6 +215,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 - paddingOffsetY;
         final float xDistance = initialX - lp.x;
         final float yDistance = initialY - lp.y;
+        mFolder.setLastAnimationTravel(xDistance, yDistance);
 
         final boolean hasThumbnail = mFolderIcon.hasCustomThumbnail();
         final int previewColor = mFolderIcon.getPreviewBackgroundColor();
@@ -258,6 +259,9 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         mBgColorAnimator = getAnimator(mFolderBackground, "color", initialColor, finalColor);
         mFolder.animateBlurWith(mBgColorAnimator, isOpening);
         play(a, mBgColorAnimator);
+        if (mIsOpening) {
+            attachOpenJellyTrigger(a, mBgColorAnimator, xDistance, yDistance);
+        }
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
         play(a, getAnimator(mFolder.mContent, getScaleProperty(), initialScale, finalScale));
@@ -590,6 +594,52 @@ public class FolderAnimationManager implements FolderAnimationCreator {
     private void setCoveredFolderAlpha(float alpha) {
         mFolder.setAlpha(alpha);
         mFolderIcon.setThumbnailAnimationAlpha(Math.round((1f - alpha) * 255));
+    }
+
+    private void attachOpenJellyTrigger(
+            AnimatorSet animatorSet,
+            ValueAnimator progressAnimator,
+            float travelDx,
+            float travelDy) {
+        OpenJellyTrigger trigger = new OpenJellyTrigger(travelDx, travelDy);
+        progressAnimator.addUpdateListener(trigger);
+        animatorSet.addListener(trigger);
+    }
+
+    private final class OpenJellyTrigger extends AnimatorListenerAdapter
+            implements ValueAnimator.AnimatorUpdateListener {
+        private final float mTravelDx;
+        private final float mTravelDy;
+        private boolean mTriggered;
+        private boolean mCancelled;
+
+        OpenJellyTrigger(float travelDx, float travelDy) {
+            mTravelDx = travelDx;
+            mTravelDy = travelDy;
+        }
+
+        @Override
+        public void onAnimationUpdate(ValueAnimator animation) {
+            if (!mTriggered && !mCancelled
+                    && animation.getAnimatedFraction()
+                            >= FolderJellyAnimator.OPEN_TRIGGER_PROGRESS) {
+                mTriggered = true;
+                mFolder.playOpenJelly(mTravelDx, mTravelDy);
+            }
+        }
+
+        @Override
+        public void onAnimationCancel(Animator animation) {
+            mCancelled = true;
+        }
+
+        @Override
+        public void onAnimationEnd(Animator animation) {
+            if (!mTriggered && !mCancelled) {
+                mTriggered = true;
+                mFolder.playOpenJelly(mTravelDx, mTravelDy);
+            }
+        }
     }
 
     private void play(AnimatorSet as, Animator a) {

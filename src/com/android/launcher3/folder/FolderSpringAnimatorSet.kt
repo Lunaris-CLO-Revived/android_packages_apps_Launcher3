@@ -20,6 +20,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -43,6 +44,7 @@ import com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN
 import com.android.launcher3.util.MultiPropertyFactory
 import com.android.launcher3.util.MultiPropertyFactory.*
 import com.android.launcher3.util.Themes
+import kotlin.math.abs
 
 /** Holder for Animators created from [FolderAnimationSpringBuilderManager] */
 class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
@@ -76,7 +78,8 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
         ): FolderSpringAnimatorSet {
             val animatorSet = AnimatorSet()
             setupFolder(folder, folderAnimData)
-            addFolderScaleAndTranslateAnimators(folder, animatorSet, folderAnimData)
+            folder.setLastAnimationTravel(folderAnimData.xDistance, folderAnimData.yDistance)
+            addFolderScaleAndTranslateAnimators(folder, animatorSet, folderAnimData, clipRevealData)
             addClipRevealAnimators(folder, animatorSet, clipRevealData)
             addAlphaAndColorAnimators(folder, animatorSet, folderAnimData)
             addWorkspaceAnimators(
@@ -104,7 +107,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             minVisibleChange: Float,
             property: FloatProperty<T>,
             view: T,
-        ) {
+        ): ValueAnimator {
             val animatorBuilder =
                 SpringAnimationBuilder(context)
                     .setStiffness(stiffness)
@@ -116,6 +119,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             val animator =
                 animatorBuilder.build(view, property).apply { setStartDelay(startDelay.toLong()) }
             animatorSet.play(animator)
+            return animator
         }
 
         private fun setupFolder(folder: Folder, folderAnimationData: FolderAnimationData) {
@@ -142,6 +146,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             folder: Folder,
             animatorSet: AnimatorSet,
             animationData: FolderAnimationData,
+            clipRevealData: ClipRevealData,
         ) {
             val isOpening = animationData.isOpening
             playSpringAnimation(
@@ -170,18 +175,26 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 property = LauncherAnimUtils.VIEW_TRANSLATE_Y,
                 view = folder,
             )
-            playSpringAnimation(
-                context = folder.context,
+            val contentScaleAnimator =
+                playSpringAnimation(
+                    context = folder.context,
+                    animatorSet = animatorSet,
+                    isOpening = isOpening,
+                    startDelay = 0,
+                    stiffness = STIFFNESS_SHAPE_POSITION,
+                    damping = DAMPING_SHAPE_POSITION,
+                    startValue = animationData.initialFolderScale,
+                    endValue = 1f,
+                    minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
+                    property = getScaleProperty(),
+                    view = folder.content,
+                )
+            attachJellyTrigger(
+                folder = folder,
                 animatorSet = animatorSet,
-                isOpening = isOpening,
-                startDelay = 0,
-                stiffness = STIFFNESS_SHAPE_POSITION,
-                damping = DAMPING_SHAPE_POSITION,
-                startValue = animationData.initialFolderScale,
-                endValue = 1f,
-                minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
-                property = getScaleProperty(),
-                view = folder.content,
+                contentScaleAnimator = contentScaleAnimator,
+                animationData = animationData,
+                clipRevealData = clipRevealData,
             )
             playSpringAnimation(
                 context = folder.context,
@@ -251,6 +264,72 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 property = MULTI_PROPERTY_VALUE,
                 view = property,
             )
+        }
+
+        private fun attachJellyTrigger(
+            folder: Folder,
+            animatorSet: AnimatorSet,
+            contentScaleAnimator: ValueAnimator,
+            animationData: FolderAnimationData,
+            clipRevealData: ClipRevealData,
+        ) {
+            val isOpening = animationData.isOpening
+            val scaleSpan = 1f - animationData.initialFolderScale
+            val useScaleProgress = abs(scaleSpan) > 0.01f
+            val trigger =
+                object : AnimatorListenerAdapter(), ValueAnimator.AnimatorUpdateListener {
+                    private var triggered = false
+                    private var cancelled = false
+
+                    override fun onAnimationUpdate(anim: ValueAnimator) {
+                        if (triggered || cancelled) return
+                        if (isOpening) {
+                            val reached =
+                                if (useScaleProgress) {
+                                    (folder.content.scaleX - animationData.initialFolderScale) /
+                                        scaleSpan >= FolderJellyAnimator.OPEN_TRIGGER_PROGRESS
+                                } else {
+                                    anim.animatedFraction >=
+                                        FolderJellyAnimator.SPRING_OPEN_FALLBACK_FRACTION
+                                }
+                            if (reached) {
+                                triggered = true
+                                folder.playOpenJelly(animationData.xDistance, animationData.yDistance)
+                            }
+                        } else {
+                            val reached =
+                                if (useScaleProgress) {
+                                    (1f - folder.content.scaleX) / scaleSpan >=
+                                        FolderJellyAnimator.SPRING_CLOSE_IMPACT_PROGRESS
+                                } else {
+                                    anim.animatedFraction >=
+                                        FolderJellyAnimator.SPRING_CLOSE_FALLBACK_FRACTION
+                                }
+                            if (reached) {
+                                triggered = true
+                                folder.playCloseImpactJelly(
+                                    animationData.xDistance,
+                                    animationData.yDistance,
+                                    clipRevealData.backgroundStartRect.exactCenterX(),
+                                    clipRevealData.backgroundStartRect.exactCenterY(),
+                                )
+                            }
+                        }
+                    }
+
+                    override fun onAnimationCancel(animation: Animator) {
+                        cancelled = true
+                    }
+
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (isOpening && !triggered && !cancelled) {
+                            triggered = true
+                            folder.playOpenJelly(animationData.xDistance, animationData.yDistance)
+                        }
+                    }
+                }
+            contentScaleAnimator.addUpdateListener(trigger)
+            animatorSet.addListener(trigger)
         }
 
         private fun addAlphaAndColorAnimators(

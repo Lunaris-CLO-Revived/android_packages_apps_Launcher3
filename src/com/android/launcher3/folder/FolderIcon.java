@@ -200,6 +200,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private FolderPreviewLayout.ItemPlacement mPressedPreviewItem;
 
     private ValueAnimator mPressScaleAnimator;
+    @Nullable
+    private FolderJellyAnimator mJellyAnimator;
+    @Nullable
+    private RectF mJellyPivotBounds;
 
     private int mDefaultLabelPaddingTop = -1;
     private int mDefaultLabelPaddingBottom = -1;
@@ -1633,6 +1637,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     public void setReorderBounceScale(float scale) {
+        if (mJellyAnimator != null) {
+            mJellyAnimator.cancel();
+        }
         mScaleForReorderBounce = scale;
         super.setScaleX(scale);
         super.setScaleY(scale);
@@ -1645,7 +1652,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     public void setPressed(boolean pressed) {
+        boolean wasPressed = isPressed();
         super.setPressed(pressed);
+        if (pressed == wasPressed && mJellyAnimator != null && mJellyAnimator.isRunning()) {
+            return;
+        }
+        if (mJellyAnimator != null) {
+            mJellyAnimator.cancel();
+        }
         if (mPressScaleAnimator != null) {
             mPressScaleAnimator.cancel();
         }
@@ -1653,9 +1667,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         float targetScale = pressed ? 0.95f : 1.0f;
         float stiffness = pressed ? 400f : 200f;
         float damping = pressed ? 0.85f : 0.65f;
+        float startScale = (getScaleX() + getScaleY()) * 0.5f;
 
         ValueAnimator animator = new com.android.launcher3.anim.SpringAnimationBuilder(getContext())
-                .setStartValue(getScaleX())
+                .setStartValue(startScale)
                 .setEndValue(targetScale * mScaleForReorderBounce)
                 .setStiffness(stiffness)
                 .setDampingRatio(damping)
@@ -1664,6 +1679,65 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
         animator.start();
         mPressScaleAnimator = animator;
+    }
+
+    private FolderJellyAnimator getOrCreateJellyAnimator() {
+        if (mJellyAnimator == null) {
+            mJellyAnimator = new FolderJellyAnimator(this);
+        }
+        return mJellyAnimator;
+    }
+
+    void playCloseJelly(float travelDx, float travelDy) {
+        if (mPressScaleAnimator != null) {
+            mPressScaleAnimator.cancel();
+            mPressScaleAnimator = null;
+        }
+        RectF bounds = resolveJellyPivot();
+        float amplitude = isMultiSpanFolder()
+                ? FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE
+                : 1f;
+        getOrCreateJellyAnimator().playCloseJelly(
+                travelDx,
+                travelDy,
+                bounds.centerX(),
+                bounds.centerY(),
+                mScaleForReorderBounce,
+                amplitude);
+    }
+
+    void continueCloseJelly(@NonNull FolderJellyAnimator.HandoffState state) {
+        if (mPressScaleAnimator != null) {
+            mPressScaleAnimator.cancel();
+            mPressScaleAnimator = null;
+        }
+        RectF bounds = resolveJellyPivot();
+        getOrCreateJellyAnimator().continueCloseJelly(
+                state,
+                bounds.centerX(),
+                bounds.centerY(),
+                mScaleForReorderBounce);
+    }
+
+    void cancelJellyAndResetIfRunning() {
+        if (mJellyAnimator != null && mJellyAnimator.isRunning()) {
+            mJellyAnimator.reset(mScaleForReorderBounce);
+        }
+    }
+
+    private RectF resolveJellyPivot() {
+        if (mJellyPivotBounds == null) {
+            mJellyPivotBounds = new RectF();
+        }
+        mBackground.getScaledBounds(mJellyPivotBounds);
+        if (mJellyPivotBounds.isEmpty()) {
+            mPreviewItemManager.recomputePreviewDrawingParams();
+            mBackground.getScaledBounds(mJellyPivotBounds);
+        }
+        if (mJellyPivotBounds.isEmpty()) {
+            mJellyPivotBounds.set(0f, 0f, getWidth(), getHeight());
+        }
+        return mJellyPivotBounds;
     }
 
     @Override
@@ -1704,6 +1778,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
         LauncherPrefs.get(getContext()).removeListener(
                 mPreviewBlurPrefListener, LauncherPrefs.FOLDER_PREVIEW_BLUR);
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset(mScaleForReorderBounce);
+        }
         if (mPressScaleAnimator != null) {
             mPressScaleAnimator.cancel();
         }
@@ -1716,8 +1793,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mPressScaleAnimator.cancel();
             mPressScaleAnimator = null;
         }
-        setScaleX(mScaleForReorderBounce);
-        setScaleY(mScaleForReorderBounce);
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset(mScaleForReorderBounce);
+        } else {
+            setScaleX(mScaleForReorderBounce);
+            setScaleY(mScaleForReorderBounce);
+        }
     }
 
     @Override
