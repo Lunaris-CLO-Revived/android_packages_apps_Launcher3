@@ -35,6 +35,7 @@ import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.ButtonDropTarget;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.PendingAddItemInfo;
 import com.android.launcher3.R;
@@ -308,24 +309,27 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
         } else {
             return actions;
         }
-        if ((providerInfo.resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0) {
+        boolean freeResize = LauncherPrefs.FREE_WIDGET_RESIZE.get(mContext);
+        if (freeResize || (providerInfo.resizeMode & AppWidgetProviderInfo.RESIZE_HORIZONTAL) != 0) {
             if (layout.isRegionVacant(info.cellX + info.spanX, info.cellY, 1, info.spanY) ||
                     layout.isRegionVacant(info.cellX - 1, info.cellY, 1, info.spanY)) {
                 actions.add(increaseWidthAction());
             }
 
-            if (info.spanX > info.minSpanX && info.spanX > 1) {
+            int minSpanX = freeResize ? 1 : info.minSpanX;
+            if (info.spanX > minSpanX && info.spanX > 1) {
                 actions.add(decreaseWidthAction());
             }
         }
 
-        if ((providerInfo.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0) {
+        if (freeResize || (providerInfo.resizeMode & AppWidgetProviderInfo.RESIZE_VERTICAL) != 0) {
             if (layout.isRegionVacant(info.cellX, info.cellY + info.spanY, info.spanX, 1) ||
                     layout.isRegionVacant(info.cellX, info.cellY - 1, info.spanX, 1)) {
                 actions.add(increaseHeightAction());
             }
 
-            if (info.spanY > info.minSpanY && info.spanY > 1) {
+            int minSpanY = freeResize ? 1 : info.minSpanY;
+            if (info.spanY > minSpanY && info.spanY > 1) {
                 actions.add(decreaseHeightAction());
             }
         }

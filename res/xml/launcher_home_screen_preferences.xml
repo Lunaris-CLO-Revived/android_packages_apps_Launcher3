@@ -742,6 +742,14 @@
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
 
+        <SwitchPreferenceCompat
+            android:key="pref_free_widget_resize"
+            android:title="@string/free_widget_resize_title"
+            android:summary="@string/free_widget_resize_summary"
+            android:defaultValue="false"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

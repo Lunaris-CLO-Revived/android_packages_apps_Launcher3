@@ -41,6 +41,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.Reorderable
 import com.android.launcher3.dragndrop.DraggableView
 import com.android.launcher3.model.data.ItemInfo
@@ -260,6 +261,18 @@ class WidgetStackView @JvmOverloads constructor(
         val currentX = max(1, stack.spanX)
         val currentY = max(1, stack.spanY)
         val idp = Launcher.getLauncher(context).deviceProfile.inv
+        if (LauncherPrefs.FREE_WIDGET_RESIZE.get(context)) {
+            val maxX = max(currentX, idp.numColumns)
+            val maxY = max(currentY, idp.numRows)
+            return StackResizeBounds(
+                minSpanX = 1,
+                maxSpanX = maxX,
+                minSpanY = 1,
+                maxSpanY = maxY,
+                canResizeHorizontal = maxX > 1,
+                canResizeVertical = maxY > 1,
+            )
+        }
         var minX = 1
         var maxX = max(currentX, idp.numColumns)
         var minY = 1

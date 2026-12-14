@@ -137,12 +137,17 @@ private class WidgetResizeTarget(
         updateFrameAppearance()
     }
 
+    private val freeResize = LauncherPrefs.FREE_WIDGET_RESIZE.get(launcher)
+    private val idp = launcher.deviceProfile.inv
+
     override val view: View = widgetView
     override val itemInfo: ItemInfo = widgetView.tag as LauncherAppWidgetInfo
-    override val minSpanX: Int = providerInfo.minSpanX
-    override val minSpanY: Int = providerInfo.minSpanY
-    override val maxSpanX: Int = providerInfo.maxSpanX
-    override val maxSpanY: Int = providerInfo.maxSpanY
+    override val minSpanX: Int = if (freeResize) 1 else providerInfo.minSpanX
+    override val minSpanY: Int = if (freeResize) 1 else providerInfo.minSpanY
+    override val maxSpanX: Int =
+        if (freeResize) max(idp.numColumns, itemInfo.spanX) else providerInfo.maxSpanX
+    override val maxSpanY: Int =
+        if (freeResize) max(idp.numRows, itemInfo.spanY) else providerInfo.maxSpanY
     override val visualScale: Float
         get() = widgetView.scaleToFit
 
