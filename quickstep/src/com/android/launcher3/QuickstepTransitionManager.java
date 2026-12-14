@@ -804,7 +804,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 float[] scale = new float[]{view.getScaleX(), scales[1]};
 
                 Animations.Companion.cancelOngoingAnimation(view);
-                view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                if (view instanceof Hotseat hs && hs.hasLiveBlurBackground()) {
+                    if (view.getLayerType() != View.LAYER_TYPE_NONE) {
+                        view.setLayerType(View.LAYER_TYPE_NONE, null);
+                    }
+                } else {
+                    view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                }
                 Animations.Companion.setOngoingAnimation(view, launcherAnimator);
 
                 ObjectAnimator scaleAnim = ObjectAnimator.ofFloat(view, SCALE_PROPERTY, scale)
@@ -816,7 +822,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             endListener = () -> {
                 viewsToAnimate.forEach(view -> {
                     SCALE_PROPERTY.set(view, 1f);
-                    view.setLayerType(View.LAYER_TYPE_NONE, null);
+                    if (view.getLayerType() != View.LAYER_TYPE_NONE) {
+                        view.setLayerType(View.LAYER_TYPE_NONE, null);
+                    }
 
                     // Reset the cached animation.
                     Animations.Companion.setOngoingAnimation(view, null /* animation */);
