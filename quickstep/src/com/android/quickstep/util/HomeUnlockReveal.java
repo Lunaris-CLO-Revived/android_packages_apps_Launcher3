@@ -45,8 +45,9 @@ import java.util.Comparator;
 public final class HomeUnlockReveal
         implements WorkspaceUnlockAnimation, ViewTreeObserver.OnPreDrawListener {
     private static final float LANDING_TOLERANCE = 0.02f;
-    private static final double CLOCK_LAG = 0.04;
+    private static final double CLOCK_LAG = 0.02;
     private static final double CLOCK_LANDING_FRACTION = 0.772;
+    private static final long MAX_CLOCK_DURATION_MS = 450L;
     private final Launcher mLauncher;
     private final ArrayMap<View, ViewState> mViews = new ArrayMap<>();
     private final ArrayMap<ViewGroup, ClippingState> mClipping = new ArrayMap<>();
@@ -141,7 +142,7 @@ public final class HomeUnlockReveal
         }
         if (!collectDock()) return false;
         if (!mTimelineFrozen && (mDuration == 0 || mViews.size() != previousViewCount)) {
-            mDockDelay = Math.round((double) (mMaxResponse * 0.3f * 1000f)) / 1000.0;
+            mDockDelay = Math.round((double) (mMaxResponse * 0.22f * 1000f)) / 1000.0;
             mDuration = mDockDelay + Math.max(mDockTranslation.maxDuration(),
                     mDockAlpha.maxDuration());
             for (int i = 0; i < mItemSprings.size(); i++) {
@@ -221,8 +222,13 @@ public final class HomeUnlockReveal
     @Override
     public boolean onPreDraw() {
         if (mObserver == null) return true;
+        if (!isSceneValid()) {
+            reset();
+            return true;
+        }
+        if (mTimelineFrozen) return true;
         int previousViewCount = mViews.size();
-        if (!isSceneValid() || !collectViews()) {
+        if (!collectViews()) {
             reset();
             return true;
         }
@@ -276,7 +282,7 @@ public final class HomeUnlockReveal
             landing = mDockDelay + mDockTranslation.landingTime(LANDING_TOLERANCE);
         }
         double clock = (landing + CLOCK_LAG) / CLOCK_LANDING_FRACTION;
-        return Math.round(Math.min(mDuration, clock) * 1000);
+        return Math.min(MAX_CLOCK_DURATION_MS, Math.round(Math.min(mDuration, clock) * 1000));
     }
 
     public boolean isPrepared() {
@@ -298,7 +304,7 @@ public final class HomeUnlockReveal
             return;
         }
         mUnlockAmount = Utilities.boundToRange(amount, 0f, 1f);
-        double seconds = Math.round(mDuration * mUnlockAmount * 1000) / 1000.0;
+        double seconds = mDuration * mUnlockAmount;
         mFinished = true;
         for (int i = 0; i < mItemSprings.size(); i++) {
             SpringState spring = mItemSprings.valueAt(i);
@@ -448,6 +454,7 @@ public final class HomeUnlockReveal
         private final float mDockX;
         private final float mDockY;
         private final LayoutState mLayout;
+        private final boolean mPromotedHardwareLayer;
 
         ViewState(View view, CosUnlockAnimationSpec.Item item, SpringState itemSpring,
                 MultiProperty alphaChannel, MultiProperty translationXChannel,
@@ -473,6 +480,13 @@ public final class HomeUnlockReveal
             mDockX = dockX;
             mDockY = dockY;
             mLayout = new LayoutState(view);
+            if (item != null && view.isHardwareAccelerated()
+                    && view.getLayerType() == View.LAYER_TYPE_NONE) {
+                view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                mPromotedHardwareLayer = true;
+            } else {
+                mPromotedHardwareLayer = false;
+            }
         }
 
         boolean hasLayoutChanged() {
@@ -533,6 +547,9 @@ public final class HomeUnlockReveal
                 mView.setScaleY(mScaleY * fit);
             }
             setTranslation(0f, 0f);
+            if (mPromotedHardwareLayer && mView.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                mView.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
         }
     }
 }
