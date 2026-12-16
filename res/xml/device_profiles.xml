@@ -578,7 +578,9 @@
             launcher:startAlignTaskbarLandscape="true"
             launcher:canBeDefault="true" />
 
-=======
+
+    </grid-option>
+    <grid-option
         launcher:name="6_by_7"
         launcher:numRows="7"
         launcher:numColumns="6"
