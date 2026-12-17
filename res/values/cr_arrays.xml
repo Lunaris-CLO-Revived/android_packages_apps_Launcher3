@@ -201,6 +201,18 @@
         <item>scale</item>
     </string-array>
 
+    <string-array name="recents_overview_style_entries">
+        <item>@string/recents_overview_style_new</item>
+        <item>@string/recents_overview_style_legacy</item>
+        <item>@string/recents_overview_style_centered</item>
+    </string-array>
+
+    <string-array name="recents_overview_style_values" translatable="false">
+        <item>new</item>
+        <item>legacy</item>
+        <item>centered</item>
+    </string-array>
+
     <string-array name="recents_styles_entries">
         <item>@string/recents_style_default</item>
         <item>@string/recents_style_stock</item>

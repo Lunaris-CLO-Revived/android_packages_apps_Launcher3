@@ -67,7 +67,6 @@ import com.android.launcher3.InvariantDeviceProfile;
 import com.android.launcher3.LauncherAnimationRunner;
 import com.android.launcher3.LauncherAnimationRunner.AnimationResult;
 import com.android.launcher3.LauncherAnimationRunner.RemoteAnimationFactory;
-import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherRootView;
 import com.android.launcher3.R;
 import com.android.launcher3.SplitScreenUiState;
@@ -176,9 +175,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         mFallbackRecentsView = (FallbackActivityRecentsView) recentsViewStub.inflate();
 
         ViewStub actionsStub = rootView.findViewById(R.id.overview_actions_view_stub);
-        actionsStub.setLayoutResource(LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(this)
-                ? R.layout.overview_actions_container
-                : R.layout.overview_actions_container_legacy);
+        actionsStub.setLayoutResource(OverviewActionsView.getLayoutRes(this));
         actionsStub.inflate();
 
         mActionsView = rootView.findViewById(R.id.overview_actions_view);

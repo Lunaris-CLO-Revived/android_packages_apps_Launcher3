@@ -393,10 +393,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         ViewStub actionsStub = findViewById(R.id.overview_actions_view_stub);
         if (actionsStub != null) {
-            actionsStub.setLayoutResource(
-                    LauncherPrefs.RECENTS_NEW_OVERVIEW_STYLE.get(this)
-                            ? R.layout.overview_actions_container
-                            : R.layout.overview_actions_container_legacy);
+            actionsStub.setLayoutResource(OverviewActionsView.getLayoutRes(this));
             actionsStub.inflate();
         }
         mActionsView = findViewById(R.id.overview_actions_view);
