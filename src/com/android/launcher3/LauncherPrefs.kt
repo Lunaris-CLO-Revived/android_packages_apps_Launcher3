@@ -398,6 +398,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val RECENTS_TASK_CORNER_RADIUS = backedUpItem("pref_recents_task_corner_radius", 26)
         @JvmField val RECENTS_OVERVIEW_STYLE = backedUpItem("pref_recents_overview_style", "new")
+        @JvmField val RECENTS_ACTIONS_BLUR = backedUpItem("pref_recents_actions_blur", false)
         @JvmField val RECENTS_SCROLL_VIBRATE = backedUpItem("pref_recents_scroll_vibrate", true)
         @JvmField val SEARCH_RADIUS_SIZE = backedUpItem("pref_search_radius_size", 100)
         @JvmField val SERAPHIX_HOLDER_ID = backedUpItem("pref_seraphix_holder_id", -1)

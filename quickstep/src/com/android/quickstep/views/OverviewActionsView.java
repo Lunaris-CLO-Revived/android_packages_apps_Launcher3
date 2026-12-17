@@ -20,10 +20,17 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Process;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.util.AttributeSet;
+import android.view.CrossWindowBlurListeners;
 import android.view.HapticFeedbackConstants;
 import android.util.Log;
 import android.util.TypedValue;
@@ -44,6 +51,7 @@ import android.widget.TextView;
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 
+import com.android.axion.blur.ui.view.AxViewBackdropBlur;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.LauncherPrefs;
@@ -55,6 +63,7 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.MemoryUtils;
 import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;
+import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.VibratorWrapper;
 import com.android.quickstep.TaskOverlayFactory.OverlayUICallbacks;
 import com.android.quickstep.util.LayoutUtils;
@@ -63,7 +72,9 @@ import com.android.wm.shell.shared.TypefaceUtils.FontFamily;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.function.Consumer;
 
 import static com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR;
 
@@ -216,6 +227,30 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     private boolean mLockPillAtThreshold = false;
     private boolean mLockPillInitialLocked = false;
 
+    private static final float BLUR_SURFACE_ALPHA = 0.4f;
+
+    private final AxViewBackdropBlur mBackdropBlur = new AxViewBackdropBlur(this, false);
+    private final ArrayList<BlurTarget> mBlurTargets = new ArrayList<>();
+    private final Consumer<Boolean> mCrossWindowBlurListener =
+            this::onCrossWindowBlurEnabledChanged;
+    private boolean mActionsBlur;
+    private int mBlurDepth;
+    private boolean mCrossWindowBlurEnabled;
+    private boolean mBlurBackgroundsApplied;
+
+    private static final class BlurTarget {
+        final View view;
+        final Drawable original;
+        final GradientDrawable shape;
+        GradientDrawable surface;
+
+        BlurTarget(View view, Drawable original, GradientDrawable shape) {
+            this.view = view;
+            this.original = original;
+            this.shape = shape;
+        }
+    }
+
     private static final long LOCK_PILL_FADE_DURATION = 180L;
     private static final PathInterpolator LOCK_PILL_INTERP =
             new PathInterpolator(0.2f, 0f, 0f, 1f);
@@ -246,6 +281,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         mScreenshot = mPrefs.getBoolean(KEY_RECENTS_SCREENSHOT, true);
         mClearAll = mPrefs.getBoolean(KEY_RECENTS_CLEAR_ALL, true);
         mLens = mPrefs.getBoolean(KEY_RECENTS_LENS, true);
+        updateBlurPreferences();
     }
 
     @Override
@@ -255,6 +291,13 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             mPrefs.registerOnSharedPreferenceChangeListener(this);
             mPrefsRegistered = true;
         }
+        updateBlurPreferences();
+        mBackdropBlur.setOnCustomizationChangedListener(this::updateBlurState);
+        mBackdropBlur.onAttachedToWindow();
+        mCrossWindowBlurEnabled = CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled();
+        CrossWindowBlurListeners.getInstance().addListener(
+                getContext().getMainExecutor(), mCrossWindowBlurListener);
+        updateBlurState();
     }
 
     @Override
@@ -265,7 +308,126 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             mPrefs.unregisterOnSharedPreferenceChangeListener(this);
             mPrefsRegistered = false;
         }
+        CrossWindowBlurListeners.getInstance().removeListener(mCrossWindowBlurListener);
+        mBackdropBlur.setOnCustomizationChangedListener(null);
+        mBackdropBlur.onDetachedFromWindow();
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        mBackdropBlur.onVisibilityAggregated(isVisible);
+    }
+
+    @Override
+    protected boolean verifyDrawable(Drawable who) {
+        return super.verifyDrawable(who) || mBackdropBlur.verifyDrawable(who);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mBlurBackgroundsApplied) {
+            for (BlurTarget target : mBlurTargets) {
+                updateBlurCornerRadius(target);
+            }
+        }
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (mBlurBackgroundsApplied && canvas.isHardwareAccelerated()) {
+            for (BlurTarget target : mBlurTargets) {
+                mBackdropBlur.draw(canvas, target.view);
+            }
+        }
+        super.dispatchDraw(canvas);
+    }
+
+    private void onCrossWindowBlurEnabledChanged(boolean enabled) {
+        mCrossWindowBlurEnabled = enabled;
+        updateBlurState();
+    }
+
+    private void updateBlurPreferences() {
+        mActionsBlur = LauncherPrefs.RECENTS_ACTIONS_BLUR.get(getContext());
+        mBlurDepth = Math.max(0, LauncherPrefs.BLUR_DEPTH.get(getContext()));
+        mBackdropBlur.setBlurRadiusPx(mBlurDepth);
+    }
+
+    private boolean isBlurAvailable() {
+        return mActionsBlur && mCrossWindowBlurEnabled && isAttachedToWindow()
+                && isHardwareAccelerated() && !mBlurTargets.isEmpty()
+                && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
+                        || mBackdropBlur.isTintOverrideEnabled()
+                        || mBackdropBlur.isLiquidGlassActive());
+    }
+
+    private void updateBlurState() {
+        boolean available = isBlurAvailable();
+        mBackdropBlur.setEnabled(available);
+        applyBlurBackgrounds(available);
+        invalidate();
+    }
+
+    private void collectBlurTargets() {
+        mBlurTargets.clear();
+        int[] ids = {R.id.action_screenshot, R.id.action_split, R.id.action_lens,
+                R.id.action_clear_all, R.id.action_save_app_pair};
+        for (int id : ids) {
+            View view = findViewById(id);
+            if (view == null) continue;
+            Drawable background = view.getBackground();
+            Drawable base = background instanceof RippleDrawable ripple
+                    && ripple.getNumberOfLayers() > 0 ? ripple.getDrawable(0) : background;
+            if (base instanceof GradientDrawable shape && shape.getConstantState() != null) {
+                mBlurTargets.add(new BlurTarget(view, background, shape));
+            }
+        }
+    }
+
+    private void applyBlurBackgrounds(boolean blur) {
+        if (!blur && !mBlurBackgroundsApplied) return;
+        for (BlurTarget target : mBlurTargets) {
+            if (blur) {
+                GradientDrawable surface = (GradientDrawable) target.shape.getConstantState()
+                        .newDrawable(getResources(), target.view.getContext().getTheme())
+                        .mutate();
+                surface.setAlpha(mBackdropBlur.isTintOverrideEnabled()
+                        ? 0 : Math.round(255 * BLUR_SURFACE_ALPHA));
+                target.surface = surface;
+                updateBlurCornerRadius(target);
+                GradientDrawable mask = new GradientDrawable();
+                mask.setColor(Color.WHITE);
+                mask.setCornerRadius(surface.getCornerRadius());
+                target.view.setBackground(surface);
+                target.view.setForeground(new RippleDrawable(ColorStateList.valueOf(
+                        Themes.getAttrColor(target.view.getContext(),
+                                android.R.attr.colorControlHighlight)), null, mask));
+            } else {
+                target.surface = null;
+                target.view.setBackground(target.original);
+                target.view.setForeground(null);
+            }
+        }
+        mBlurBackgroundsApplied = blur;
+    }
+
+    private void updateBlurCornerRadius(BlurTarget target) {
+        if (target.surface == null) return;
+        float radius = target.shape.getCornerRadius();
+        int width = target.view.getWidth();
+        int height = target.view.getHeight();
+        if (width > 0 && height > 0) {
+            radius = Math.min(radius, Math.min(width, height) / 2f);
+        }
+        target.surface.setCornerRadius(radius);
+        if (target.view.getForeground() instanceof RippleDrawable ripple
+                && ripple.findDrawableByLayerId(android.R.id.mask)
+                        instanceof GradientDrawable mask) {
+            mask.setCornerRadius(radius);
+        }
     }
 
     private void clearChildClickListeners() {
@@ -321,6 +483,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         mLockPillContainer = findViewById(R.id.lock_pill_container);
         mLockPillText = findViewById(R.id.lock_pill_text);
         mLockPillIcon = findViewById(R.id.lock_pill_icon);
+        collectBlurTargets();
         updateVisibilities();
     }
 
@@ -546,6 +709,11 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             mClearAll = prefs.getBoolean(KEY_RECENTS_CLEAR_ALL, true);
         } else if (key.equals(KEY_RECENTS_LENS)) {
             mLens = prefs.getBoolean(KEY_RECENTS_LENS, true);
+        } else if (LauncherPrefs.RECENTS_ACTIONS_BLUR.getSharedPrefKey().equals(key)
+                || LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)) {
+            updateBlurPreferences();
+            updateBlurState();
+            return;
         }
         updateVisibilities();
     }

@@ -541,6 +541,8 @@
     <string name="recents_overview_style_new">New</string>
     <string name="recents_overview_style_legacy">Legacy</string>
     <string name="recents_overview_style_centered">Centered</string>
+    <string name="recents_actions_blur_title">Blur action buttons</string>
+    <string name="recents_actions_blur_summary">Use blur behind the recents action buttons</string>
 
     <string name="hotseat_qsb_height_title">QSB height</string>
     <string name="hotseat_qsb_height_summary">Use full QSB height instead of icon height</string>
