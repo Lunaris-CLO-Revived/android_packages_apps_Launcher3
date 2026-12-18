@@ -1031,9 +1031,27 @@ class WidgetStackView @JvmOverloads constructor(
     }
 
     fun playClickJelly() {
-        val animator = jellyAnimator ?: FolderJellyAnimator(this).also { jellyAnimator = it }
-        animator.playOpenJelly(0f, 0f, scaleToFit * reorderBounceScale)
+        getOrCreateJellyAnimator().playOpenJelly(0f, 0f, scaleToFit * reorderBounceScale)
     }
+
+    fun playCloseJelly(travelDx: Float, travelDy: Float, pivotX: Float, pivotY: Float) {
+        getOrCreateJellyAnimator().playCloseJelly(
+            travelDx,
+            travelDy,
+            pivotX,
+            pivotY,
+            scaleToFit * reorderBounceScale,
+            FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE,
+        )
+    }
+
+    fun continueCloseJelly(state: FolderJellyAnimator.HandoffState, pivotX: Float, pivotY: Float) {
+        getOrCreateJellyAnimator()
+            .continueCloseJelly(state, pivotX, pivotY, scaleToFit * reorderBounceScale)
+    }
+
+    private fun getOrCreateJellyAnimator(): FolderJellyAnimator =
+        jellyAnimator ?: FolderJellyAnimator(this).also { jellyAnimator = it }
 
     fun cancelClickJelly() {
         jellyAnimator?.takeIf { it.isRunning }?.reset(scaleToFit * reorderBounceScale)

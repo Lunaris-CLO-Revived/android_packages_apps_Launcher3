@@ -173,10 +173,34 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
             stack.playClickJelly();
             return;
         }
+        getOrCreateJellyAnimator().playOpenJelly(0f, 0f, mScaleToFit * mScaleForReorderBounce);
+    }
+
+    public void playCloseJelly(float travelDx, float travelDy, float pivotX, float pivotY) {
+        if (getParent() instanceof WidgetStackView stack) {
+            stack.playCloseJelly(travelDx, travelDy, pivotX, pivotY);
+            return;
+        }
+        getOrCreateJellyAnimator().playCloseJelly(travelDx, travelDy, pivotX, pivotY,
+                mScaleToFit * mScaleForReorderBounce,
+                FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE);
+    }
+
+    public void continueCloseJelly(FolderJellyAnimator.HandoffState state,
+            float pivotX, float pivotY) {
+        if (getParent() instanceof WidgetStackView stack) {
+            stack.continueCloseJelly(state, pivotX, pivotY);
+            return;
+        }
+        getOrCreateJellyAnimator().continueCloseJelly(state, pivotX, pivotY,
+                mScaleToFit * mScaleForReorderBounce);
+    }
+
+    private FolderJellyAnimator getOrCreateJellyAnimator() {
         if (mJellyAnimator == null) {
             mJellyAnimator = new FolderJellyAnimator(this);
         }
-        mJellyAnimator.playOpenJelly(0f, 0f, mScaleToFit * mScaleForReorderBounce);
+        return mJellyAnimator;
     }
 
     public void cancelClickJelly() {

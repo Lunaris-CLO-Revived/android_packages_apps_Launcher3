@@ -39,6 +39,7 @@ import com.android.launcher3.Flags;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.dragndrop.DragLayer;
+import com.android.launcher3.folder.FolderJellyAnimator;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.FloatingView;
@@ -72,6 +73,12 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
     private boolean mAppTargetIsTranslucent;
 
     private float mIconOffsetY;
+
+    private final FolderJellyAnimator mJellyAnimator = new FolderJellyAnimator(this);
+    private boolean mCloseStarted;
+    private boolean mCloseJellyPlayed;
+    private float mCloseStartX;
+    private float mCloseStartY;
 
     public FloatingWidgetView(Context context) {
         this(context, null);
@@ -229,6 +236,32 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
                 Utilities.mapBoundToRange(linearProgress,
                         widgetAlphaLowerBound, 1f, 1f, 0f, LINEAR),
                 cornerRadiusProgress);
+        maybePlayCloseJelly(linearProgress, 1f - cornerRadiusProgress, backgroundPosition);
+    }
+
+    private void maybePlayCloseJelly(float positionProgress, float scaleProgress,
+            RectF backgroundPosition) {
+        if (mAppWidgetView == null || mCloseJellyPlayed) return;
+        if (!mCloseStarted) {
+            mCloseStarted = true;
+            mCloseStartX = backgroundPosition.centerX();
+            mCloseStartY = backgroundPosition.centerY();
+        }
+        if (Math.min(positionProgress, scaleProgress)
+                < FolderJellyAnimator.SPRING_CLOSE_IMPACT_PROGRESS) {
+            return;
+        }
+        mCloseJellyPlayed = true;
+        float travelDx = backgroundPosition.centerX() - mCloseStartX;
+        float travelDy = backgroundPosition.centerY() - mCloseStartY;
+        if (mAppTargetIsTranslucent) {
+            mAppWidgetView.playCloseJelly(travelDx, travelDy,
+                    mBackgroundOffset.centerX(), mBackgroundOffset.centerY());
+        } else {
+            mJellyAnimator.playCloseJelly(travelDx, travelDy,
+                    backgroundPosition.centerX(), backgroundPosition.centerY() + mIconOffsetY,
+                    1f, FolderJellyAnimator.MULTI_SPAN_CLOSE_AMPLITUDE);
+        }
     }
 
     public float getOutlineRadius() {
@@ -309,6 +342,7 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
     }
 
     private void finish(QuickstepLauncher launcher, DragLayer dragLayer) {
+        FolderJellyAnimator.HandoffState jellyHandoff = mJellyAnimator.consumeHandoffState();
         mAppWidgetView.setAlpha(1f);
         GhostView.removeGhost(mAppWidgetView);
         ((ViewGroup) dragLayer.getParent()).removeView(this);
@@ -316,6 +350,10 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
         mBackgroundView.finish();
         // Removing GhostView must occur before ending deferrals. See b/190818220
         mAppWidgetView.setUpdatesDeferred(false);
+        if (jellyHandoff != null) {
+            mAppWidgetView.continueCloseJelly(jellyHandoff,
+                    mBackgroundOffset.centerX(), mBackgroundOffset.centerY());
+        }
         recycle();
         launcher.getViewCache().recycleView(R.layout.floating_widget_view, this);
     }
@@ -329,6 +367,9 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
     }
 
     private void recycle() {
+        mJellyAnimator.reset();
+        mCloseStarted = false;
+        mCloseJellyPlayed = false;
         mIconOffsetY = 0;
         mEndRunnable = null;
         mFastFinishRunnable = null;
