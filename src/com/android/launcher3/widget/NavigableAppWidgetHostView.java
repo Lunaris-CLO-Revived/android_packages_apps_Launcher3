@@ -26,8 +26,11 @@ import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
 
+import androidx.annotation.Nullable;
+
 import com.android.launcher3.Reorderable;
 import com.android.launcher3.dragndrop.DraggableView;
+import com.android.launcher3.folder.FolderJellyAnimator;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.views.ActivityContext;
 
@@ -48,6 +51,9 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
     private float mScaleToFit = 1f;
 
     private float mScaleForReorderBounce = 1f;
+
+    @Nullable
+    private FolderJellyAnimator mJellyAnimator;
 
     @ViewDebug.ExportedProperty(category = "launcher")
     private boolean mChildrenFocused;
@@ -162,7 +168,36 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
         setSelected(childIsFocused);
     }
 
+    public void playClickJelly() {
+        if (getParent() instanceof WidgetStackView stack) {
+            stack.playClickJelly();
+            return;
+        }
+        if (mJellyAnimator == null) {
+            mJellyAnimator = new FolderJellyAnimator(this);
+        }
+        mJellyAnimator.playOpenJelly(0f, 0f, mScaleToFit * mScaleForReorderBounce);
+    }
+
+    public void cancelClickJelly() {
+        if (getParent() instanceof WidgetStackView stack) {
+            stack.cancelClickJelly();
+        }
+        if (mJellyAnimator != null && mJellyAnimator.isRunning()) {
+            mJellyAnimator.reset(mScaleToFit * mScaleForReorderBounce);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelClickJelly();
+        super.onDetachedFromWindow();
+    }
+
     private void updateScale() {
+        if (mJellyAnimator != null) {
+            mJellyAnimator.reset();
+        }
         Log.d(TAG, "updateScale - [fitScale,bounceScale]: ["
                 + mScaleToFit + "," + mScaleForReorderBounce + "]");
         super.setScaleX(mScaleToFit * mScaleForReorderBounce);
@@ -186,6 +221,9 @@ public abstract class NavigableAppWidgetHostView extends AppWidgetHostView
     }
 
     public void setScaleToFit(float scale) {
+        if (scale == mScaleToFit && mJellyAnimator != null && mJellyAnimator.isRunning()) {
+            return;
+        }
         mScaleToFit = scale;
         updateScale();
     }

@@ -48,7 +48,8 @@ class FolderJellyAnimator(private val view: View) {
     val isRunning: Boolean
         get() = scaleXSpring.isRunning || scaleYSpring.isRunning
 
-    fun playOpenJelly(travelDx: Float, travelDy: Float) {
+    @JvmOverloads
+    fun playOpenJelly(travelDx: Float, travelDy: Float, targetScale: Float = 1f) {
         if (!canAnimate()) return
 
         val pivotX = if (view.width > 0) view.width / 2f else (view.layoutParams?.width ?: 0) / 2f
@@ -59,13 +60,15 @@ class FolderJellyAnimator(private val view: View) {
         }
 
         val axisBias = resolveAxisBias(travelDx, travelDy)
-        val velocityX = -axisBias * OPEN_DIRECTIONAL_IMPULSE + OPEN_EXPANSION_IMPULSE
-        val velocityY = axisBias * OPEN_DIRECTIONAL_IMPULSE + OPEN_EXPANSION_IMPULSE
+        val directional = OPEN_DIRECTIONAL_IMPULSE * targetScale
+        val expansion = OPEN_EXPANSION_IMPULSE * targetScale
+        val velocityX = -axisBias * directional + expansion
+        val velocityY = axisBias * directional + expansion
 
         startSprings(
             startScaleX = view.scaleX,
             startScaleY = view.scaleY,
-            targetScale = 1f,
+            targetScale = targetScale,
             velocityX = velocityX,
             velocityY = velocityY,
             stiffness = SCALE_STIFFNESS,

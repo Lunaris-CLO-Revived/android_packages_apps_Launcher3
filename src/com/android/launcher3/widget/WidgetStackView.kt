@@ -44,6 +44,7 @@ import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.Reorderable
 import com.android.launcher3.dragndrop.DraggableView
+import com.android.launcher3.folder.FolderJellyAnimator
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.model.data.WidgetStackInfo
@@ -108,6 +109,7 @@ class WidgetStackView @JvmOverloads constructor(
     private val translateDelegate = MultiTranslateDelegate(this)
     private var scaleToFit = 1f
     private var reorderBounceScale = 1f
+    private var jellyAnimator: FolderJellyAnimator? = null
 
     // Paints for page indicator dots
     private val dotsBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -573,6 +575,7 @@ class WidgetStackView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        cancelClickJelly()
         snapAnimator?.cancel()
         removeCallbacks(dimPageIndicator)
         pageIndicatorFadeAnimator?.cancel()
@@ -1022,11 +1025,22 @@ class WidgetStackView @JvmOverloads constructor(
     fun getScaleToFit(): Float = scaleToFit
 
     fun setScaleToFit(scale: Float) {
+        if (scale == scaleToFit && jellyAnimator?.isRunning == true) return
         scaleToFit = scale
         updateScale()
     }
 
+    fun playClickJelly() {
+        val animator = jellyAnimator ?: FolderJellyAnimator(this).also { jellyAnimator = it }
+        animator.playOpenJelly(0f, 0f, scaleToFit * reorderBounceScale)
+    }
+
+    fun cancelClickJelly() {
+        jellyAnimator?.takeIf { it.isRunning }?.reset(scaleToFit * reorderBounceScale)
+    }
+
     private fun updateScale() {
+        jellyAnimator?.reset()
         scaleX = scaleToFit * reorderBounceScale
         scaleY = scaleToFit * reorderBounceScale
     }

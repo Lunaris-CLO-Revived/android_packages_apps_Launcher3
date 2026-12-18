@@ -70,6 +70,7 @@ class QuickstepInteractionHandler implements RemoteViews.InteractionHandler,
             mLauncher.handleIncorrectSplitTargetSelection();
             return true;
         }
+        hostView.playClickJelly();
         Pair<Intent, ActivityOptions> options = remoteResponse.getLaunchOptions(view);
         ActivityOptionsWrapper activityOptions = mLauncher.getAppTransitionManager()
                 .getActivityLaunchOptions(hostView, (ItemInfo) hostView.getTag());

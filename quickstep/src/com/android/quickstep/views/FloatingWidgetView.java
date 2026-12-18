@@ -161,6 +161,7 @@ public class FloatingWidgetView extends FrameLayout implements AnimatorListener,
             RectF widgetBackgroundPosition, Size windowSize, float windowCornerRadius,
             boolean appTargetIsTranslucent, int fallbackBackgroundColor) {
         mAppWidgetView = originalView;
+        mAppWidgetView.cancelClickJelly();
         // Deferrals must begin before GhostView is created. See b/190818220
         mAppWidgetView.setUpdatesDeferred(true);
         mBackgroundPosition = widgetBackgroundPosition;
