@@ -37,7 +37,6 @@ public class CaddyIconView extends BubbleTextView {
         return Math.min(super.getIconSizeForItem(info), mAvailableIconSize);
     }
 
-    @Override
     protected boolean shouldIgnoreTouchDown(float x, float y) {
         return false;
     }

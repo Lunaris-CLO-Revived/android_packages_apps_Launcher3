@@ -33,7 +33,6 @@ import com.android.launcher3.DropTarget;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
 import com.android.launcher3.model.data.ItemInfo;
-import com.android.launcher3.util.InteractionBoost;
 import com.android.launcher3.widget.util.WidgetDragScaleUtils;
 
 import java.util.function.Consumer;

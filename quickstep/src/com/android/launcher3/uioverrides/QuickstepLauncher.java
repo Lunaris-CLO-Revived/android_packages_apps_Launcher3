@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.uioverrides;
 
+import com.android.launcher3.LauncherPrefs;
 import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.os.Trace.TRACE_TAG_APP;
 import static android.view.Display.DEFAULT_DISPLAY;
@@ -65,7 +66,6 @@ import static com.android.launcher3.popup.SystemShortcut.PRIVATE_PROFILE_INSTALL
 import static com.android.launcher3.popup.SystemShortcut.REMOVE;
 import static com.android.launcher3.popup.SystemShortcut.RENAME_APP;
 import static com.android.launcher3.popup.SystemShortcut.RESET_ICON_SIZE;
-import static com.android.launcher3.popup.SystemShortcut.UNINSTALL;
 import static com.android.launcher3.popup.SystemShortcut.UNINSTALL_APP;
 import static com.android.launcher3.popup.SystemShortcut.WIDGETS;
 import static com.android.launcher3.taskbar.LauncherTaskbarUIController.ALL_APPS_PAGE_PROGRESS_INDEX;
@@ -404,12 +404,12 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         mSplitSelectStateController =
                 new SplitSelectStateController(this, getStateManager(),
                         getDepthController(), getStatsLogManager(),
-                        systemUiProxy, RecentsModel.INSTANCE.get(this),
+                        SystemUiProxy.INSTANCE.get(this), RecentsModel.INSTANCE.get(this),
                         () -> onStateBack(), mLauncherUiState.getSplitScreenUiState(),
                         new SplitScreenAppResolver(this));
         if (DesktopModeStatus.canEnterDesktopMode(this)) {
             mDesktopRecentsTransitionController = new DesktopRecentsTransitionController(
-                    getStateManager(), systemUiProxy, getIApplicationThread(),
+                    getStateManager(), SystemUiProxy.INSTANCE.get(this), getIApplicationThread(),
                     getDepthController());
         }
         ViewGroup emptyRecentsMessageView = findViewById(R.id.empty_recents_message_view);
@@ -1469,7 +1469,8 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
     @Nullable
     private View getTaskbarRootView() {
-        TaskbarManager taskbarManager = mTISBindHelper.getTaskbarManager();
+        var conn = mSysUIConnectionTracker.getActiveComponent().getValue();
+        var taskbarManager = conn != null ? conn.getTaskbarManager() : null;
         TaskbarActivityContext context = taskbarManager != null
                 ? taskbarManager.getCurrentActivityContext() : null;
         return context != null ? context.getDragLayer() : null;

@@ -173,7 +173,7 @@ public final class FolderUngrouper {
         }
         int screenId = workspace.getCellLayoutId(target);
         FolderInfo info = folderIcon.mInfo;
-        ModelWriter writer = launcher.getModelWriter();
+        var writer = launcher.getModelWriter();
         workspace.removeWorkspaceItem(folderIcon);
         info.getContents().clear();
 
@@ -195,7 +195,7 @@ public final class FolderUngrouper {
         for (int i = 0; i < count; i++) {
             ItemInfo item = items.get(i);
             Point cell = slots.get(i);
-            writer.updateItemInfoProps(item, CONTAINER_DESKTOP, screenId, cell.x, cell.y);
+            item.container = CONTAINER_DESKTOP; item.screenId = screenId; item.cellX = cell.x; item.cellY = cell.y;
             item.rank = 0;
         }
         writer.ungroupFolderInDatabase(info, items);

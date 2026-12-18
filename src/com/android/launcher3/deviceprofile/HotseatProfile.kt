@@ -245,7 +245,7 @@ data class HotseatProfile(
                         hotseatExtraWidthPx = widthPx - borderAndSpace.widthPx
                         borderAndSpace.widthPx = widthPx
                         borderAndSpace.borderSpace =
-                            maxOf(0, calculateHotseatBorderSpace(widthPx, 0))
+                            maxOf(0, calculateHotseatBorderSpace(widthPx, 0, numShownHotseatIcons, workspaceProfile, hotseatProfileInitialValues.maxIconSpacePx))
                     }
                 }
                 return HotseatWithBorderAndSpace(

@@ -164,7 +164,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     FolderGridOrganizer mPreviewVerifier;
     final ClippedFolderIconLayoutRule mPreviewLayoutRule;
-    private final PreviewItemManager mPreviewItemManager;
+    private PreviewItemManager mPreviewItemManager;
     private PreviewItemDrawingParams mTmpParams = new PreviewItemDrawingParams(0, 0, 0);
     private final List<ItemInfo> mCurrentPreviewItems = new ArrayList<>();
 
@@ -302,8 +302,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             lp.topMargin = isAllAppsFolder
                     ? grid.getAllAppsProfile().getIconSizePx()
                             + grid.getAllAppsProfile().getIconDrawablePaddingPx()
-                    : grid.getWorkspaceIconProfile().getIconSizePx()
-                            + grid.getWorkspaceIconProfile().getIconDrawablePaddingPx();
+                    : grid.getWorkspaceProfile().getIconSizePx()
+                            + grid.getWorkspaceProfile().getIconDrawablePaddingPx();
             mFolderName.setPadding(mFolderName.getPaddingLeft(), mDefaultLabelPaddingTop,
                     mFolderName.getPaddingRight(), mDefaultLabelPaddingBottom);
         }
@@ -1417,7 +1417,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
             mDotParams.shapeInfo = isMultiSpanFolder()
                     ? ThemeManager.INSTANCE.get(getContext()).getExpandedFolderShapeInfo()
-                    : ThemeManager.INSTANCE.get(getContext()).getIconState().getFolderShapeInfo();
+                    : ThemeManager.INSTANCE.get(getContext()).getIconState().getIconShapeInfo();
 
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
@@ -1439,12 +1439,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                     : iconSize;
             int availableHeight = MeasureSpec.getSize(heightMeasureSpec);
             if (isMultiSpanFolder()) {
-                int rowGap = mActivity.getDeviceProfile().getWorkspaceIconProfile()
+                int rowGap = mActivity.getDeviceProfile().getWorkspaceProfile()
                         .getCellLayoutBorderSpacePx().y;
                 availableHeight = (availableHeight - (getCurrentSpanY() - 1) * rowGap)
                         / getCurrentSpanY();
             }
-            int cellYPadding = mActivity.getDeviceProfile().getWorkspaceIconProfile()
+            int cellYPadding = mActivity.getDeviceProfile().getWorkspaceProfile()
                     .getCellYPaddingPx();
             if (cellYPadding < 0 || !shouldShowLabel) {
                 cellYPadding = Math.max(0, (availableHeight - cellHeightPx) / 2);
@@ -1468,21 +1468,21 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             int spanY = getCurrentSpanY();
             int targetRow = spanY - 1;
             DeviceProfile dp = mActivity.getDeviceProfile();
-            Point borderSpace = dp.getWorkspaceIconProfile().getCellLayoutBorderSpacePx();
-            Point cellSize = dp.getWorkspaceIconProfile().getCellSize();
+            Point borderSpace = dp.getWorkspaceProfile().getCellLayoutBorderSpacePx();
+            Point cellSize = dp.getWorkspaceProfile().getCellSize();
             int availableHeight = getHeight() > 0 ? getHeight() : getMeasuredHeight();
             int cellHeight = availableHeight > 0
                     ? (spanY > 1 ? (availableHeight - (spanY - 1) * borderSpace.y) / spanY
                             : availableHeight)
-                    : (cellSize.y > 0 ? cellSize.y : dp.getWorkspaceIconProfile().getCellHeightPx());
-            int iconSize = dp.getWorkspaceIconProfile().getIconSizePx();
-            int iconPadding = dp.getWorkspaceIconProfile().getIconDrawablePaddingPx();
+                    : (cellSize.y > 0 ? cellSize.y : dp.getWorkspaceProfile().getCellHeightPx());
+            int iconSize = dp.getWorkspaceProfile().getIconSizePx();
+            int iconPadding = dp.getWorkspaceProfile().getIconDrawablePaddingPx();
             int cellPaddingY = getPaddingTop();
             if (cellPaddingY <= 0) {
-                cellPaddingY = dp.getWorkspaceIconProfile().getCellYPaddingPx();
+                cellPaddingY = dp.getWorkspaceProfile().getCellYPaddingPx();
             }
             if (cellPaddingY < 0) {
-                int cHeight = dp.getWorkspaceIconProfile().getCellHeightPx();
+                int cHeight = dp.getWorkspaceProfile().getCellHeightPx();
                 cellPaddingY = Math.max(0, (cellHeight - cHeight) / 2);
             }
             int standardIconLabelTop = targetRow * (cellHeight + borderSpace.y)

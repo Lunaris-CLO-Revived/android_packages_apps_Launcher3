@@ -121,13 +121,13 @@ object FolderSystemShortcuts : PopupDataMapper {
                 listOf(
                     PopupDataSource.setFolderThumbnailPopupData,
                     PopupDataSource.resetFolderThumbnailPopupData,
-                    PopupDataSource.ungroupFolderPopupData,
+                    UnusedShortcuts.ungroupFolderPopupData,
                     PopupDataSource.removePopupData,
                 )
             } else {
                 listOf(
                     PopupDataSource.setFolderThumbnailPopupData,
-                    PopupDataSource.ungroupFolderPopupData,
+                    UnusedShortcuts.ungroupFolderPopupData,
                     PopupDataSource.removePopupData,
                 )
             }

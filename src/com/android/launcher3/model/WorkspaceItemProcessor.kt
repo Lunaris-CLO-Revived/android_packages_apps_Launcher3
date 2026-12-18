@@ -15,6 +15,10 @@
  */
 package com.android.launcher3.model
 
+import com.android.launcher3.util.IntSet
+import com.android.launcher3.util.ContentWriter
+import com.android.launcher3.WorkspaceLayoutManager
+import com.android.launcher3.LauncherPrefs
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context

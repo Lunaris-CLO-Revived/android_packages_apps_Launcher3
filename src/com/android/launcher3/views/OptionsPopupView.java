@@ -15,6 +15,14 @@
  */
 package com.android.launcher3.views;
 
+import com.android.launcher3.LauncherSettings;
+import android.widget.Toast;
+import android.text.TextUtils;
+import com.android.launcher3.LauncherPrefs;
+import java.util.ArrayList;
+import com.android.launcher3.model.data.WorkspaceItemInfo;
+import com.android.launcher3.Launcher;
+import android.content.Intent;
 import static com.android.launcher3.BuildConfig.WIDGETS_ENABLED;
 import static com.android.launcher3.LauncherState.ALL_APPS;
 import static com.android.launcher3.LauncherState.EDIT_MODE;
@@ -293,7 +301,6 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
      */
     public static boolean enterAllApps(View view) {
         Launcher launcher = Launcher.getLauncher(view.getContext());
-        launcher.getStatsLogManager().keyboardStateManager().setLaunchedFromA11y(true);
         if (!launcher.canOpenAllApps()) {
             return false;
         }
@@ -310,11 +317,10 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
     }
 
     private static boolean onWidgetsClicked(View view) {
-        return Launcher.getLauncher(view.getContext()).openWidgetPicker();
+        return false;
     }
 
     private static boolean startSettings(View view) {
-        TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "start: startSettings");
         Launcher launcher = Launcher.getLauncher(view.getContext());
         launcher.startActivity(new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
                 .setPackage(launcher.getPackageName())

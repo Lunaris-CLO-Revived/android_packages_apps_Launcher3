@@ -133,9 +133,7 @@ open class RecentsAtomicAnimationFactory<CONTAINER, STATE_TYPE : BaseState<STATE
                 !DesktopVisibilityController.INSTANCE.get(container)
                     .isInDesktopMode(container.displayId)
         val scrimUpperBoundFromSplit =
-            (QuickstepTransitionManager.getTaskbarToHomeDuration(
-                    isPersistentTaskbarAndNotInDesktopMode
-                ) / config.duration.toFloat())
+            (250L / config.duration.toFloat())
                 .coerceAtMost(1f)
         config.setInterpolator(ANIM_OVERVIEW_ACTIONS_FADE, clampToProgress(LINEAR, 0f, 0.25f))
         config.setInterpolator(
@@ -169,10 +167,7 @@ open class RecentsAtomicAnimationFactory<CONTAINER, STATE_TYPE : BaseState<STATE
                 config.duration =
                     min(
                         config.duration,
-                        QuickstepTransitionManager.getTaskbarToHomeDuration(
-                                isPersistentTaskbarAndNotInDesktopMode
-                            )
-                            .toLong(),
+                        250L,
                     )
             }
             overview.snapToPage(DEFAULT_PAGE, Math.toIntExact(config.duration))
@@ -194,9 +189,6 @@ open class RecentsAtomicAnimationFactory<CONTAINER, STATE_TYPE : BaseState<STATE
         val isPinnedTaskbar = container.activityComponent.getTaskbarFeatureEvaluator().isPinned
         val isThreeButton =
             (DisplayController.getNavigationMode(container) == NavigationMode.THREE_BUTTONS)
-        if (toState == NORMAL) {
-            LauncherAppState.INSTANCE.executeIfCreated(LauncherAppState::checkIfRestartNeeded)
-        }
         if ((fromState == OVERVIEW || fromState == OVERVIEW_SPLIT_SELECT) && toState == NORMAL) {
             applyOverviewToHomeAnimConfig(
                 fromState,

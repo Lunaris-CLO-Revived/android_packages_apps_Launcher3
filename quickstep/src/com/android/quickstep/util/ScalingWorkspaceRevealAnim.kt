@@ -51,7 +51,6 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
 import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
 import com.android.launcher3.uioverrides.QuickstepLauncher
 import com.android.launcher3.util.InteractionBoost
-import com.android.quickstep.cos.CosAppAnimation
 import com.android.quickstep.views.RecentsView
 import com.android.systemui.shared.system.BlurUtils
 
@@ -192,7 +191,7 @@ class ScalingWorkspaceRevealAnim(
             val backgroundDepth = LauncherState.BACKGROUND_APP.getDepth(launcher)
             val normalDepth = LauncherState.NORMAL.getDepth(launcher)
             val currentDepth =
-                depthController?.getCurrentWallpaperDepth(backgroundDepth) ?: backgroundDepth
+                depthController?.stateDepth?.value ?: backgroundDepth
             depthController?.stateDepth?.value =
                 if (currentDepth > normalDepth) currentDepth else backgroundDepth
             depthController?.setStateWithAnimation(

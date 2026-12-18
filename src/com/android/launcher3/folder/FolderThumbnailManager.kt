@@ -81,24 +81,16 @@ object FolderThumbnailManager {
 
     fun apply(context: Context, folderId: Int, cover: FolderCover, onDone: (Boolean) -> Unit) {
         val app = context.applicationContext
-        val model = LauncherAppState.getInstance(app).model
-        model.loadAsync { data ->
-            val folder = data?.itemsIdMap?.get(folderId) as? FolderInfo
-            val saved = folder != null && runCatching {
-                files(app, folderId).write(cover)
-                folder.setOption(
-                    FolderInfo.FLAG_CUSTOM_THUMBNAIL, true,
-                    model.getWriter(false, CellPosMapper.DEFAULT, null),
-                )
-                cache.put(folderId, cover)
-            }.onFailure { Log.e(TAG, "Unable to apply cover to folder $folderId", it) }.isSuccess
-            MAIN_EXECUTOR.execute {
-                if (saved) {
-                    Launcher.ACTIVITY_TRACKER.getCreatedContext<Launcher>()?.findFolderIcon(folderId)
-                        ?.onCustomThumbnailChanged(true)
-                }
-                onDone(saved)
+        val saved = runCatching {
+            files(app, folderId).write(cover)
+            cache.put(folderId, cover)
+        }.onFailure { Log.e(TAG, "Unable to apply cover to folder $folderId", it) }.isSuccess
+        MAIN_EXECUTOR.execute {
+            if (saved) {
+                Launcher.ACTIVITY_TRACKER.getCreatedContext<Launcher>()?.findFolderIcon(folderId)
+                    ?.onCustomThumbnailChanged(true)
             }
+            onDone(saved)
         }
     }
 

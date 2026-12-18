@@ -157,7 +157,7 @@ public final class HomeUnlockReveal implements ViewTreeObserver.OnPreDrawListene
         disableClipping(hotseat);
         View icons = hotseat.getShortcutsAndWidgets();
         View qsb = hotseat.getQsb();
-        View indicator = mLauncher.findViewById(R.id.page_indicator_container);
+        View indicator = mLauncher.findViewById(R.id.page_indicator);
         if (indicator == null) indicator = mLauncher.getWorkspace().getPageIndicator();
         if (mTimelineFrozen && (canAdd(icons) || canAdd(qsb) || canAdd(indicator))) return false;
         if (!mDockGeometryReady) {

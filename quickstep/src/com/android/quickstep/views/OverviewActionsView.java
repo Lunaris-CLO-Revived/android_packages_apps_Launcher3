@@ -51,7 +51,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.display.DisplayController;
-import com.android.launcher3.util.DisplayController;
+import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.MemoryUtils;
 import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;

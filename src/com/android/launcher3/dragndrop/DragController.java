@@ -43,6 +43,7 @@ import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.accessibility.DragViewStateAnnouncer;
+import com.android.launcher3.util.InteractionBoost;
 import com.android.launcher3.dragndrop.DragOptions.PreDragCondition;
 import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.model.data.AppPairInfo;
@@ -283,6 +284,7 @@ public class DragController implements DragDriver.EventListener, TouchController
             float initialDragViewScale,
             float dragViewScaleOnDrop,
             DragOptions options) {
+        InteractionBoost.request(500);
         if (PROFILE_DRAWING_DURING_DRAG) {
             android.os.Debug.startMethodTracing("Launcher");
         }

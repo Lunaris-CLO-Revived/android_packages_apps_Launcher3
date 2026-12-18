@@ -43,7 +43,6 @@ import com.android.launcher3.search.universal.MediaProvider;
 import com.android.launcher3.search.universal.PhotoIndex;
 import com.android.launcher3.search.universal.SearchHistory;
 import com.android.launcher3.allapps.AppDrawerStyle;
-import com.android.launcher3.util.SettingsCache;
 
 /**
  * Settings activity for Launcher.
@@ -120,7 +119,7 @@ public class SettingsAppDrawer extends ComposeSettingsActivity
             // This will cause onAppsUpdated() to be called, which will recategorize apps
             try {
                 LauncherAppState appState = LauncherAppState.getInstance(this);
-                appState.getModel().rebindCallbacks();
+                appState.getModel().rebindCallbacks("settings");
             } catch (Exception e) {
                 // Fallback to restart if rebind fails
                 LauncherAppState.setNeedsRestart();
@@ -132,7 +131,6 @@ public class SettingsAppDrawer extends ComposeSettingsActivity
      * This fragment shows the launcher preferences.
      */
     public static class AppDrawerSettingsFragment extends ComposePreferenceFragment implements
-            SettingsCache.OnChangeListener,
             SharedPreferences.OnSharedPreferenceChangeListener {
 
         private static final int REQUEST_READ_CONTACTS = 40;
@@ -319,12 +317,6 @@ public class SettingsAppDrawer extends ComposeSettingsActivity
             }
             String style = mDrawerStylePref.getValue();
             mDrawerStylePref.setSummary(mDrawerStylePref.getEntry());
-        }
-
-        @Override
-        public void onSettingsChanged(boolean isEnabled) {
-            // Developer options changed, try recreate
-            tryRecreateActivity();
         }
 
         /**

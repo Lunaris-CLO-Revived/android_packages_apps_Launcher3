@@ -274,7 +274,6 @@ import com.android.launcher3.widget.custom.CustomWidgetManager;
 import com.android.launcher3.widget.picker.model.WidgetPickerDataProvider;
 import com.android.launcher3.widget.util.WidgetSizeHandler;
 import com.android.launcher3.widgets.WidgetRefreshReceiver;
-import com.android.systemui.plugins.LauncherOverlayPlugin;
 import com.android.systemui.plugins.PluginListener;
 import com.android.systemui.plugins.shared.LauncherOverlayManager;
 import com.android.systemui.plugins.shared.LauncherOverlayManager.LauncherOverlayTouchProxy;
@@ -2513,7 +2512,7 @@ public class Launcher extends StatefulActivity<LauncherState>
                 || Utilities.GEMINI_PACKAGE.equals(packageName)) {
             return true;
         }
-        String searchWidgetPackage = com.android.launcher3.qsb.QsbContainerView.getSearchWidgetPackageName(this);
+        String searchWidgetPackage = Utilities.GSA_PACKAGE;
         return packageName.equals(searchWidgetPackage);
     }
 
@@ -3160,6 +3159,10 @@ public class Launcher extends StatefulActivity<LauncherState>
         Intent intent = new Intent(Intent.ACTION_PICK);
         intent.setPackage(asContext().getPackageName());
         asContext().startActivity(intent);
+    }
+
+    public boolean hasPendingWidgetStackSelection() {
+        return mPendingStackWidget != null || mPendingStackContainer != null;
     }
 
     public void onWidgetSelectedForStack(PendingAddItemInfo info) {

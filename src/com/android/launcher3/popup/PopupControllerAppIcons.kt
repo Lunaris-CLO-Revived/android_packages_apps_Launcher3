@@ -21,8 +21,6 @@ import android.os.Trace
 import android.view.View
 import com.android.launcher3.AppWidgetResizeFrame
 import com.android.launcher3.AbstractFloatingView
-import com.android.launcher3.AbstractFloatingView
-import com.android.launcher3.AppWidgetResizeFrame
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.Flags
 import com.android.launcher3.IconResizeFrame

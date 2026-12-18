@@ -237,7 +237,7 @@ public class FolderInfo extends CollectionInfo {
     }
 
     /** Updates and persists the preview style for a multi-span folder. */
-    public void setBigFolderStyle(int style, @Nullable ModelWriter writer) {
+    public void setBigFolderStyle(int style, @Nullable IModelWriter writer) {
         int clamped = (style == FOLDER_STYLE_3X3 || style == FOLDER_STYLE_FEATURED)
                 ? style
                 : FOLDER_STYLE_2X2;

@@ -15,6 +15,7 @@
  */
 package com.android.launcher3.accessibility;
 
+import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Bundle;

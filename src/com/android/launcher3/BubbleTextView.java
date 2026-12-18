@@ -924,7 +924,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public void applyLabel(ItemInfo info) {
         mIsAppNameHidden = info.itemType == LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
                 && (mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                        || displayIsAppDrawer())
+                        || mDisplay == DISPLAY_ALL_APPS)
                 && CustomAppNameStore.isNameHidden(getContext(), info);
         applyLabel(info.title, info.contentDescription,
                 info instanceof ItemInfoWithIcon infoWithIcon
@@ -1354,7 +1354,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         Rect bgBounds = getMultiSpanBackgroundBounds();
         if (spanX == 2 && spanY == 1) return bgBounds.height() / 2f;
         if (spanX == 1 && spanY == 2) return bgBounds.width() / 2f;
-        if (spanX == 2 && spanY == 2) return mDeviceProfile.folderIconSizePx * 0.44f;
+        if (spanX == 2 && spanY == 2) return mDeviceProfile.getFolderProfile().getFolderIconSizePx() * 0.44f;
         return mIconSize / 2f;
     }
 
@@ -1446,8 +1446,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         MODEL_EXECUTOR.getHandler().postAtFrontOfQueue(() -> {
             Pair<AdaptiveIconDrawable, Drawable> fullDrawable = null;
             try {
-                fullDrawable = Utilities.getFullDrawable(
-                        ActivityContext.lookupContext(context), itemInfo, w, h, useTheme);
+                fullDrawable = null;
             } catch (Exception e) {
                 Log.e(TAG, "Error loading full drawable for super icon", e);
             }
@@ -1552,7 +1551,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
         if (mSuperIconBadge != null) {
             int baseIconSize = mIconSize > 0
-                    ? mIconSize : mDeviceProfile.getWorkspaceIconProfile().getIconSizePx();
+                    ? mIconSize : mDeviceProfile.getWorkspaceProfile().getIconSizePx();
             int badgeSize = LauncherIcons.getBadgeSizeForIconSize(baseIconSize);
             int badgePadding = Math.round(8f * getResources().getDisplayMetrics().density);
             int badgeLeft = bgBounds.right - badgeSize - badgePadding;
@@ -1946,19 +1945,19 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         int spanY = getSpanY();
         int targetRow = spanY - 1;
         DeviceProfile dp = mDeviceProfile;
-        Point borderSpace = dp.getWorkspaceIconProfile().getCellLayoutBorderSpacePx();
-        Point cellSize = dp.getWorkspaceIconProfile().getCellSize();
+        Point borderSpace = dp.getWorkspaceProfile().getCellLayoutBorderSpacePx();
+        Point cellSize = dp.getWorkspaceProfile().getCellSize();
         int availableHeight = getHeight() > 0 ? getHeight() : getMeasuredHeight();
         int cellHeight = availableHeight > 0
                 ? (spanY > 1 ? (availableHeight - (spanY - 1) * borderSpace.y) / spanY
                         : availableHeight)
-                : (cellSize.y > 0 ? cellSize.y : dp.getWorkspaceIconProfile().getCellHeightPx());
-        int iconSize = dp.getWorkspaceIconProfile().getIconSizePx();
+                : (cellSize.y > 0 ? cellSize.y : dp.getWorkspaceProfile().getCellHeightPx());
+        int iconSize = dp.getWorkspaceProfile().getIconSizePx();
         int iconPadding = getCompoundDrawablePadding();
         int cellPaddingY = getPaddingTop();
-        if (cellPaddingY <= 0) cellPaddingY = dp.getWorkspaceIconProfile().getCellYPaddingPx();
+        if (cellPaddingY <= 0) cellPaddingY = dp.getWorkspaceProfile().getCellYPaddingPx();
         if (cellPaddingY < 0) {
-            int cHeight = dp.getWorkspaceIconProfile().getCellHeightPx();
+            int cHeight = dp.getWorkspaceProfile().getCellHeightPx();
             cellPaddingY = Math.max(0, (cellHeight - cHeight) / 2);
         }
         int standardIconLabelTop = targetRow * (cellHeight + borderSpace.y)
@@ -2254,7 +2253,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
         int availableHeight = height;
         if (isMultiSpan() && getSpanY() > 1) {
-            int rowGap = mDeviceProfile.getWorkspaceIconProfile().getCellLayoutBorderSpacePx().y;
+            int rowGap = mDeviceProfile.getWorkspaceProfile().getCellLayoutBorderSpacePx().y;
             availableHeight = (height - (getSpanY() - 1) * rowGap) / getSpanY();
         }
         if ((customSize || mCenterVertically || !shouldShowLabel()) && !mLayoutHorizontal) {
@@ -2265,10 +2264,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             int cellHeightPx = mIconSize + getCompoundDrawablePadding() + textHeight;
             int cellYPadding;
             if (mDisplay == DISPLAY_WORKSPACE && !customSize) {
-                cellYPadding = mDeviceProfile.getWorkspaceIconProfile().getCellYPaddingPx();
+                cellYPadding = mDeviceProfile.getWorkspaceProfile().getCellYPaddingPx();
                 if (cellYPadding < 0 || !shouldShowLabel()) {
                     int cHeight = shouldShowLabel()
-                            ? mDeviceProfile.getWorkspaceIconProfile().getCellHeightPx() : mIconSize;
+                            ? mDeviceProfile.getWorkspaceProfile().getCellHeightPx() : mIconSize;
                     cellYPadding = Math.max(0, (availableHeight - cHeight) / 2);
                 }
             } else {

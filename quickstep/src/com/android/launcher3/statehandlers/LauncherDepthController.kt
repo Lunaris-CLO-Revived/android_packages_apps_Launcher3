@@ -40,28 +40,9 @@ class LauncherDepthController(
         blurWorkspaceDepthTargets()
     }
 
-    override fun setAppAnimationBlur(radius: Float) {
-        if (radius < 0f) {
-            launcher.workspace.setRenderEffect(null)
-        }
-        super.setAppAnimationBlur(radius)
-    }
-
     /** Returns `true` if the workspace should be blurred. This return value is only for tests. */
     @VisibleForTesting
     fun blurWorkspaceDepthTargets(): Boolean {
-        if (mAppAnimationBlur >= 0f) {
-            val effect =
-                if (mCrossWindowBlursEnabled && mAppAnimationBlur > 0f)
-                    RenderEffect.createBlurEffect(
-                        mAppAnimationBlur,
-                        mAppAnimationBlur,
-                        Shader.TileMode.CLAMP,
-                    )
-                else null
-            launcher.workspace.setRenderEffect(effect)
-            return effect != null
-        }
         if (Flags.allAppsSurface()) {
             // AllApps is in a separate layer, so we use background blur and don't blur views.
             return false

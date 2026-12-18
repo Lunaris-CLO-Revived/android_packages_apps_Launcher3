@@ -294,5 +294,4 @@ class PopupControllerForExtraHomeScreenItems<T>(
         }
     }
 
-    override fun dismiss() {}
 }

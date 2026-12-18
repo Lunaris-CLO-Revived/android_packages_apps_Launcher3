@@ -328,8 +328,10 @@ final class WorkspaceFolderActions {
             ItemInfo item = placement.item;
             CellLayout target = placement.page.layout;
             int screenId = mWorkspace.getCellLayoutId(target);
-            mLauncher.getModelWriter().updateItemInfoProps(item, CONTAINER_DESKTOP,
-                    screenId, placement.x, placement.y);
+            item.container = CONTAINER_DESKTOP;
+            item.screenId = screenId;
+            item.cellX = placement.x;
+            item.cellY = placement.y;
             item.rank = 0;
             mWorkspace.addInScreen(placement.view, CONTAINER_DESKTOP, screenId,
                     placement.x, placement.y, item.spanX, item.spanY);

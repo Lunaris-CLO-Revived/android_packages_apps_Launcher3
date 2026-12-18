@@ -384,9 +384,7 @@ public final class WorkspaceBatchEditor {
         ArrayList<BubbleTextView> icons = new ArrayList<>(mSelected);
         icons.removeIf(icon -> !isSelectable(icon));
         if (icons.isEmpty()) return;
-        ModelWriter writer = mLauncher.getModelWriter();
         IntSet pages = new IntSet();
-        writer.prepareToUndoDelete();
         for (BubbleTextView icon : icons) {
             ItemInfo info = (ItemInfo) icon.getTag();
             pages.add(info.screenId);
@@ -394,10 +392,9 @@ public final class WorkspaceBatchEditor {
         }
         mSelected.clear();
         refreshIcons();
-        Snackbar.show(mLauncher, R.string.item_removed, R.string.undo, writer::commitDelete,
+        Snackbar.show(mLauncher, R.string.item_removed, R.string.undo, () -> {},
                 () -> {
                     mLauncher.setPagesToBindSynchronously(pages);
-                    writer.abortDelete();
                 });
     }
 

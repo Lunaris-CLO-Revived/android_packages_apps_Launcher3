@@ -416,7 +416,7 @@ public final class WellbeingModel implements SafeCloseable {
 
     private static SuspendDialogInfo buildSuspendDialog() {
         return new SuspendDialogInfo.Builder()
-                .setIcon(R.drawable.ic_hourglass_top)
+                .setIcon(R.drawable.hourglass_24px)
                 .setTitle(R.string.paused_apps_dialog_title)
                 .setMessage(R.string.paused_apps_dialog_message)
                 .setNeutralButtonAction(SuspendDialogInfo.BUTTON_ACTION_UNSUSPEND)

@@ -315,7 +315,6 @@ public class InvariantDeviceProfile {
                     && com.android.systemui.shared.Flags.workspaceItemsLabelHidden()) {
                 onConfigChanged();
             } else if (ALLAPPS_ICON_CUSTOMIZATION.getSharedPrefKey().equals(key) ||
-                    DRAWER_OPEN_KEYBOARD.getSharedPrefKey().equals(key) ||
                     SHOW_DESKTOP_LABELS.getSharedPrefKey().equals(key) ||
                     SHOW_DRAWER_LABELS.getSharedPrefKey().equals(key) ||
                     SHOW_HOTSEAT_QSB.getSharedPrefKey().equals(key)) {
@@ -564,7 +563,7 @@ public class InvariantDeviceProfile {
             return;
         }
         numDatabaseHotseatIcons = Math.max(numDatabaseHotseatIcons, MAX_CUSTOM_DOCK_ICONS);
-        if (grid.mIsFixedLandscape || !mPrefs.get(DOCK_CUSTOM_ICON_COUNT)) {
+        if (!mPrefs.get(DOCK_CUSTOM_ICON_COUNT)) {
             return;
         }
         int count = mPrefs.get(DOCK_ICON_COUNT);

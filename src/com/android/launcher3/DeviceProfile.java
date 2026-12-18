@@ -185,7 +185,7 @@ public class DeviceProfile {
                 0
         );
         mHotseatProfile = new HotseatProfile(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, false);
+                0, 0, 0, 0, 0, false, 0);
         mIsHotseatQsbEnabled = false;
         mTaskbarProfile = new TaskbarProfile(0, 0, 0, 0, 0, false, false, false);
         mFolderProfile = new FolderProfile(0, 0, 0, 0, 0, new Point(), 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -438,7 +438,7 @@ public class DeviceProfile {
                     (mWorkspaceProfile.getCellLayoutPaddingPx().left
                     + mWorkspaceProfile.getCellLayoutPaddingPx().right) / 2;
             int leftRightPadding =
-                    getWorkspaceIconProfile().getDesiredWorkspaceHorizontalMarginPx()
+                    getWorkspaceProfile().getDesiredWorkspaceHorizontalMarginPx()
                     + cellLayoutHorizontalPadding;
             int drawerWidth =
                     mDeviceProperties.getAvailableWidthPx() - leftRightPadding * 2;
@@ -938,7 +938,7 @@ public class DeviceProfile {
                     hotseatBarPadding.right = endSpacing;
                 }
             } else {
-                int sideSpacing = isQsbInline
+                int sideSpacing = mHotseatProfile.isQsbInline()
                         ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2
                         : (mDeviceProperties.getAvailableWidthPx()
                                 - (getHotseatQsbWidth() + iconExtraSpacePx
@@ -957,7 +957,7 @@ public class DeviceProfile {
             hotseatBarPadding.top = hotseatBarTopPadding;
             hotseatBarPadding.bottom = hotseatBarBottomPadding;
         } else {
-            int sideSpacing = isQsbInline
+            int sideSpacing = mHotseatProfile.isQsbInline()
                     ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2
                     : (mDeviceProperties.getAvailableWidthPx()
                             - (getHotseatQsbWidth() + iconExtraSpacePx

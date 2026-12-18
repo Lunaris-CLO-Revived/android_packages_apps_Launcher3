@@ -96,7 +96,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
         mThemedIconSettingsObserver = new ContentObserver(new Handler(getMainLooper())) {
             @Override
             public void onChange(boolean selfChange, Uri uri) {
-                LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
+                LauncherAppState.INSTANCE.get(SettingsIcons.this).setNeedsRestart();
                 Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.content_frame);
                 if (fragment instanceof IconsSettingsFragment) {
                     ((IconsSettingsFragment) fragment).updatePreferences();

@@ -263,7 +263,7 @@ public class PreviewItemManager {
                 resources.getDimension(R.dimen.folder_workspace_preview_padding),
                 Math.min(backgroundBounds.width(), backgroundBounds.height()) / 4f);
         float baseContentSize =
-                deviceProfile.folderIconSizePx - 2 * defaultPadding;
+                deviceProfile.getFolderProfile().getFolderIconSizePx() - 2 * defaultPadding;
 
         if (spanX == 1 && spanY == 1) {
             // Standard legacy 1x1 circular folder preview grid layout

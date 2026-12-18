@@ -21,7 +21,8 @@ import android.widget.TextView;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.R;
 import com.android.launcher3.util.ComponentKey;
-import com.android.launcher3.widget.WidgetsBottomSheet;
+import com.android.launcher3.BaseActivity;
+import com.android.launcher3.views.AbstractSlideInView;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.PackageManagerHelper;
 
@@ -32,7 +33,7 @@ import com.android.launcher3.util.AppReloader;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR;
 
-public class InfoBottomSheet extends WidgetsBottomSheet {
+public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> {
     private final FragmentManager mFragmentManager;
     protected static Rect mSourceBounds;
     protected static Context mViewContext;
@@ -56,13 +57,23 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
     }
 
     @Override
+    protected boolean isOfType(int type) {
+        return (type & TYPE_WIDGETS_BOTTOM_SHEET) != 0;
+    }
+
+    @Override
+    protected void handleClose(boolean animate) {
+        handleClose(animate, 200);
+    }
+
+    @Override
     protected boolean shouldBlurContentBackground() {
         return true;
     }
 
-    @Override
     public void populateAndShow(ItemInfo itemInfo) {
-        super.populateAndShow(itemInfo);
+        attachToContainer();
+        mIsOpen = true;
         TextView title = findViewById(R.id.title);
         title.setText((itemInfo.title == null || itemInfo.title.isEmpty()) 
             ? getContext().getResources().getString(R.string.app_info_title) 
@@ -82,10 +93,6 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
                     .commitAllowingStateLoss();
         }
         super.onDetachedFromWindow();
-    }
-
-    @Override
-    public void onWidgetsBound() {
     }
 
     public static class PrefsFragment extends PreferenceFragment

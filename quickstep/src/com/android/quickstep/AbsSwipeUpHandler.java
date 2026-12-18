@@ -15,6 +15,7 @@
  */
 package com.android.quickstep;
 
+import com.android.launcher3.LauncherPrefs;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FREEFORM;
 import static android.view.Surface.ROTATION_0;
@@ -1188,7 +1189,6 @@ public abstract class AbsSwipeUpHandler<
         if (!mGestureState.useSyntheticRecentsTransition()) {
             maybeHandleUnfinishedTaskLaunch(reason);
         }
-        if (mHomeFlightLaunch.hasPendingLaunch()) runHomeFlightLaunches();
     }
 
     @UiThread
@@ -2914,7 +2914,7 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void postStartSplitScreenFromGesture(int taskId) {
-        runOnRecentsAnimationAndLauncherBound(() -> {
+        MAIN_EXECUTOR.post(() -> {
             if (mRecentsView == null) {
                 return;
             }

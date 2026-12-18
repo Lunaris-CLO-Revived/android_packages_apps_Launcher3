@@ -72,7 +72,7 @@ import com.android.quickstep.fallback.RecentsDepthController;
 import com.android.quickstep.fallback.RecentsState;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.AnimatorControllerWithResistance;
-import com.android.quickstep.util.BaseDepthController;
+import com.android.launcher3.statehandlers.BaseDepthController;
 import com.android.quickstep.util.ContextInitListener;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
@@ -335,8 +335,8 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
                             (Context & ActivityContext) container.asContext());
                 } else if (depthController instanceof RecentsDepthController
                         && state instanceof RecentsState) {
-                    targetDepth = ((RecentsDepthController) depthController)
-                            .getDepth((RecentsState) state);
+                    targetDepth = ((RecentsState) state).getDepth(
+                            (Context & ActivityContext) container.asContext());
                 }
             }
 

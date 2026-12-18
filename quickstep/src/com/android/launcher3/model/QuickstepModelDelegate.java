@@ -174,20 +174,26 @@ public class QuickstepModelDelegate extends ModelDelegate {
 
         var displayListenable = DisplayController.INSTANCE.get(mContext).getListenable();
         if (displayListenable != null) {
-            mLastNightMode = displayListenable.getValue().isNightModeActive();
+            mLastNightMode = (mContext.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
             mDisplayInfoChangeListener = displayListenable.forEach(MODEL_EXECUTOR, info -> {
-                if (info.isNightModeActive() != mLastNightMode) {
-                    mLastNightMode = info.isNightModeActive();
+                boolean night = (mContext.getResources().getConfiguration().uiMode
+                        & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                if (night != mLastNightMode) {
+                    mLastNightMode = night;
                     Log.d(TAG, "onDisplayInfoChanged nightMode=" + mLastNightMode);
                     LauncherAppState.getInstance(mContext).getIconCache().clearDb();
-                    mModel.forceReload();
+                    mModel.forceReload("nightMode");
                 }
+                return null;
             });
         }
         mOverlayChangeReceiver = new SimpleBroadcastReceiver(mContext, MODEL_EXECUTOR, intent -> {
             Log.d(TAG, "Overlay changed, clearing icon cache");
             LauncherAppState.getInstance(mContext).getIconCache().clearDb();
-            mModel.forceReload();
+            mModel.forceReload("overlayChanged");
         });
         mOverlayChangeReceiver.register(SimpleBroadcastReceiver.Companion.packageFilter(
                 "android", "android.intent.action.OVERLAY_CHANGED"));

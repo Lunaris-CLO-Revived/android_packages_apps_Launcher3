@@ -517,7 +517,7 @@ open class ModelWriter(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Unable to ungroup folder", e)
-                model.forceReload()
+                model.forceReload("ungroupFolderFailed")
                 return@execute
             }
             changeLog.itemsModified.addAll(items)

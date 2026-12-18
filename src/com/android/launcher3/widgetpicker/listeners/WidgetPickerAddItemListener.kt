@@ -68,6 +68,11 @@ class WidgetPickerAddItemListener(private val container: Int, private val widget
                 }
             }
 
+        if (launcher.hasPendingWidgetStackSelection()) {
+            launcher.onWidgetSelectedForStack(pendingAddItemInfo)
+            return false
+        }
+
         val view = View(launcher)
         view.tag = pendingAddItemInfo
 
