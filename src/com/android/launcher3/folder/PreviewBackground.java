@@ -185,17 +185,17 @@ public class PreviewBackground extends DelegatedCellDrawing {
             boolean circularExpandedFolders,
             Rect outBounds) {
         int previewSize = grid.folderIconSizePx;
-        Point borderSpace = grid.getWorkspaceIconProfile().getCellLayoutBorderSpacePx();
-        Point cellSize = grid.getWorkspaceIconProfile().getCellSize();
+        Point borderSpace = grid.getWorkspaceProfile().getCellLayoutBorderSpacePx();
+        Point cellSize = grid.getWorkspaceProfile().getCellSize();
 
         int cellWidth = availableSpaceX > 0
                 ? (spanX > 1 ? (availableSpaceX - (spanX - 1) * borderSpace.x) / spanX
                         : availableSpaceX)
-                : (cellSize.x > 0 ? cellSize.x : grid.getWorkspaceIconProfile().getCellWidthPx());
+                : (cellSize.x > 0 ? cellSize.x : grid.getWorkspaceProfile().getCellWidthPx());
         int cellHeight = availableSpaceY > 0
                 ? (spanY > 1 ? (availableSpaceY - (spanY - 1) * borderSpace.y) / spanY
                         : availableSpaceY)
-                : (cellSize.y > 0 ? cellSize.y : grid.getWorkspaceIconProfile().getCellHeightPx());
+                : (cellSize.y > 0 ? cellSize.y : grid.getWorkspaceProfile().getCellHeightPx());
 
         int backgroundWidth;
         int backgroundHeight;
@@ -203,9 +203,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
         int backgroundTop;
 
         if (topPadding <= 0) {
-            int cellPaddingY = grid.getWorkspaceIconProfile().getCellYPaddingPx();
+            int cellPaddingY = grid.getWorkspaceProfile().getCellYPaddingPx();
             if (cellPaddingY < 0) {
-                int cHeight = grid.getWorkspaceIconProfile().getCellHeightPx();
+                int cHeight = grid.getWorkspaceProfile().getCellHeightPx();
                 cellPaddingY = Math.max(0, (cellHeight - cHeight) / 2);
             }
             topPadding = cellPaddingY;

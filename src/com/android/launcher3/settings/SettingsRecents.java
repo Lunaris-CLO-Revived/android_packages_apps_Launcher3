@@ -38,7 +38,6 @@ import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
-import com.android.launcher3.util.SettingsCache;
 import com.android.launcher3.util.VibratorWrapper;
 
 /**
@@ -109,8 +108,7 @@ public class SettingsRecents extends ComposeSettingsActivity
     /**
      * This fragment shows the launcher preferences.
      */
-    public static class RecentsSettingsFragment extends ComposePreferenceFragment implements
-            SettingsCache.OnChangeListener {
+    public static class RecentsSettingsFragment extends ComposePreferenceFragment {
 
         private boolean mRestartOnResume = false;
 
@@ -174,12 +172,6 @@ public class SettingsRecents extends ComposeSettingsActivity
             if (mRestartOnResume) {
                 recreateActivityNow();
             }
-        }
-
-        @Override
-        public void onSettingsChanged(boolean isEnabled) {
-            // Developer options changed, try recreate
-            tryRecreateActivity();
         }
 
         /**

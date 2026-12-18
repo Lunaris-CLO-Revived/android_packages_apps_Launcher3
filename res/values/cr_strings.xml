@@ -522,13 +522,6 @@
     <string name="unlock_task_from_recents">Unlock</string>
     
     <!-- Additional shape options in customization picker -->
-    <string name="pebble_shape_title">Pebble</string>
-    <string name="vessel_shape_title">Vessel</string>
-    <string name="pure_square_shape_title">Pure square</string>
-    <string name="squircle_shape_title">Squircle</string>
-    <string name="tapered_rect_shape_title">Tapered rect</string>
-    <string name="teardrop_shape_title">Teardrop</string>
-    <string name="rounded_rect_shape_title">Rounded rect</string>
     <string name="cloudy_shape_title">Cloudy</string>
     <string name="cylindrical_shape_title">Cylindrical</string>
     <string name="flower_shape_title">Flower</string>

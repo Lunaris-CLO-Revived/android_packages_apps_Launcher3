@@ -420,7 +420,7 @@ public class Hotseat extends CellLayout implements Insettable {
             // The capsule must fit inside this view, even when an app transition puts the
             // hotseat in a hardware layer. clipChildren=false cannot expand that layer or the
             // compositor's blur region. Grow towards the workspace and keep the cells in place.
-            int iconSize = grid.getWorkspaceIconProfile().getIconSizePx();
+            int iconSize = grid.getWorkspaceProfile().getIconSizePx();
             int backgroundPadding = Utilities.dpToPx(BACKGROUND_ICON_PADDING_DP);
             if (grid.isVerticalBarLayout()) {
                 int cellWidth = lp.width - padding.left - padding.right;

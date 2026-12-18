@@ -416,7 +416,7 @@ public class FloatingIconView extends FrameLayout implements
                 if (isMultiSpanSuperIcon) {
                     BubbleTextView btv = (BubbleTextView) mOriginalIcon;
                     int baseIconSize = btv.getIconSize() > 0 ? btv.getIconSize()
-                            : dp.getWorkspaceIconProfile().getIconSizePx();
+                            : dp.getWorkspaceProfile().getIconSizePx();
                     int badgeSize = com.android.launcher3.icons.LauncherIcons
                             .getBadgeSizeForIconSize(baseIconSize);
                     int badgePadding = Math.round(8f

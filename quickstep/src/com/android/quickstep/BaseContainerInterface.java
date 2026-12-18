@@ -72,7 +72,7 @@ import com.android.quickstep.fallback.RecentsDepthController;
 import com.android.quickstep.fallback.RecentsState;
 import com.android.quickstep.orientation.RecentsPagedOrientationHandler;
 import com.android.quickstep.util.AnimatorControllerWithResistance;
-import com.android.quickstep.util.BaseDepthController;
+import com.android.launcher3.statehandlers.BaseDepthController;
 import com.android.quickstep.util.ContextInitListener;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;

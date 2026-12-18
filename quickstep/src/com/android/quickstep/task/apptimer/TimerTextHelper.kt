@@ -28,7 +28,7 @@ class TimerTextHelper(private val context: Context, timeLeft: Duration) {
 
     /** Provides the time left as a user friendly text that fits in the [availableWidth]. */
     fun getTextThatFits(availableWidth: Int, textPaint: android.text.TextPaint): CharSequence {
-        val iconOnlyText = Utilities.prefixTextWithIcon(context, R.drawable.ic_hourglass_top, "")
+        val iconOnlyText = Utilities.prefixTextWithIcon(context, R.drawable.hourglass_24px, "")
 
         if (availableWidth == 0) {
             return iconOnlyText
@@ -38,7 +38,7 @@ class TimerTextHelper(private val context: Context, timeLeft: Duration) {
         val fullText =
             Utilities.prefixTextWithIcon(
                 context,
-                R.drawable.ic_hourglass_top,
+                R.drawable.hourglass_24px,
                 context.getString(R.string.time_left_for_app, formattedDuration),
             )
 
@@ -53,7 +53,7 @@ class TimerTextHelper(private val context: Context, timeLeft: Duration) {
                 // "$icon $formattedDuration"
                 Utilities.prefixTextWithIcon(
                     context,
-                    R.drawable.ic_hourglass_top,
+                    R.drawable.hourglass_24px,
                     formattedDuration,
                 )
 

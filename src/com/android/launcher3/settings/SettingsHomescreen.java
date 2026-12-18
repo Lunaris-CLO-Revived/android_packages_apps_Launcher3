@@ -50,7 +50,6 @@ import com.android.launcher3.search.universal.CalendarProvider;
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.smartspace.SmartspaceEvent;
 import com.android.launcher3.notification.NotificationListener;
-import com.android.launcher3.util.SettingsCache;
 import com.android.launcher3.util.VibratorWrapper;
 
 /**
@@ -147,7 +146,7 @@ public class SettingsHomescreen extends ComposeSettingsActivity
      * This fragment shows the launcher preferences.
      */
     public static class HomescreenSettingsFragment extends ComposePreferenceFragment implements
-            SettingsCache.OnChangeListener, SharedPreferences.OnSharedPreferenceChangeListener {
+            SharedPreferences.OnSharedPreferenceChangeListener {
 
         private boolean mRestartOnResume = false;
 
@@ -452,12 +451,6 @@ public class SettingsHomescreen extends ComposeSettingsActivity
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
             if (requestCode == REQUEST_SMARTSPACE_CALENDAR
                     || requestCode == REQUEST_SMARTSPACE_BLUETOOTH) updateQuickspaceClockColorPrefs();
-        }
-
-        @Override
-        public void onSettingsChanged(boolean isEnabled) {
-            // Developer options changed, try recreate
-            tryRecreateActivity();
         }
 
         @Override

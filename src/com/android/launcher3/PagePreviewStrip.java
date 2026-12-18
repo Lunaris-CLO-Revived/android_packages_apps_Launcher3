@@ -442,7 +442,7 @@ public class PagePreviewStrip extends HorizontalScrollView implements DropTarget
             int countY = Math.max(1, mLayout.getCountY());
             float minGap = dp(2);
             float size = Math.max(dp(2), CELL_SIZE_FACTOR * mLauncher.getDeviceProfile()
-                    .getWorkspaceIconProfile().getIconSizePx());
+                    .getWorkspaceProfile().getIconSizePx());
             size = Math.min(size, Math.min((width - (countX - 1) * minGap) / countX,
                     (height - (countY - 1) * minGap) / countY));
             if (size <= 0f) return false;

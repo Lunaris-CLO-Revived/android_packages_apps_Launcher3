@@ -438,7 +438,7 @@ public class DeviceProfile {
                     (mWorkspaceProfile.getCellLayoutPaddingPx().left
                     + mWorkspaceProfile.getCellLayoutPaddingPx().right) / 2;
             int leftRightPadding =
-                    getWorkspaceIconProfile().getDesiredWorkspaceHorizontalMarginPx()
+                    getWorkspaceProfile().getDesiredWorkspaceHorizontalMarginPx()
                     + cellLayoutHorizontalPadding;
             int drawerWidth =
                     mDeviceProperties.getAvailableWidthPx() - leftRightPadding * 2;
