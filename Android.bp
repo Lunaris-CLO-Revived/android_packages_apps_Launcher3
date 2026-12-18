@@ -379,8 +379,6 @@ android_library {
 android_app {
     name: "Launcher3",
     jni_libs: ["libtensorflowlite_jni"],
-    defaults: ["launcher_compose_defaults"],
-
     static_libs: [
         "ax_blur",
         "Launcher3ResLib",
