@@ -33,6 +33,7 @@ import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.ActivityOptionsWrapper;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
+import com.android.launcher3.widgets.cards.CardWidgetAnimator;
 
 import java.util.function.Consumer;
 
@@ -71,6 +72,9 @@ class QuickstepInteractionHandler implements RemoteViews.InteractionHandler,
             return true;
         }
         hostView.playClickJelly();
+        if (CardWidgetAnimator.onClick(hostView, view)) {
+            return true;
+        }
         Pair<Intent, ActivityOptions> options = remoteResponse.getLaunchOptions(view);
         ActivityOptionsWrapper activityOptions = mLauncher.getAppTransitionManager()
                 .getActivityLaunchOptions(hostView, (ItemInfo) hostView.getTag());

@@ -32,6 +32,8 @@ import android.telephony.SubscriptionManager
 
 import androidx.core.content.ContextCompat
 
+import com.android.launcher3.widgets.cards.CardWidgetMonitor
+
 /**
  * Keeps the Rising widgets in sync with the system state they display.
  *
@@ -92,6 +94,7 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
     }
 
     fun registerIfInUse(context: Context) {
+        CardWidgetMonitor.sync(context, refresh = true)
         if (isInUse(context.applicationContext)) {
             register(context)
             refreshAll(context)
@@ -134,5 +137,6 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
         WifiWidgetProvider.refresh(appContext)
         BluetoothToggleWidgetProvider.refresh(appContext)
         DataToggleWidgetProvider.refresh(appContext)
+        CardWidgetMonitor.refreshTiles(appContext)
     }
 }

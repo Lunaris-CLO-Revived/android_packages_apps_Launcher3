@@ -381,6 +381,7 @@ android_app {
     jni_libs: ["libtensorflowlite_jni"],
     static_libs: [
         "ax_blur",
+        "ax_platform_hooks",
         "Launcher3ResLib",
         // Compose dep
         "androidx.compose.runtime_runtime",
@@ -509,6 +510,7 @@ android_library {
     // dependency. See b/205278434 for how this can go wrong.
     static_libs: [
         "ax_blur",
+        "ax_platform_hooks",
         "QuickstepResLib",
         "androidx.room_room-runtime",
         // Compose dep
@@ -555,6 +557,7 @@ android_library {
     static_libs: [
         "SystemUI-statsd",
         "ax_blur",
+        "ax_platform_hooks",
         "QuickstepResLib",
         // Compose dep
         "androidx.compose.runtime_runtime",

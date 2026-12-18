@@ -22,8 +22,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.*
 import android.os.Bundle
-import android.os.UserHandle
-import android.provider.Settings
+import android.util.LruCache
 import android.view.View
 import android.widget.RemoteViews
 
@@ -37,8 +36,8 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
         const val ACTION_SELECT_PHOTO = "com.android.launcher3.action.SELECT_PHOTO"
         const val MAX_IMAGE_SIZE = 500
 
-        private var cachedKey: String? = null
-        private var cachedBitmap: Bitmap? = null
+        private const val MAX_CACHED_BITMAPS = 4
+        private val cachedBitmaps = LruCache<String, Bitmap>(MAX_CACHED_BITMAPS)
 
         fun refresh(context: Context) {
             PhotoWidgetProvider().onWidgetUpdate(context)
@@ -50,12 +49,11 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
             val file = File(path)
             if (!file.isFile) return null
             val key = "$path|${file.lastModified()}|${file.length()}|$grayscale"
-            if (key == cachedKey) return cachedBitmap
+            cachedBitmaps.get(key)?.let { return it }
             val bitmap = decodeSampled(path)
                 ?.let { scaleBitmap(it) }
                 ?.let { if (grayscale) applyGrayscale(it) else it }
-            cachedKey = key
-            cachedBitmap = bitmap
+            if (bitmap != null) cachedBitmaps.put(key, bitmap)
             return bitmap
         }
 
@@ -111,31 +109,32 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
         newOptions: Bundle,
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        val bitmap = loadConfiguredBitmap(context)
-        val pendingIntent = createPickerIntent(context)
+        val bitmap = loadConfiguredBitmap(context, appWidgetId)
+        val pendingIntent = createPickerIntent(context, appWidgetId)
         updateSingleWidget(context, appWidgetManager, appWidgetId, newOptions, bitmap, pendingIntent)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        appWidgetIds.forEach { WidgetShapes.clearShape(context, it) }
+        appWidgetIds.forEach {
+            WidgetShapes.clearShape(context, it)
+            WidgetPhotoStore.clear(context, it)
+        }
     }
 
-    private fun createPickerIntent(context: Context): PendingIntent {
+    private fun createPickerIntent(context: Context, appWidgetId: Int): PendingIntent {
         val intent = Intent(context, PhotoPickerActivity::class.java)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         return PendingIntent.getActivity(
-            context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            context, appWidgetId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
-    private fun loadConfiguredBitmap(context: Context): Bitmap? {
-        val photoFilePath = Settings.System.getString(
-            context.contentResolver, "home_photo_widget_uri"
+    private fun loadConfiguredBitmap(context: Context, appWidgetId: Int): Bitmap? {
+        return loadBitmap(
+            WidgetPhotoStore.getCurrentPhoto(context, appWidgetId),
+            WidgetPhotoStore.isGrayscale(context, appWidgetId),
         )
-        val isGrayscale = Settings.System.getIntForUser(
-            context.contentResolver, "home_photo_widget_grayscale", 0, UserHandle.USER_CURRENT
-        ) == 1
-        return loadBitmap(photoFilePath, isGrayscale)
     }
 
     private fun update(context: Context) {
@@ -144,9 +143,9 @@ class PhotoWidgetProvider : BaseWidgetProvider() {
             ComponentName(context, PhotoWidgetProvider::class.java)
         )
         if (appWidgetIds.isEmpty()) return
-        val bitmap = loadConfiguredBitmap(context)
-        val pendingIntent = createPickerIntent(context)
         appWidgetIds.forEach { appWidgetId ->
+            val bitmap = loadConfiguredBitmap(context, appWidgetId)
+            val pendingIntent = createPickerIntent(context, appWidgetId)
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             updateSingleWidget(context, appWidgetManager, appWidgetId, options, bitmap, pendingIntent)
         }
