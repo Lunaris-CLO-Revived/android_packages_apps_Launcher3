@@ -70,7 +70,7 @@ class RingerWidgetProvider : CardWidgetProvider() {
                 WidgetShapes.getBackground(WidgetShapes.getShape(context, appWidgetId), active),
             )
             setImageViewResource(R.id.widget_icon, segment.icon)
-            setIconTint(R.id.widget_icon, active)
+            setIconTint(context, R.id.widget_icon, active)
             setContentDescription(R.id.widget_root, context.getString(segment.label))
             setOnClickPendingIntent(R.id.widget_root, modeIntent(context, nextMode))
         }
@@ -83,22 +83,21 @@ class RingerWidgetProvider : CardWidgetProvider() {
                 val available = hasVibrator || segment.mode != AudioManager.RINGER_MODE_VIBRATE
                 setViewVisibility(segment.root, if (available) View.VISIBLE else View.GONE)
                 setViewVisibility(segment.thumb, if (selected) View.VISIBLE else View.INVISIBLE)
-                setIconTint(segment.iconView, selected)
+                setIconTint(context, segment.iconView, selected)
                 setInt(
                     segment.iconView,
                     "setImageAlpha",
-                    if (selected) 255 else UNSELECTED_ICON_ALPHA,
+                    getIconAlpha(context, selected),
                 )
                 setOnClickPendingIntent(segment.root, modeIntent(context, segment.mode))
             }
         }
 
-    private fun RemoteViews.setIconTint(viewId: Int, active: Boolean) {
+    private fun RemoteViews.setIconTint(context: Context, viewId: Int, active: Boolean) {
         setColorStateList(
             viewId,
             "setImageTintList",
-            if (active) R.color.battery_device_secondary_color
-            else R.color.battery_device_primary_color,
+            WidgetShapes.getIconColor(context, active),
         )
     }
 
@@ -116,7 +115,7 @@ class RingerWidgetProvider : CardWidgetProvider() {
 
     companion object {
         private const val TAG = "RingerWidgetProvider"
-        const val UNSELECTED_ICON_ALPHA = 150
+        private const val UNSELECTED_ICON_ALPHA = 150
 
         val SEGMENTS =
             listOf(
@@ -145,6 +144,9 @@ class RingerWidgetProvider : CardWidgetProvider() {
                     R.string.card_ringer_silent,
                 ),
             )
+
+        fun getIconAlpha(context: Context, selected: Boolean): Int =
+            if (selected || WidgetShapes.isGlassEnabled(context)) 255 else UNSELECTED_ICON_ALPHA
 
         private fun hasVibrator(context: Context): Boolean =
             context.getSystemService(Vibrator::class.java)?.hasVibrator() == true

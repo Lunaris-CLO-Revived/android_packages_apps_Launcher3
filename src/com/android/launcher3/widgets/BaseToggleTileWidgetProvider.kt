@@ -45,7 +45,7 @@ abstract class BaseToggleTileWidgetProvider : BaseToggleWidgetProvider() {
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         val isActive = isServiceActive(context)
-        val iconColor = resolveIconColor(context, isActive)
+        val iconColor = WidgetShapes.getIconColor(context, isActive)
         val iconRes = getIconResource(isActive)
         val pendingIntent = createToggleIntent(context)
         updateSingleWidget(
@@ -59,7 +59,7 @@ abstract class BaseToggleTileWidgetProvider : BaseToggleWidgetProvider() {
         val appWidgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, this::class.java))
         if (appWidgetIds.isEmpty()) return
         val isActive = isServiceActive(context)
-        val iconColor = resolveIconColor(context, isActive)
+        val iconColor = WidgetShapes.getIconColor(context, isActive)
         val iconRes = getIconResource(isActive)
         val pendingIntent = createToggleIntent(context)
         appWidgetIds.forEach { appWidgetId ->
@@ -69,13 +69,6 @@ abstract class BaseToggleTileWidgetProvider : BaseToggleWidgetProvider() {
                 pendingIntent
             )
         }
-    }
-
-    private fun resolveIconColor(context: Context, isActive: Boolean): Int {
-        return context.getColor(
-            if (isActive) R.color.battery_device_secondary_color
-            else R.color.battery_device_primary_color
-        )
     }
 
     private fun createToggleIntent(context: Context): PendingIntent {
@@ -106,7 +99,7 @@ abstract class BaseToggleTileWidgetProvider : BaseToggleWidgetProvider() {
                 // uses it as the widget background and clips the widget to its outline, so
                 // setting the shape here is what makes the selected shape visible.
                 setInt(android.R.id.background, "setBackgroundResource", backgroundRes)
-                setInt(R.id.widget_icon, "setColorFilter", iconColor)
+                setColorStateList(R.id.widget_icon, "setImageTintList", iconColor)
                 setImageViewResource(R.id.widget_icon, iconRes)
                 setOnClickPendingIntent(R.id.widget_root, pendingIntent)
             }

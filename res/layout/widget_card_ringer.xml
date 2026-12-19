@@ -40,7 +40,8 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_card_ringer_normal"
-                android:tint="@color/battery_device_secondary_color" />
+                android:tint="@color/battery_device_secondary_color"
+                android:tintMode="src_in" />
         </FrameLayout>
 
         <FrameLayout
@@ -68,7 +69,8 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_card_ringer_vibrate"
-                android:tint="@color/battery_device_primary_color" />
+                android:tint="@color/battery_device_primary_color"
+                android:tintMode="src_in" />
         </FrameLayout>
 
         <FrameLayout
@@ -96,7 +98,8 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_card_ringer_silent"
-                android:tint="@color/battery_device_primary_color" />
+                android:tint="@color/battery_device_primary_color"
+                android:tintMode="src_in" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

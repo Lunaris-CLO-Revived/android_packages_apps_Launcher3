@@ -32,6 +32,9 @@ import android.telephony.SubscriptionManager
 
 import androidx.core.content.ContextCompat
 
+import com.android.launcher3.LauncherPrefChangeListener
+import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import com.android.launcher3.widgets.cards.CardWidgetMonitor
 
 /**
@@ -64,6 +67,14 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
 
     private var appContext: Context? = null
 
+    private var glassContext: Context? = null
+
+    private val glassListener = LauncherPrefChangeListener { key ->
+        if (key == LauncherPrefs.WIDGET_BLUR.sharedPrefKey) {
+            glassContext?.let { UI_HELPER_EXECUTOR.execute { refreshTiles(it) } }
+        }
+    }
+
     @Synchronized
     fun register(context: Context) {
         if (registered) return
@@ -93,7 +104,16 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
         registered = true
     }
 
+    @Synchronized
+    private fun observeGlass(context: Context) {
+        if (glassContext != null) return
+        val appContext = context.applicationContext
+        glassContext = appContext
+        LauncherPrefs.get(appContext).addListener(glassListener, LauncherPrefs.WIDGET_BLUR)
+    }
+
     fun registerIfInUse(context: Context) {
+        observeGlass(context)
         CardWidgetMonitor.sync(context, refresh = true)
         if (isInUse(context.applicationContext)) {
             register(context)
@@ -134,6 +154,10 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         BatteryWidgetProvider.refresh(appContext)
         PhotoWidgetProvider.refresh(appContext)
+        refreshTiles(appContext)
+    }
+
+    private fun refreshTiles(appContext: Context) {
         WifiWidgetProvider.refresh(appContext)
         BluetoothToggleWidgetProvider.refresh(appContext)
         DataToggleWidgetProvider.refresh(appContext)

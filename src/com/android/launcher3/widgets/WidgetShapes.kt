@@ -24,10 +24,12 @@ import android.util.TypedValue
 import android.view.ViewGroup
 import android.widget.RemoteViews
 
+import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.InvariantDeviceProfile
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.widget.util.WidgetSizes
 import kotlin.math.min
@@ -110,6 +112,18 @@ object WidgetShapes {
             .edit()
             .remove(key(appWidgetId))
             .apply()
+    }
+
+    fun isGlassEnabled(context: Context): Boolean = LauncherPrefs.WIDGET_BLUR.get(context)
+
+    @ColorRes
+    fun getIconColor(context: Context, active: Boolean): Int {
+        return when {
+            isGlassEnabled(context) ->
+                if (active) android.R.color.white else R.color.widget_glass_icon_inactive_color
+            active -> R.color.battery_device_secondary_color
+            else -> R.color.battery_device_primary_color
+        }
     }
 
     @DrawableRes

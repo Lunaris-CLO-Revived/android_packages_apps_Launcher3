@@ -29,6 +29,7 @@ import android.widget.ImageView
 import android.widget.ViewFlipper
 import com.android.launcher3.R
 import com.android.launcher3.anim.AnimatorListeners.forSuccessCallback
+import com.android.launcher3.widgets.WidgetShapes
 import kotlin.random.Random
 
 object CardWidgetAnimator {
@@ -157,10 +158,7 @@ object CardWidgetAnimator {
     ) {
         val icon = host.findViewById<ImageView>(segment.iconView) ?: return
         icon.imageTintList =
-            host.context.getColorStateList(
-                if (selected) R.color.battery_device_secondary_color
-                else R.color.battery_device_primary_color
-            )
-        icon.imageAlpha = if (selected) 255 else RingerWidgetProvider.UNSELECTED_ICON_ALPHA
+            host.context.getColorStateList(WidgetShapes.getIconColor(host.context, selected))
+        icon.imageAlpha = RingerWidgetProvider.getIconAlpha(host.context, selected)
     }
 }

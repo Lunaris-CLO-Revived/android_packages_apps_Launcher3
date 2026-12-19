@@ -42,8 +42,7 @@ class ToggleTileWidgetProvider : CardWidgetProvider() {
                 setColorStateList(
                     R.id.widget_icon,
                     "setImageTintList",
-                    if (active) R.color.battery_device_secondary_color
-                    else R.color.battery_device_primary_color,
+                    WidgetShapes.getIconColor(context, active),
                 )
                 if (feature == null || icon == null) return@apply
                 setImageViewResource(
