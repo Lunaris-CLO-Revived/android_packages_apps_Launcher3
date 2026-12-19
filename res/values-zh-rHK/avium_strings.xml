@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="avium_gesture_freeform_approach_hint">繼續上滑進入小視窗</string>
+    <string name="avium_gesture_freeform_hint">放手進入小視窗</string>
+</resources>
