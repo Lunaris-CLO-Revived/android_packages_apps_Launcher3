@@ -148,6 +148,11 @@ public abstract class SwipeUpAnimationLogic implements
     }
 
     @UiThread
+    public void updateAviumHorizontalDisplacement(float horizontalDisplacementPx) {
+        // Optional hook for subclasses tracking horizontal drag bias and 2D cradle follow.
+    }
+
+    @UiThread
     public void updateDisplacement(float displacement) {
         // We are moving in the negative x/y direction
         displacement = overrideDisplacementForTransientTaskbar(-displacement);
