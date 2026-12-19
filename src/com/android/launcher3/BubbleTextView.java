@@ -380,6 +380,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     }
 
     public BubbleTextView(Context context, AttributeSet attrs, int defStyle) {
+        this(context, attrs, defStyle, DISPLAY_WORKSPACE);
+    }
+
+    public BubbleTextView(Context context, AttributeSet attrs, int defStyle, int defaultDisplay) {
         super(context, attrs, defStyle);
         mActivity = ActivityContext.lookupContext(context);
         mMinimizedStateDescription = getContext().getString(
@@ -394,7 +398,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         mDeviceProfile = mActivity.getDeviceProfile();
         mCenterVertically = a.getBoolean(R.styleable.BubbleTextView_centerVertically, false);
 
-        mDisplay = a.getInteger(R.styleable.BubbleTextView_iconDisplay, DISPLAY_WORKSPACE);
+        mDisplay = a.getInteger(R.styleable.BubbleTextView_iconDisplay, defaultDisplay);
         final int defaultIconSize;
         if (mDisplay == DISPLAY_WORKSPACE) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
