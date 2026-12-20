@@ -25,6 +25,7 @@ import android.animation.ValueAnimator;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.os.Looper;
+import android.view.ViewRootImpl;
 
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
@@ -79,6 +80,7 @@ public final class HomeUnlockRevealController
         Runnable prepare = () -> {
             cancel();
             if (isEnabled()) {
+                boostRenderer();
                 ensureWorkspaceAnimation();
                 mPrepared = mWorkspaceAnimation.prepareForUnlock();
                 if (mPrepared) {
@@ -118,6 +120,7 @@ public final class HomeUnlockRevealController
             if (amount >= 1f) {
                 cancel();
             } else if (mPrepared && mWorkspaceAnimation.finishPreparation()) {
+                boostRenderer();
                 mWorkspaceAnimation.setUnlockAmount(Utilities.boundToRange(amount, 0f, 1f));
                 mLauncher.getDragLayer().postDelayed(mPrepareTimeout, PREPARE_TIMEOUT_MS);
             } else {
@@ -163,11 +166,13 @@ public final class HomeUnlockRevealController
                         : animator.getDuration();
                 clock.onUnlockAnimation(unlocked, clockDuration, animator.getStartDelay());
             }
+            boostRenderer();
             animator.setInterpolator(LINEAR);
             animator.addUpdateListener(value -> {
                 if (!isEnabled() || !mWorkspaceAnimation.isPrepared()) {
                     cancel();
                 } else {
+                    boostRenderer();
                     mWorkspaceAnimation.setUnlockAmount((Float) value.getAnimatedValue());
                     if (unlocked && mWorkspaceAnimation.isFinished()) {
                         cancel();
@@ -246,6 +251,15 @@ public final class HomeUnlockRevealController
     private boolean isEnabled() {
         return mLauncher != null && ValueAnimator.areAnimatorsEnabled()
                 && LauncherPrefs.WORKSPACE_UNLOCK_ANIMATION.get(mLauncher);
+    }
+
+    private void boostRenderer() {
+        ViewRootImpl viewRootImpl = mLauncher.getDragLayer().getViewRootImpl();
+        if (viewRootImpl == null) {
+            return;
+        }
+        viewRootImpl.notifyRendererOfExpensiveFrame("workspaceUnlock");
+        viewRootImpl.notifyRendererForGpuLoadUp("workspaceUnlock");
     }
 
     private void stopAnimator() {

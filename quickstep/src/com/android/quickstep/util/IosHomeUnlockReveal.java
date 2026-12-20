@@ -373,11 +373,8 @@ public final class IosHomeUnlockReveal
             reset();
             return true;
         }
+        if (mTimelineFrozen) return true;
         if (hasUncollectedViews()) {
-            if (mTimelineFrozen) {
-                reset();
-                return true;
-            }
             restoreViewsOnly();
             if (!collectViews()) {
                 reset();
@@ -589,6 +586,7 @@ public final class IosHomeUnlockReveal
         private final float mOffsetY;
         private final float mStartScale;
         private final LayoutState mLayout;
+        private final boolean mPromotedHardwareLayer;
         private boolean mAtZero;
         private float mLastFit = 1f;
 
@@ -613,6 +611,11 @@ public final class IosHomeUnlockReveal
             mOffsetY = offsetY;
             mStartScale = startScale;
             mLayout = new LayoutState(view);
+            mPromotedHardwareLayer = alphaChannel == null && view.isHardwareAccelerated()
+                    && view.getLayerType() == View.LAYER_TYPE_NONE;
+            if (mPromotedHardwareLayer) {
+                view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            }
         }
 
         boolean hasLayoutChanged() {
@@ -693,6 +696,9 @@ public final class IosHomeUnlockReveal
             mView.setScaleX(mScaleX * fit);
             mView.setScaleY(mScaleY * fit);
             setTranslation(0f, 0f);
+            if (mPromotedHardwareLayer && mView.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                mView.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
             if (mView instanceof NavigableAppWidgetHostView || mView instanceof WidgetStackView) {
                 mView.postInvalidate();
             }
