@@ -2077,6 +2077,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             // Only draw if drawing the header is also allowed (i.e. we scrolled enough that the
             // protection color differs from the static background).
             if (drawHeader && mHeaderPaint.getAlpha() > 0) {
+                boolean hasBottomSheet = mBottomSheetBackground != null;
+                float bottomSheetBackgroundAlpha = 1f;
+                float headerBottomOffset = 0f;
+                float bottomWithOffset = canvas.getHeight();
                 if (hasBottomSheet) {
                     mHeaderPaint.setAlpha(
                             (int) (mHeaderPaint.getAlpha() * bottomSheetBackgroundAlpha));

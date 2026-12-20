@@ -130,7 +130,7 @@ constructor(
         val sandboxObserver =
             object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) {
-                    forceReload()
+                    forceReload("sandboxConfigChanged")
                 }
             }
         context.contentResolver.registerContentObserver(
@@ -178,6 +178,8 @@ constructor(
      * cause missing icons or widgets during restore process.
      */
     @VisibleForTesting
+    fun forceReload() = forceReload("legacy")
+
     fun forceReload(callerName: String): CompletionStage<Unit> {
         synchronized(mLock) {
             mModelLoaded = false
@@ -186,6 +188,8 @@ constructor(
     }
 
     /** Reloads the model if it is already in use */
+    fun reloadIfActive() = reloadIfActive("legacy")
+
     fun reloadIfActive(callerName: String): CompletionStage<Unit> =
         if (isActive()) forceReload(callerName) else CompletableFuture.completedFuture(Unit)
 

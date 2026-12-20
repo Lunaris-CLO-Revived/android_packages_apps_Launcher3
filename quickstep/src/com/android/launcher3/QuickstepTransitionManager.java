@@ -16,6 +16,7 @@
 
 package com.android.launcher3;
 
+import static com.android.app.animation.Interpolators.ACCELERATE_1_5;
 import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD;
@@ -176,7 +177,6 @@ import com.android.quickstep.util.SurfaceTransaction;
 import com.android.quickstep.util.SurfaceTransaction.SurfaceProperties;
 import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.TaskRestartedDuringLaunchListener;
-import com.android.quickstep.util.WidgetAnimationUtils;
 import com.android.quickstep.util.WorkspaceRevealAnim;
 import com.android.quickstep.views.FloatingWidgetView;
 import com.android.quickstep.views.RecentsView;
@@ -920,8 +920,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                         openingSurfaces.getFirstSurfaceTaskId()).windowType
                             == STARTING_WINDOW_TYPE_SPLASH_SCREEN;
 
-        final int windowIconSize = ResourceUtils.getDimenByName("starting_surface_icon_size",
-                mLauncher.getResources(), 108);
+        final int windowIconSize = mLauncher.getResources().getDimensionPixelSize(
+                R.dimen.task_thumbnail_icon_size);
 
         AnimOpenProperties prop = new AnimOpenProperties(mLauncher.getResources(),
                 windowTargetBounds, launcherIconBounds, v, dragLayerBounds[0], dragLayerBounds[1],
@@ -1874,15 +1874,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 }
 
                 @Override
-                public float getCornerRadius(float progress) {
-                    if (customEndRadius >= 0f) {
-                        return startWindowCornerRadius
-                                + progress * (customEndRadius - startWindowCornerRadius);
-                    }
-                    return super.getCornerRadius(progress);
-                }
-
-                @Override
                 public void onUpdate(RectF currentRectF, float progress) {
                     float iconAlpha =
                             Interpolators.clampToProgress(progress, 0f, windowAlphaThreshold);
@@ -1957,7 +1948,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         } else if (islandTarget != null || cover != null) {
             anim.addOnUpdateListener(new SpringAnimRunner(targets, targetRect,
                     closingWindowStartRectF, mLauncher, startWindowCornerRadius) {
-                @Override
                 protected boolean isWidget() {
                     return true;
                 }
@@ -1970,7 +1960,6 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
                 @Override
                 public void onUpdate(RectF currentRectF, float progress) {
-                    if (anim.isWindowDetached()) return;
                     setWindowCornerRadius(cover != null
                             ? cover.getWindowCornerRadius(startWindowCornerRadius, progress)
                             : LunarisBarAnimation.getCornerRadius(
@@ -2161,7 +2150,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             boolean fromPredictiveBack) {
         InteractionBoost.requestForAnimation(mDragLayer);
         boolean useFallbackClose = shouldPlayFallbackClosingAnimation(appTargets);
-        int rotationChange = getRotationChange(appTargets);
+        int rotationChange = 0;
         RectF islandTarget = null;
         if (!useFallbackClose && rotationChange == 0
                 && !mLauncher.isInState(OVERVIEW) && !mLauncher.getWorkspace().isOverlayShown()) {

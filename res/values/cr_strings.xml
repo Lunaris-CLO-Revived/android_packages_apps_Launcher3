@@ -795,4 +795,14 @@
     <string name="widget_stack_swipe_direction">Swipe direction</string>
     <string name="widget_stack_swipe_horizontal">Left / Right</string>
     <string name="widget_stack_swipe_vertical">Up / Down</string>
+    <string name="actions_category_title">Quick actions</string>
+
+    <string name="ambientcue_long_press_edu_text">Long press to manage suggestions</string>
+    <string name="ambient_cue_icon_content_description">Suggestion</string>
+    <string name="ambientcue_first_time_edu_icon_description">Contextual suggestions</string>
+    <string name="ambientcue_first_time_edu_title">Smart suggestions</string>
+    <string name="ambientcue_first_time_edu_text">Quickly act on what is on your screen</string>
+    <string name="underlay_close_button_content_description">Close</string>
+    <string name="ambient_cue_expand_action">Expand suggestions</string>
+    <string name="widgets_full_sheet_cancel_button_description">Clear search</string>
 </resources>

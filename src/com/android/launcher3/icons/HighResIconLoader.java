@@ -122,7 +122,7 @@ public final class HighResIconLoader {
                 .setUser(activityInfo.getUser())
                 .setSourceHint(new SourceHint(
                         new ComponentKey(activityInfo.getComponentName(), activityInfo.getUser()),
-                        LauncherActivityCachingLogic.INSTANCE, null, false))
+                        LauncherActivityCachingLogic.INSTANCE, null, com.android.launcher3.icons.cache.CacheLookupFlag.DEFAULT_LOOKUP_FLAG))
                 .setExtractedColor(source.color);
         BitmapInfo rendered = factory.createBadgedIconBitmap(icon, options);
 
@@ -142,7 +142,8 @@ public final class HighResIconLoader {
                 rendered.getDefaultIconShape(),
                 rendered.getThemedBitmap(),
                 source.getBadgeInfo(),
-                rendered.getDelegateFactory());
+                rendered.getDelegateFactory(),
+                source.getBadgeProvider());
 
         ShapeDelegate shapeDelegate = themeManager.getIconShape();
         IconShape iconShape = null;

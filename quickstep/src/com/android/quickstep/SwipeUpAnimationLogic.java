@@ -255,9 +255,6 @@ public abstract class SwipeUpAnimationLogic implements
 
         public void onCancel() { }
 
-        protected float getWindowCornerRadius(float progress) {
-            return -1f;
-        }
         /**
          * @param progress The progress of the animation to the home screen.
          * @return The current alpha to set on the animating app window.

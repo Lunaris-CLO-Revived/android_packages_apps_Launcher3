@@ -3787,7 +3787,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 mFolderAddBg = new PreviewBackground(getContext());
                 mFolderAddBg.setup(
                         mLauncher, mLauncher, /*invalidateDelegate=*/ null,
-                        mDragOverView.getMeasuredWidth(), mDragOverView.getPaddingTop());
+                        mDragOverView.getMeasuredWidth(), mDragOverView.getMeasuredHeight(),
+                        mDragOverView.getPaddingTop(), 1, 1);
                 mFolderAddBg.isClipping = false;
                 mFolderAddBg.animateToAccept(mDragTargetLayout, mTargetCell[0], mTargetCell[1]);
             }

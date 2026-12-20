@@ -388,6 +388,7 @@ public class TaskbarManagerImpl {
                     if (!initialEnableTaskbar.getAndSet(false)) {
                         restartForTaskbarChanges();
                     }
+                    return null;
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), enableTaskbarSafeCloseable);
 
@@ -397,6 +398,7 @@ public class TaskbarManagerImpl {
                     if (!initialForceShowNavbar.getAndSet(false)) {
                         restartForTaskbarChanges();
                     }
+                    return null;
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), forceShowNavbarSafeCloseable);
 
@@ -407,6 +409,7 @@ public class TaskbarManagerImpl {
                             if (!initialNavigationBarKeyOrder.getAndSet(false)) {
                                 restartForTaskbarChanges();
                             }
+                    return null;
                         });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navigationBarKeyOrderSafeCloseable);
 
@@ -416,6 +419,7 @@ public class TaskbarManagerImpl {
                     if (!initialNavBarLayout.getAndSet(false)) {
                         restartForTaskbarChanges();
                     }
+                    return null;
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navBarLayoutSafeCloseable);
 
@@ -426,6 +430,7 @@ public class TaskbarManagerImpl {
                     if (!initialGestureNavbarLengthMode.getAndSet(false)) {
                         restartForTaskbarChanges();
                     }
+                    return null;
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarLengthModeSafeCloseable);
 
@@ -436,6 +441,7 @@ public class TaskbarManagerImpl {
                     if (!initialGestureNavbarHeightMode.getAndSet(false)) {
                         restartForTaskbarChanges();
                     }
+                    return null;
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarHeightModeSafeCloseable);
 
@@ -445,6 +451,7 @@ public class TaskbarManagerImpl {
                     if (!initialNavbarImeSpace.getAndSet(false)) {
                         restartForTaskbarChanges();
                     }
+                    return null;
                 });
         cleanupTasks.addCloseable(getTaskbarUiThread(), navbarImeSpaceSafeCloseable);
 
@@ -460,6 +467,7 @@ public class TaskbarManagerImpl {
                             if (!initialGestureNavbarAutoHide.getAndSet(false)) {
                                 restartForTaskbarChanges();
                             }
+                    return null;
                         });
         cleanupTasks.addCloseable(getTaskbarUiThread(), gestureNavbarAutoHideSafeCloseable);
 

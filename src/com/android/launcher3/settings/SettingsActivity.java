@@ -16,6 +16,11 @@
 
 package com.android.launcher3.settings;
 
+import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.BuildConfig;
+import androidx.core.view.WindowCompat;
+import android.net.Uri;
+import android.content.SharedPreferences;
 import static android.os.Process.myUserHandle;
 import static android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED;
 
@@ -50,7 +55,7 @@ import com.android.launcher3.util.SettingsCache;
 /**
  * Settings activity for Launcher.
  */
-public class SettingsActivity extends ComposeSettingsActivity {
+public class SettingsActivity extends ComposeSettingsActivity implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     public static final String EXTRA_FRAGMENT_ARGS = ":settings:fragment_args";
 
@@ -127,6 +132,7 @@ public class SettingsActivity extends ComposeSettingsActivity {
         private @Nullable SafeCloseable mSettingCacheSafeCloseable;
 
         private boolean mRestartOnResume = false;
+        private boolean mDeveloperOptionsEnabled = false;
 
         @Override
         public void onCreate(@Nullable Bundle savedInstanceState) {

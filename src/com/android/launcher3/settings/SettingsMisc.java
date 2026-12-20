@@ -127,7 +127,7 @@ public class SettingsMisc extends ComposeSettingsActivity
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
         if (LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key)) {
-            LauncherAppState.INSTANCE.executeIfCreated(app -> app.setNeedsRestart());
+            LauncherAppState.INSTANCE.get(this).setNeedsRestart();
         }
     }
 

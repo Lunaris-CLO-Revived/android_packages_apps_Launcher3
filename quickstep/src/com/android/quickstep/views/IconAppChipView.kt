@@ -475,7 +475,7 @@ constructor(
                 ObjectAnimator.ofFloat(iconArrowView, TRANSLATION_X, arrowTranslationWithRtl),
                 ObjectAnimator.ofFloat(iconArrowView, SCALE_Y, -1f),
             )
-            animator!!.duration = MENU_BACKGROUND_REVEAL_DURATION.toLong()
+            animator!!.duration = 333L
             status = AppChipStatus.Expanded
         } else {
             // Animate background clipping
@@ -495,7 +495,7 @@ constructor(
                 ObjectAnimator.ofFloat(iconArrowView, TRANSLATION_X, 0f),
                 ObjectAnimator.ofFloat(iconArrowView, SCALE_Y, 1f),
             )
-            animator!!.duration = MENU_BACKGROUND_HIDE_DURATION.toLong()
+            animator!!.duration = 200L
             status = AppChipStatus.Collapsed
             sendToBack()
         }

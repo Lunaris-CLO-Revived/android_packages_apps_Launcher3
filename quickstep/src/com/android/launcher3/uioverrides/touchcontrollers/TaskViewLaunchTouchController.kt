@@ -32,7 +32,6 @@ import com.android.launcher3.display.DisplayController
 import com.android.launcher3.touch.BaseSwipeDetector
 import com.android.launcher3.touch.SingleAxisSwipeDetector
 import com.android.launcher3.util.MSDLPlayerWrapper
-import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.FlingBlockCheck
 import com.android.launcher3.util.TouchController
 import com.android.quickstep.LockedTaskManager
@@ -179,7 +178,6 @@ constructor(
                     .toFloat() * verticalFactor
             playbackController =
                 pendingAnimation.createPlaybackController()?.apply {
-                    taskViewRecentsTouchContext.onUserControlledAnimationCreated(this)
                     dispatchOnStart()
                 }
         }

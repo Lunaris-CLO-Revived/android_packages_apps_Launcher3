@@ -545,7 +545,6 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                         : (it.view instanceof ViewGroup vg && vg.getChildCount() > 0
                                 && vg.getChildAt(0) instanceof BubbleTextView b2 ? b2 : null);
                 if (btv != null) {
-                    BubbleTextView.TEXT_ALPHA_PROPERTY.set(btv, 1f);
                 }
             }
         }
@@ -663,7 +662,6 @@ public class CaddyLibrarySheet extends AbstractFloatingView implements DragContr
                     : (it.view instanceof ViewGroup vg && vg.getChildCount() > 0
                             && vg.getChildAt(0) instanceof BubbleTextView b2 ? b2 : null);
             if (btv != null) {
-                BubbleTextView.TEXT_ALPHA_PROPERTY.set(btv, textAlpha);
             }
         }
 

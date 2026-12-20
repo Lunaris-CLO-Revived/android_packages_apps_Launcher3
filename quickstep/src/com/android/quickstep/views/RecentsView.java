@@ -1076,7 +1076,7 @@ public abstract class RecentsView<
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         updateTaskStackListenerState();
-        if (visibility != VISIBLE && enableOverviewBackgroundWallpaperBlur()) {
+        if (visibility != VISIBLE) {
             mBlurUtils.setDrawLiveTileBelowRecents(false);
         }
     }
@@ -1090,8 +1090,6 @@ public abstract class RecentsView<
                 } else if (LauncherPrefs.RECENTS_TASK_CORNER_RADIUS.getSharedPrefKey()
                         .equals(key)) {
                     for (TaskView taskView : getTaskViews()) {
-                        taskView.onTaskListVisibilityChanged(
-                                true /* visible */, TaskView.FLAG_UPDATE_CORNER_RADIUS);
                         resetTaskVisuals(taskView);
                     }
                 }

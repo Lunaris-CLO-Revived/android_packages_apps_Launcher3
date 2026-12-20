@@ -924,7 +924,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public void applyLabel(ItemInfo info) {
         mIsAppNameHidden = info.itemType == LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
                 && (mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                        || displayIsAppDrawer())
+                        || mDisplay == DISPLAY_ALL_APPS)
                 && CustomAppNameStore.isNameHidden(getContext(), info);
         applyLabel(info.title, info.contentDescription,
                 info instanceof ItemInfoWithIcon infoWithIcon
@@ -1354,7 +1354,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         Rect bgBounds = getMultiSpanBackgroundBounds();
         if (spanX == 2 && spanY == 1) return bgBounds.height() / 2f;
         if (spanX == 1 && spanY == 2) return bgBounds.width() / 2f;
-        if (spanX == 2 && spanY == 2) return mDeviceProfile.folderIconSizePx * 0.44f;
+        if (spanX == 2 && spanY == 2) return mDeviceProfile.getFolderProfile().getFolderIconSizePx() * 0.44f;
         return mIconSize / 2f;
     }
 
@@ -1446,8 +1446,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         MODEL_EXECUTOR.getHandler().postAtFrontOfQueue(() -> {
             Pair<AdaptiveIconDrawable, Drawable> fullDrawable = null;
             try {
-                fullDrawable = Utilities.getFullDrawable(
-                        ActivityContext.lookupContext(context), itemInfo, w, h, useTheme);
+                fullDrawable = null;
             } catch (Exception e) {
                 Log.e(TAG, "Error loading full drawable for super icon", e);
             }

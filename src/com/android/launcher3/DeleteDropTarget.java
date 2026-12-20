@@ -16,6 +16,7 @@
 
 package com.android.launcher3;
 
+import android.view.accessibility.AccessibilityNodeInfo.CollectionInfo;
 import static com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_HOME_SCREEN_FILES_DELETE_VIA_DRAG_AND_DROP;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ITEM_DROPPED_ON_CANCEL;
@@ -101,7 +102,7 @@ public class DeleteDropTarget extends ButtonDropTarget {
 
     public static boolean isRemoveAllowed(Context context, ItemInfo info) {
         return !AppDrawerStyle.isIos(AppDrawerStyle.get(context))
-                || (info.itemType != ITEM_TYPE_APPLICATION && !(info instanceof CollectionInfo));
+                || (info.itemType != ITEM_TYPE_APPLICATION && !(info instanceof com.android.launcher3.model.data.FolderInfo));
     }
 
     /**

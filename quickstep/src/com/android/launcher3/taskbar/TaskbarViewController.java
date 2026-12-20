@@ -865,7 +865,7 @@ public class TaskbarViewController implements TaskbarControllers.LoggableTaskbar
         btv.setContentDescription(iconStateDescription.isEmpty()
                 ? tagDescription
                 : mActivity.getString(
-                        R.string.running_app_description, tagDescription, iconStateDescription));
+                        com.android.launcher3.R.string.app_info_drop_target_label));
     }
 
     /**

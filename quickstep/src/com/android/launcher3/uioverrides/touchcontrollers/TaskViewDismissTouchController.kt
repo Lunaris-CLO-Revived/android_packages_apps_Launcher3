@@ -461,7 +461,7 @@ class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
  * This prevents dragging the wrong card when task views overlap.
  */
 internal fun RecentsView<*, *>.findTopMostTaskUnderEvent(
-    dragLayer: BaseDragLayer,
+    dragLayer: BaseDragLayer<*>,
     ev: MotionEvent,
 ): TaskView? {
     var best: TaskView? = null

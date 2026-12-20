@@ -372,7 +372,7 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
         creationFlags = resolveIconCreationFlags(context, creationFlags);
         IconShape iconShape = null;
         if (HomeScreenFilesUtilsKt.isFileSystemFileItem(this)) {
-            iconShape = themeManager.getFileShapeData();
+            iconShape = null;
         } else if (supportsCustomShapes(shapeFlags | (creationFlags & FLAG_THEMED))) {
             iconShape = customShape;
         }

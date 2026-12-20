@@ -164,7 +164,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     FolderGridOrganizer mPreviewVerifier;
     final ClippedFolderIconLayoutRule mPreviewLayoutRule;
-    private final PreviewItemManager mPreviewItemManager;
+    private PreviewItemManager mPreviewItemManager;
     private PreviewItemDrawingParams mTmpParams = new PreviewItemDrawingParams(0, 0, 0);
     private final List<ItemInfo> mCurrentPreviewItems = new ArrayList<>();
 
@@ -1417,7 +1417,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
             mDotParams.shapeInfo = isMultiSpanFolder()
                     ? ThemeManager.INSTANCE.get(getContext()).getExpandedFolderShapeInfo()
-                    : ThemeManager.INSTANCE.get(getContext()).getIconState().getFolderShapeInfo();
+                    : ThemeManager.INSTANCE.get(getContext()).getIconState().getIconShapeInfo();
 
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());

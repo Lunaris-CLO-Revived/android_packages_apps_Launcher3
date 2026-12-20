@@ -335,8 +335,8 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
                             (Context & ActivityContext) container.asContext());
                 } else if (depthController instanceof RecentsDepthController
                         && state instanceof RecentsState) {
-                    targetDepth = ((RecentsDepthController) depthController)
-                            .getDepth((RecentsState) state);
+                    targetDepth = ((RecentsState) state).getDepth(
+                            (Context & ActivityContext) container.asContext());
                 }
             }
 

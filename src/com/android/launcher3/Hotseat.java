@@ -979,7 +979,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 getResources().getDimensionPixelSize(R.dimen.workspace_page_indicator_height),
                 pillHeight);
 
-        int centerFromBottom = mActivity.getDeviceProfile().hotseatBarSizePx;
+        int centerFromBottom = mActivity.getDeviceProfile().getHotseatProfile().getBarSizePx();
         if (getSearchPillBounds(mSearchPillBounds)) {
             centerFromBottom = mActivity.getDragLayer().getHeight() - mSearchPillBounds.centerY();
             pageIndicatorContainer.setTranslationX(mSearchPillBounds.centerX()

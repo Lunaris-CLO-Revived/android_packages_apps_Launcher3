@@ -209,7 +209,6 @@ internal constructor(
                 if (displayId == Display.DEFAULT_DISPLAY) {
                     // The following don't care about non-default displays, at least for now. If
                     // they ever will, they should be taken care of.
-                    sysUIProxy.lastSystemUiStateFlags = stateFlags
                     overviewComponentObserver?.setHomeDisabled(deviceState.isHomeDisabled)
                 }
                 if (lockedUserState.isUserUnlocked) {

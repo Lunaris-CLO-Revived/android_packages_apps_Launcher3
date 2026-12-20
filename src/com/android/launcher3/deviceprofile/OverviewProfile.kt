@@ -21,7 +21,6 @@ import android.content.res.Resources
 import com.android.launcher3.Flags
 import com.android.launcher3.R
 import com.android.launcher3.LauncherPrefs
-import com.android.launcher3.util.OverviewReleaseFlags.enableOverviewIconMenu
 
 data class OverviewProfile(
     val taskMarginPx: Int,

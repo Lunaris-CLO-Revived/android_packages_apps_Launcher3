@@ -264,7 +264,7 @@ constructor(
     private fun getBlurSurfaceColor(): Int {
         val color =
             try {
-                context.getColor(InternalR.color.surface_effect_0)
+                context.getColor(R.color.materialColorSurfaceContainer)
             } catch (_: Exception) {
                 context.getColor(R.color.materialColorSurfaceContainer)
             }

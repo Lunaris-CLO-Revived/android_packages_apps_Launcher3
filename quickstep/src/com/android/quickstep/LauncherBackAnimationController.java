@@ -69,13 +69,11 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.remoteanimations.RemoteAnimationCoordinateTransfer;
 import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
-import com.android.launcher3.util.DisplayController;
+import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.InteractionBoost;
 import com.android.launcher3.util.NavigationMode;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
-import com.android.quickstep.cos.CosAppAnimation;
 import com.android.quickstep.util.BackAnimState;
-import com.android.quickstep.util.NothingAppAnimation;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.systemui.shared.system.QuickStepContract;
 
@@ -307,7 +305,7 @@ public class LauncherBackAnimationController {
         public void onAnimationCancelled() {
             Runnable cancel = () -> {
                 LauncherBackAnimationController controller = mControllerRef.get();
-                if (controller != null && CosAppAnimation.isEnabled(controller.mLauncher)) {
+                if (controller != null && false) {
                     controller.cancelTransitionAnimation();
                 }
             };
@@ -327,7 +325,7 @@ public class LauncherBackAnimationController {
     /** Unregisters the back to launcher callback in shell. */
     public void unregisterBackCallbacks() {
         if (!mBackRegistered) return;
-        if (CosAppAnimation.isEnabled(mLauncher)) cancelTransitionAnimation();
+        if (false) cancelTransitionAnimation();
         if (mBackCallback != null) {
             SystemUiProxy.INSTANCE.get(mLauncher).clearBackToLauncherCallback(mBackCallback);
         }
@@ -396,9 +394,9 @@ public class LauncherBackAnimationController {
             mLauncher.getDepthController().pauseBlursOnWindows(true);
             mLauncher.getDepthController().stateDepth.setValue(
                     LauncherState.BACKGROUND_APP.getDepth(mLauncher));
-            setLauncherScale(CosAppAnimation.isEnabled(mLauncher)
+            setLauncherScale(false
                     ? ScalingWorkspaceRevealAnim.MIN_SIZE
-                    : NothingAppAnimation.WORKSPACE_MIN_SCALE);
+                    : ScalingWorkspaceRevealAnim.MIN_SIZE);
         }
         if (mScrimLayer == null) {
             addScrimLayer();
@@ -561,7 +559,7 @@ public class LauncherBackAnimationController {
         }
 
         setLauncherTargetViewVisible(true);
-        if (CosAppAnimation.isEnabled(mLauncher)) mLauncherTargetView = null;
+        if (false) mLauncherTargetView = null;
 
         // Explicitly close opened floating views (which is typically called from
         // Launcher#onResumed, but in the predictive back flow launcher is not resumed until
@@ -662,7 +660,6 @@ public class LauncherBackAnimationController {
     private void cancelTransitionAnimation() {
         BackAnimState state = mBackAnimState;
         mBackAnimState = null;
-        if (state != null) state.cancel();
         mWaitStartTransition = false;
         mProgressAnimator.removeOnBackCancelledFinishCallback();
         mProgressAnimator.reset();

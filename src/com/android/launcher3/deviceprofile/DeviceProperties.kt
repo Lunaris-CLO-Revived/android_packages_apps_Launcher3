@@ -52,6 +52,8 @@ data class DeviceProperties(
     val deviceConfiguration: DeviceConfiguration,
     val taskbarConfiguration: TaskbarConfiguration,
 ) {
+    fun isTablet(): Boolean = isLargeScreen
+
 
     fun createWindowBounds() =
         WindowBounds(widthPx, heightPx, availableWidthPx, availableHeightPx, rotationHint)
@@ -76,7 +78,7 @@ data class DeviceProperties(
                 SettingsCache.INSTANCE.get(info.context)
                     .getIntValue(ENABLE_TASKBAR_URI, if (isLargeScreen) 1 else 0) != 0
             val allowTaskbar =
-                if (isPhone) {
+                if (!isLargeScreen) {
                     enableTaskbar && deviceConfiguration.isGestureMode
                 } else {
                     enableTaskbar

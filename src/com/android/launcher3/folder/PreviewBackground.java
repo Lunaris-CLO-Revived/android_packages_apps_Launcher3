@@ -184,7 +184,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
             int spanY,
             boolean circularExpandedFolders,
             Rect outBounds) {
-        int previewSize = grid.folderIconSizePx;
+        int previewSize = grid.getFolderProfile().getFolderIconSizePx();
         Point borderSpace = grid.getWorkspaceProfile().getCellLayoutBorderSpacePx();
         Point cellSize = grid.getWorkspaceProfile().getCellSize();
 
@@ -217,10 +217,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
             backgroundLeft = availableSpaceX > 0
                     ? (availableSpaceX - backgroundWidth) / 2
                     : (cellWidth - previewSize) / 2;
-            backgroundTop = topPadding + grid.folderIconOffsetYPx;
+            backgroundTop = topPadding + grid.getFolderProfile().getFolderIconOffsetYPx();
         } else {
             backgroundHeight = (spanY - 1) * (cellHeight + borderSpace.y) + previewSize;
-            backgroundTop = topPadding + grid.folderIconOffsetYPx;
+            backgroundTop = topPadding + grid.getFolderProfile().getFolderIconOffsetYPx();
 
             if (spanX == 1) {
                 backgroundWidth = previewSize;

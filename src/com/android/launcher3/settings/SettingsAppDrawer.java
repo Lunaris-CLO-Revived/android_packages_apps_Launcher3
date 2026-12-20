@@ -119,7 +119,7 @@ public class SettingsAppDrawer extends ComposeSettingsActivity
             // This will cause onAppsUpdated() to be called, which will recategorize apps
             try {
                 LauncherAppState appState = LauncherAppState.getInstance(this);
-                appState.getModel().rebindCallbacks();
+                appState.getModel().rebindCallbacks("settings");
             } catch (Exception e) {
                 // Fallback to restart if rebind fails
                 LauncherAppState.setNeedsRestart();

@@ -600,17 +600,14 @@ public class FloatingIconView extends FrameLayout implements
 
     /** Keep the icon renderer alive on touch, while allowing explicit cancellation. */
     public void setFinishOnTouchDown(boolean finishOnTouchDown) {
-        mListenerView.setCloseOnTouchDown(finishOnTouchDown);
     }
 
     public void setAnimationReversed() {
-        mClipIconView.setAnimationReversed(true);
     }
 
     public void setAllowParallelAnimation(boolean allow) {
         if (!allow || mIsOpening || mAllowParallelAnimation) return;
         mAllowParallelAnimation = true;
-        mClipIconView.setAllowScaleDown(true);
         setFinishOnTouchDown(false);
         mLauncher.getDragLayer().removeView(mListenerView);
         mLauncher.addEventCallback(mLauncher.EVENT_DESTROYED, mParallelAnimationCleanup);
@@ -935,7 +932,6 @@ public class FloatingIconView extends FrameLayout implements
         mIsOpening = false;
         mPositionOut = null;
         mListenerView.setListener(null);
-        mListenerView.setCloseOnTouchDown(true);
         mOriginalIcon = null;
         mOnTargetChangeRunnable = null;
         mBadge = null;

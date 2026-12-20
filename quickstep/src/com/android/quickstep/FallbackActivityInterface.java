@@ -108,8 +108,8 @@ public final class FallbackActivityInterface extends
                     PendingAnimation animation) {
                 super.createBackgroundToOverviewAnim(activity, animation);
                 RecentsDepthController depthController = activity.getDepthController();
-                float fromDepth = depthController.getDepth(BACKGROUND_APP);
-                float toDepth = depthController.getDepth(DEFAULT);
+                float fromDepth = 1f;
+                float toDepth = 0f;
                 animation.addFloat(depthController.stateDepth,
                         new LauncherAnimUtils.ClampedProperty<>(MULTI_PROPERTY_VALUE,
                                 Math.min(fromDepth, toDepth), Math.max(fromDepth, toDepth)),

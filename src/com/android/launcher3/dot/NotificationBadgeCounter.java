@@ -15,7 +15,6 @@
  */
 package com.android.launcher3.dot;
 
-import static com.android.systemui.shared.Flags.notificationDotContrastBorder;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -102,9 +101,8 @@ public class NotificationBadgeCounter {
 
     private Bitmap getBackgroundWithShadow(int width, int height) {
         if (mBackgroundWithShadow == null || mShadowWidth != width || mShadowHeight != height) {
-            ShadowGenerator.Builder builder = new ShadowGenerator.Builder(Color.TRANSPARENT);
-            builder.ambientShadowAlpha = notificationDotContrastBorder() ? 255 : 88;
-            mBackgroundWithShadow = builder.setupBlurForSize(height).createPill(width, height);
+            mBackgroundWithShadow = Bitmap.createBitmap(
+                    Math.max(1, width), Math.max(1, height), Bitmap.Config.ARGB_8888);
             mBitmapOffset = -mBackgroundWithShadow.getHeight() * 0.5f;
             mShadowWidth = width;
             mShadowHeight = height;
