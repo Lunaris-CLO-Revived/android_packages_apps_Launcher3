@@ -28,7 +28,7 @@ import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.ViewFlipper
 import com.android.launcher3.R
-import com.android.launcher3.anim.AnimatorListeners.forSuccessCallback
+import com.android.launcher3.anim.AnimatorListeners.forEndCallback
 import com.android.launcher3.widgets.WidgetShapes
 import kotlin.random.Random
 
@@ -60,10 +60,18 @@ object CardWidgetAnimator {
     private fun startExclusive(view: View, animator: Animator, onFinished: () -> Unit) {
         (view.getTag(view.id) as? Animator)?.cancel()
         view.setTag(view.id, animator)
+        val detachListener =
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {}
+
+                override fun onViewDetachedFromWindow(v: View) = animator.cancel()
+            }
+        view.addOnAttachStateChangeListener(detachListener)
         animator.addListener(
-            forSuccessCallback {
+            forEndCallback { success: Boolean ->
+                view.removeOnAttachStateChangeListener(detachListener)
                 view.setTag(view.id, null)
-                onFinished()
+                if (success) onFinished()
             }
         )
         animator.start()
