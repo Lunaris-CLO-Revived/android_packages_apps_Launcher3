@@ -24,6 +24,8 @@ import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
@@ -92,6 +94,12 @@ public class SpotlightView extends AbstractFloatingView
     private static final Interpolator CLOSE_INTERPOLATOR = EMPHASIZED_ACCELERATE;
     private static final int OPEN_DURATION_MS = 380;
     private static final int CLOSE_DURATION_MS = 260;
+    private static final int REFRESH_BLUR_DP = 6;
+    private static final float REFRESH_ALPHA = 0.7f;
+    private static final int REFRESH_IN_DURATION_MS = 140;
+    private static final int REFRESH_OUT_DURATION_MS = 260;
+    private static final int REFRESH_TIMEOUT_MS = 1000;
+    private static final int RESIZE_DURATION_MS = 280;
 
     private Launcher mHost;
     private UniversalSearchAlgorithm mSearch;
@@ -114,6 +122,17 @@ public class SpotlightView extends AbstractFloatingView
     private int mHandledKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private ValueAnimator mRevealAnimator;
     private float mRevealProgress;
+    private ValueAnimator mRefreshAnimator;
+    private float mRefreshProgress;
+    private float mRefreshTarget;
+    private final Runnable mRefreshTimeout = () -> {
+        showHeldItems();
+        animateRefresh(false);
+    };
+    private ArrayList<AdapterItem> mHeldItems;
+    private ValueAnimator mCardAnimator;
+    private int mCardHeight;
+    private int mCardTarget;
     private boolean mScreenReceiverRegistered;
     private final Consumer<Boolean> mBlurListener = enabled -> {
         mPanel.invalidate();
@@ -152,7 +171,70 @@ public class SpotlightView extends AbstractFloatingView
             mScreenReceiverRegistered = false;
         }
         if (mRevealAnimator != null) mRevealAnimator.cancel();
+        removeCallbacks(mRefreshTimeout);
+        if (mRefreshAnimator != null) mRefreshAnimator.cancel();
+        if (mCardAnimator != null) mCardAnimator.cancel();
         super.onDetachedFromWindow();
+    }
+
+    private void animateRefresh(boolean refreshing) {
+        removeCallbacks(mRefreshTimeout);
+        if (refreshing) {
+            if (!ValueAnimator.areAnimatorsEnabled()) return;
+            postDelayed(mRefreshTimeout, REFRESH_TIMEOUT_MS);
+        }
+        float target = refreshing ? 1f : 0f;
+        if (mRefreshTarget == target) return;
+        mRefreshTarget = target;
+        if (mRefreshAnimator != null) mRefreshAnimator.cancel();
+        mRefreshAnimator = ValueAnimator.ofFloat(mRefreshProgress, target);
+        mRefreshAnimator.setDuration(
+                refreshing ? REFRESH_IN_DURATION_MS : REFRESH_OUT_DURATION_MS);
+        mRefreshAnimator.setInterpolator(OPEN_INTERPOLATOR);
+        mRefreshAnimator.addUpdateListener(a -> {
+            mRefreshProgress = (float) a.getAnimatedValue();
+            float radius = dp(REFRESH_BLUR_DP) * mRefreshProgress;
+            mResults.setRenderEffect(radius < 0.5f ? null
+                    : RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL));
+            applyResultsAlpha();
+        });
+        mRefreshAnimator.start();
+    }
+
+    private void updateCardHeight(boolean animate) {
+        int target = mCard.getVisibility() == GONE ? 0 : mCard.getMeasuredHeight();
+        if (target != mCardTarget) {
+            mCardTarget = target;
+            if (mCardAnimator != null) mCardAnimator.cancel();
+            if (animate && target > 0 && ValueAnimator.areAnimatorsEnabled()) {
+                mCardAnimator = ValueAnimator.ofInt(mCardHeight, target);
+                mCardAnimator.setDuration(RESIZE_DURATION_MS);
+                mCardAnimator.setInterpolator(OPEN_INTERPOLATOR);
+                mCardAnimator.addUpdateListener(a -> {
+                    mCardHeight = (int) a.getAnimatedValue();
+                    applyCardHeight();
+                });
+                mCardAnimator.start();
+            } else {
+                mCardHeight = target;
+            }
+        }
+        applyCardHeight();
+    }
+
+    private void applyCardHeight() {
+        if (mCardTarget == 0) return;
+        int delta = mCardHeight - mCardTarget;
+        View view = mCard;
+        while (true) {
+            int bottom = view.getTop() + view.getMeasuredHeight() + delta;
+            if (view.getBottom() != bottom) {
+                view.setBottom(bottom);
+                view.invalidate();
+            }
+            if (view == mPanel) return;
+            view = (View) view.getParent();
+        }
     }
 
     /** A single reversible clock keeps the field and unfolding results together. */
@@ -215,17 +297,27 @@ public class SpotlightView extends AbstractFloatingView
         setGlassAlpha(mField, alpha);
         setGlassAlpha(mCard, alpha);
 
-        float contentAlpha = Math.max(0f, Math.min(1f, (t - 0.05f) / 0.95f));
+        float contentAlpha = contentAlpha();
         ViewGroup field = (ViewGroup) mField;
         for (int i = 0; i < field.getChildCount(); i++) {
             field.getChildAt(i).setAlpha(contentAlpha);
         }
-        mResults.setAlpha(contentAlpha);
+        applyResultsAlpha();
         if (mDivider != null && mDivider.getVisibility() == VISIBLE) {
             mDivider.setAlpha(contentAlpha);
         }
         mScrim.setAlpha(t);
     }
+
+    private float contentAlpha() {
+        return Math.max(0f, Math.min(1f, (mRevealProgress - 0.05f) / 0.95f));
+    }
+
+    private void applyResultsAlpha() {
+        mResults.setAlpha(contentAlpha()
+                * Utilities.mapRange(mRefreshProgress, 1f, REFRESH_ALPHA));
+    }
+
     private static void setGlassAlpha(View view, int alpha) {
         if (view.getBackground() != null) view.getBackground().setAlpha(alpha);
     }
@@ -439,7 +531,10 @@ public class SpotlightView extends AbstractFloatingView
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (mPanel != null) applyRevealProgress();
+        if (mPanel != null) {
+            updateCardHeight(!changed && mIsOpen && mRevealProgress == 1f);
+            applyRevealProgress();
+        }
     }
 
     private void forcePanelMeasure() {
@@ -565,7 +660,14 @@ public class SpotlightView extends AbstractFloatingView
         return super.dispatchKeyEvent(event);
     }
 
+    private void showHeldItems() {
+        if (mHeldItems != null && !mHeldItems.isEmpty()) {
+            onSearchResult(mInput.getText().toString(), mHeldItems);
+        }
+    }
+
     private boolean launchFirst() {
+        showHeldItems();
         List<Integer> rows = mAdapter.selectable();
         return !rows.isEmpty() && mAdapter.launchSelected(rows);
     }
@@ -581,8 +683,19 @@ public class SpotlightView extends AbstractFloatingView
         findViewById(R.id.spotlight_clear).setVisibility(mInput.length() == 0 ? GONE : VISIBLE);
         findViewById(R.id.spotlight_mic).setVisibility(
                 mInput.length() == 0 && mCanDictate ? VISIBLE : GONE);
+        mHeldItems = null;
+        animateRefresh(true);
         mSearch.cancel(false);
         mSearch.doSearch(s.toString(), this);
+    }
+
+    @Override
+    public void onSearchResult(String query, ArrayList<AdapterItem> items, int searchResultCode) {
+        if (searchResultCode != INTERMEDIATE) {
+            onSearchResult(query, items);
+        } else if (query.equals(mInput.getText().toString())) {
+            mHeldItems = items;
+        }
     }
 
     @Override
@@ -590,12 +703,16 @@ public class SpotlightView extends AbstractFloatingView
         if (!query.equals(mInput.getText().toString()) || !mIsOpen) {
             return;
         }
+        mHeldItems = null;
         mAdapter.setRows(query, query.trim().isEmpty() ? suggestions(items) : rows(items));
+        animateRefresh(false);
     }
 
     @Override
     public void clearSearchResult() {
+        mHeldItems = null;
         mAdapter.setRows("", new ArrayList<>());
+        animateRefresh(false);
     }
 
     /**
@@ -990,6 +1107,10 @@ public class SpotlightView extends AbstractFloatingView
          */
         boolean handleKey(KeyEvent event) {
             int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                    || code == KeyEvent.KEYCODE_DPAD_CENTER) {
+                showHeldItems();
+            }
             List<Integer> rows = selectable();
             if (rows.isEmpty()) {
                 return false;
