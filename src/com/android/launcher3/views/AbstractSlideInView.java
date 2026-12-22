@@ -436,7 +436,7 @@ public abstract class AbstractSlideInView<T extends Context & ActivityContext>
      * this method if the visible area of the bottom sheet is different from {@code mContent}.
      */
     protected boolean isEventOverContent(MotionEvent ev) {
-        return getPopupContainer().isEventOverView(mContent, ev);
+        return mContent != null && getPopupContainer().isEventOverView(mContent, ev);
     }
 
     protected boolean isOpeningAnimationRunning() {
