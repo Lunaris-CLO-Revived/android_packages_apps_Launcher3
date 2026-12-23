@@ -302,11 +302,15 @@ public class SettingsIcons extends ComposeSettingsActivity {
         }
 
         private void setupThemedIconsSwitch(Preference preference) {
-            ((androidx.preference.TwoStatePreference) preference)
-                    .setChecked(ThemedIconSettings.isThemedIconsEnabled(getContext()));
+            final Context context = getContext();
+            final boolean isEnabled = ThemedIconSettings.isThemedIconsEnabled(context)
+                    || ThemeManager.INSTANCE.get(context).isMonoThemeEnabled();
+            ((androidx.preference.TwoStatePreference) preference).setChecked(isEnabled);
             preference.setOnPreferenceChangeListener((p, newValue) -> {
-                Settings.Secure.putInt(getContext().getContentResolver(),
-                        ThemedIconSettings.KEY_THEMED_ICONS, ((Boolean) newValue) ? 1 : 0);
+                final boolean enabled = (Boolean) newValue;
+                Settings.Secure.putInt(context.getContentResolver(),
+                        ThemedIconSettings.KEY_THEMED_ICONS, enabled ? 1 : 0);
+                ThemeManager.INSTANCE.get(context).setMonoThemeEnabled(enabled);
                 return true;
             });
         }
