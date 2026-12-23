@@ -347,14 +347,19 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
         return (mWidgetLayerEnabledMask & WIDGET_LAYER_MANUAL) != 0;
     }
 
-    void playLandingImpact(BubbleTextView icon, float dx, float dy, float speedPxPerMs) {
-        if ((mContainerType != WORKSPACE && mContainerType != HOTSEAT)
-                || !ValueAnimator.areAnimatorsEnabled() || !isAttachedToWindow()
-                || mCellWidth <= 0 || mCellHeight <= 0
-                || !LauncherPrefs.ICON_LANDING_IMPACT.get(getContext())) return;
+    boolean supportsLandingImpact() {
+        return (mContainerType == WORKSPACE || mContainerType == HOTSEAT)
+                && ValueAnimator.areAnimatorsEnabled()
+                && LauncherPrefs.ICON_LANDING_IMPACT.get(getContext());
+    }
+
+    void playLandingImpact(BubbleTextView icon, float dx, float dy, float speedPxPerMs,
+            float durationScale) {
+        if (!supportsLandingImpact() || !isAttachedToWindow()
+                || mCellWidth <= 0 || mCellHeight <= 0) return;
         if (mLandingImpact == null) mLandingImpact = new IconLandingImpact();
         mLandingImpact.start(this, icon, mCellWidth + mBorderSpace.x,
-                mCellHeight + mBorderSpace.y, dx, dy, speedPxPerMs);
+                mCellHeight + mBorderSpace.y, dx, dy, speedPxPerMs, durationScale);
     }
 
     @Override

@@ -16,6 +16,7 @@ import android.view.View;
 final class IconLandingImpact extends AnimatorListenerAdapter {
     private static final int PULSE_MS = 365;
     private static final int LAST_DELAY_MS = 35;
+    private static final int TOTAL_MS = PULSE_MS + LAST_DELAY_MS;
     private static final int MAX_NEIGHBORS = 8;
 
     private final ValueAnimator mClock = ValueAnimator.ofFloat(0f, 1f);
@@ -33,14 +34,13 @@ final class IconLandingImpact extends AnimatorListenerAdapter {
     private float mCompression;
 
     IconLandingImpact() {
-        mClock.setDuration(PULSE_MS + LAST_DELAY_MS);
         mClock.setInterpolator(LINEAR);
-        mClock.addUpdateListener(a -> apply(a.getAnimatedFraction() * a.getDuration()));
+        mClock.addUpdateListener(a -> apply(a.getAnimatedFraction() * TOTAL_MS));
         mClock.addListener(this);
     }
 
     void start(ShortcutAndWidgetContainer parent, BubbleTextView target, int pitchX, int pitchY,
-            float dx, float dy, float speedPxPerMs) {
+            float dx, float dy, float speedPxPerMs, float durationScale) {
         cancel();
         if (target.getAnimationMatrix() != null || target.getAnimation() != null) return;
 
@@ -73,6 +73,7 @@ final class IconLandingImpact extends AnimatorListenerAdapter {
             mOffsetY[mCount] = y * scale;
             mDelay[mCount++] = diagonal ? LAST_DELAY_MS : 15;
         }
+        mClock.setDuration(Math.round(TOTAL_MS * durationScale));
         mClock.start();
     }
 

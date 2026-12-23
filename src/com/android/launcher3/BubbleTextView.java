@@ -1011,10 +1011,15 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
     }
 
-    public void playLandingImpact(float dx, float dy, float speedPxPerMs) {
+    public boolean supportsLandingImpact() {
+        return getParent() instanceof ShortcutAndWidgetContainer container && !isMultiSpan()
+                && container.supportsLandingImpact();
+    }
+
+    public void playLandingImpact(float dx, float dy, float speedPxPerMs, float durationScale) {
         if (getParent() instanceof ShortcutAndWidgetContainer container && mIsIconVisible
                 && isShown() && !isPressed() && !isMultiSpan()) {
-            container.playLandingImpact(this, dx, dy, speedPxPerMs);
+            container.playLandingImpact(this, dx, dy, speedPxPerMs, durationScale);
         }
     }
 
