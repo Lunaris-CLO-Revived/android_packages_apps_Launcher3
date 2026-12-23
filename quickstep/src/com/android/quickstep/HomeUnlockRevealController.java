@@ -46,6 +46,7 @@ public final class HomeUnlockRevealController
         extends ILauncherUnlockAnimationController.Stub
         implements SharedPreferences.OnSharedPreferenceChangeListener {
     private static final long PREPARE_TIMEOUT_MS = 2000;
+    private static final long CLOCK_ONLY_DURATION_MS = 450;
 
     private QuickstepLauncher mLauncher;
     private WorkspaceUnlockAnimation mWorkspaceAnimation;
@@ -132,24 +133,23 @@ public final class HomeUnlockRevealController
     @Override
     public void playUnlockAnimation(boolean unlocked, long duration, long startDelay) {
         MAIN_EXECUTOR.execute(() -> {
-            if (!isEnabled()) {
+            if (!isEnabled() || !mPrepared || !mWorkspaceAnimation.isPrepared()) {
                 cancel();
-                return;
-            }
-            if (!mPrepared || !mWorkspaceAnimation.isPrepared()) {
-                cancel();
+                playClockOnly(unlocked);
                 return;
             }
             mLauncher.getDragLayer().removeCallbacks(mPrepareTimeout);
             stopAnimator();
             if (!mWorkspaceAnimation.finishPreparation()) {
                 cancel();
+                playClockOnly(unlocked);
                 return;
             }
             float from = mWorkspaceAnimation.getUnlockAmount();
             float to = unlocked ? 1f : 0f;
             if (duration <= 0 || from == to) {
                 cancel();
+                playClockOnly(unlocked);
                 return;
             }
             ValueAnimator animator = ValueAnimator.ofFloat(from, to);
@@ -159,13 +159,10 @@ public final class HomeUnlockRevealController
                     mWorkspaceAnimation.getDuration(duration) * Math.abs(to - from)));
             long revealStartDelay = Math.max(0L, startDelay);
             animator.setStartDelay(unlocked ? revealStartDelay / 2 : revealStartDelay);
-            HomeClockView clock = mLauncher.findViewById(R.id.home_clock);
-            if (clock != null) {
-                long clockDuration = unlocked ? Math.round(
-                        mWorkspaceAnimation.getClockDuration(duration) * Math.abs(to - from))
-                        : animator.getDuration();
-                clock.onUnlockAnimation(unlocked, clockDuration, animator.getStartDelay());
-            }
+            long clockDuration = unlocked ? Math.round(
+                    mWorkspaceAnimation.getClockDuration(duration) * Math.abs(to - from))
+                    : animator.getDuration();
+            playClock(unlocked, clockDuration, animator.getStartDelay());
             boostRenderer();
             animator.setInterpolator(LINEAR);
             animator.addUpdateListener(value -> {
@@ -190,6 +187,19 @@ public final class HomeUnlockRevealController
             });
             animator.start();
         });
+    }
+
+    private void playClock(boolean unlocked, long duration, long startDelay) {
+        HomeClockView clock = mLauncher.findViewById(R.id.home_clock);
+        if (clock != null) {
+            clock.onUnlockAnimation(unlocked, duration, startDelay);
+        }
+    }
+
+    private void playClockOnly(boolean unlocked) {
+        if (unlocked && mLauncher != null) {
+            playClock(true, CLOCK_ONLY_DURATION_MS, 0);
+        }
     }
 
     @Override

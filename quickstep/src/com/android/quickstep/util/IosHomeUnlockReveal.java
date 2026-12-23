@@ -62,7 +62,7 @@ public final class IosHomeUnlockReveal
     private static final float MAX_SPEED = 2.0f;
     private static final float MIN_INTENSITY = 0.2f;
     private static final float MAX_INTENSITY = 2.0f;
-    private static final float CLOCK_LANDING_FRACTION = 0.85f;
+    private static final float ICON_LANDING_FRACTION = 0.654f;
     private static final PathInterpolator ICON_INTERPOLATOR =
             new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
 
@@ -75,6 +75,7 @@ public final class IosHomeUnlockReveal
     private float mUnlockAmount = 1f;
     private float mSpeedMultiplier = 1f;
     private float mIntensityMultiplier = 1f;
+    private float mMaxStagger;
     private int mPage;
     private boolean mTimelineFrozen;
     private boolean mFinished;
@@ -245,6 +246,7 @@ public final class IosHomeUnlockReveal
         float startScale = 1f + SCALE_GAIN * intensity;
         float horizontalPush = workspace.getWidth() * HORIZONTAL_PUSH_RATIO;
 
+        mMaxStagger = 0f;
         float minDockStagger = Float.MAX_VALUE;
         for (int i = 0; i < candidates.size(); i++) {
             Candidate candidate = candidates.get(i);
@@ -260,6 +262,7 @@ public final class IosHomeUnlockReveal
                     + Math.signum(candidate.dx) * horizontalPush * edge) * intensity;
             float offsetY = candidate.dy * TRANSLATION_FACTOR * intensity;
             float stagger = edge * EDGE_STAGGER_SPAN + row * rowStep;
+            mMaxStagger = Math.max(mMaxStagger, stagger);
             if (candidate.isDockChild) {
                 minDockStagger = Math.min(minDockStagger, stagger);
             }
@@ -434,7 +437,9 @@ public final class IosHomeUnlockReveal
 
     @Override
     public long getClockDuration(long requestedDuration) {
-        return Math.max(1L, Math.round(getDuration(requestedDuration) * CLOCK_LANDING_FRACTION));
+        float landing = mMaxStagger + (1f - mMaxStagger) * ICON_LANDING_FRACTION;
+        return Math.max(1L, Math.round(
+                getDuration(requestedDuration) * landing / CLOCK_LANDING_FRACTION));
     }
 
     @Override

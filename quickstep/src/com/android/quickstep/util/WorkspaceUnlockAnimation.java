@@ -6,6 +6,8 @@
 package com.android.quickstep.util;
 
 public interface WorkspaceUnlockAnimation {
+    float CLOCK_LANDING_FRACTION = 0.594f;
+
     boolean prepareForUnlock();
 
     boolean finishPreparation();

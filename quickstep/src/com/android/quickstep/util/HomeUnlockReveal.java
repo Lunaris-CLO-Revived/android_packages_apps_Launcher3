@@ -46,8 +46,6 @@ public final class HomeUnlockReveal
         implements WorkspaceUnlockAnimation, ViewTreeObserver.OnPreDrawListener {
     private static final float LANDING_TOLERANCE = 0.02f;
     private static final double CLOCK_LAG = 0.02;
-    private static final double CLOCK_LANDING_FRACTION = 0.772;
-    private static final long MAX_CLOCK_DURATION_MS = 450L;
     private final Launcher mLauncher;
     private final ArrayMap<View, ViewState> mViews = new ArrayMap<>();
     private final ArrayMap<ViewGroup, ClippingState> mClipping = new ArrayMap<>();
@@ -282,7 +280,7 @@ public final class HomeUnlockReveal
             landing = mDockDelay + mDockTranslation.landingTime(LANDING_TOLERANCE);
         }
         double clock = (landing + CLOCK_LAG) / CLOCK_LANDING_FRACTION;
-        return Math.min(MAX_CLOCK_DURATION_MS, Math.round(Math.min(mDuration, clock) * 1000));
+        return Math.round(Math.min(mDuration, clock) * 1000);
     }
 
     public boolean isPrepared() {
