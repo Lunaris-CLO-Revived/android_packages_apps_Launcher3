@@ -411,7 +411,7 @@ public class CompactSearchBar extends FrameLayout
         if (mIsLaunching || !isAttachedToWindow() || !isShown()) return;
         mIsLaunching = true;
 
-        if (!ValueAnimator.areAnimatorsEnabled()) {
+        if (ACTION_UNIVERSAL_SEARCH.equals(getAction()) || !ValueAnimator.areAnimatorsEnabled()) {
             launchActionInternal();
             return;
         }
