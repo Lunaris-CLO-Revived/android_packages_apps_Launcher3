@@ -303,8 +303,7 @@ public class SettingsIcons extends ComposeSettingsActivity {
 
         private void setupThemedIconsSwitch(Preference preference) {
             final Context context = getContext();
-            final boolean isEnabled = ThemedIconSettings.isThemedIconsEnabled(context)
-                    || ThemeManager.INSTANCE.get(context).isMonoThemeEnabled();
+            final boolean isEnabled = ThemeManager.INSTANCE.get(context).isMonoThemeEnabled();
             ((androidx.preference.TwoStatePreference) preference).setChecked(isEnabled);
             preference.setOnPreferenceChangeListener((p, newValue) -> {
                 final boolean enabled = (Boolean) newValue;
