@@ -86,6 +86,7 @@ import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.IBinder;
+import android.provider.Settings;
 import android.util.Log;
 import android.util.Pair;
 import android.util.TimeUtils;
@@ -218,6 +219,9 @@ public abstract class AbsSwipeUpHandler<
     private static final float KQS_TASK_FADE_ANIMATION_FRACTION = 0.4f;
     private static final String LMO_FREEFORM_INTENT = "com.libremobileos.freeform.START_FREEFORM";
     private static final String LMO_FREEFORM_PACKAGE = "com.libremobileos.freeform";
+    private static final String AVIUM_POPUP_INTENT = "org.avium.intent.START_MINI_WINDOW";
+    private static final String SETTING_FREEFORM_BACKEND = "freeform_backend";
+    private static final int FREEFORM_BACKEND_AVIUM = 1;
     private static final String OVERVIEW_GESTURE_ACTION_SPLIT_SCREEN = "split_screen";
 
     protected final RecentsAnimationDeviceState mDeviceState;
@@ -2999,6 +3003,16 @@ public abstract class AbsSwipeUpHandler<
                 : null;
 
         if (packageName == null || activityName == null) {
+            return;
+        }
+
+        final boolean useAvium = Settings.System.getInt(
+                mContext.getContentResolver(), SETTING_FREEFORM_BACKEND, 0) == FREEFORM_BACKEND_AVIUM;
+        if (useAvium) {
+            Intent aviumIntent = new Intent(AVIUM_POPUP_INTENT);
+            aviumIntent.putExtra("packageName", packageName);
+            aviumIntent.putExtra("activityName", activityName);
+            mContext.sendBroadcast(aviumIntent);
             return;
         }
 

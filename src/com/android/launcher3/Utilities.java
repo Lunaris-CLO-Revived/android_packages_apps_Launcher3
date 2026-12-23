@@ -54,6 +54,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.hardware.biometrics.BiometricManager.Authenticators;
 import android.hardware.biometrics.BiometricPrompt;
+import android.provider.Settings;
 import android.os.Build;
 import android.os.Build.VERSION_CODES;
 import android.os.CancellationSignal;
@@ -169,6 +170,9 @@ public final class Utilities {
 
     private static final String FREEFORM_PACKAGE = "com.libremobileos.freeform";
     private static final String FREEFORM_INTENT = "com.libremobileos.freeform.START_FREEFORM";
+    private static final String AVIUM_POPUP_INTENT = "org.avium.intent.START_MINI_WINDOW";
+    private static final String SETTING_FREEFORM_BACKEND = "freeform_backend";
+    private static final int FREEFORM_BACKEND_AVIUM = 1;
     /**
      * Returns true if theme is dark.
      */
@@ -1052,6 +1056,15 @@ public final class Utilities {
 
     public static void startLmoFreeform(Context context, ComponentName activity,
             int userId, int taskId) {
+        final boolean useAvium = Settings.System.getInt(
+                context.getContentResolver(), SETTING_FREEFORM_BACKEND, 0) == FREEFORM_BACKEND_AVIUM;
+        if (useAvium) {
+            final Intent intent = new Intent(AVIUM_POPUP_INTENT)
+                    .putExtra("packageName", activity.getPackageName())
+                    .putExtra("activityName", activity.getClassName());
+            context.sendBroadcast(intent);
+            return;
+        }
         final Intent intent = new Intent(FREEFORM_INTENT)
                 .setPackage(FREEFORM_PACKAGE)
                 .putExtra("packageName", activity.getPackageName())
