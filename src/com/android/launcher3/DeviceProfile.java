@@ -938,10 +938,11 @@ public class DeviceProfile {
                     hotseatBarPadding.right = endSpacing;
                 }
             } else {
-                int sideSpacing = mHotseatProfile.isQsbInline()
+                final int qsbWidth = getHotseatQsbWidth();
+                int sideSpacing = (mHotseatProfile.isQsbInline() || qsbWidth == 0)
                         ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2
                         : (mDeviceProperties.getAvailableWidthPx()
-                                - (getHotseatQsbWidth() + iconExtraSpacePx
+                                - (qsbWidth + iconExtraSpacePx
                                         + mHotseatProfile.getExtraWidthPx())) / 2;
                 if (isRtl) {
                     hotseatBarPadding.left = sideSpacing + mDeviceProperties.getInsets().left;
@@ -957,10 +958,11 @@ public class DeviceProfile {
             hotseatBarPadding.top = hotseatBarTopPadding;
             hotseatBarPadding.bottom = hotseatBarBottomPadding;
         } else {
-            int sideSpacing = mHotseatProfile.isQsbInline()
+            final int qsbWidth = getHotseatQsbWidth();
+            int sideSpacing = (mHotseatProfile.isQsbInline() || qsbWidth == 0)
                     ? (mDeviceProperties.getAvailableWidthPx() - hotseatWidth) / 2
                     : (mDeviceProperties.getAvailableWidthPx()
-                            - (getHotseatQsbWidth() + iconExtraSpacePx
+                            - (qsbWidth + iconExtraSpacePx
                                     + mHotseatProfile.getExtraWidthPx())) / 2;
             if (isRtl) {
                 hotseatBarPadding.set(sideSpacing + mDeviceProperties.getInsets().left,

@@ -401,7 +401,9 @@ public class Hotseat extends CellLayout implements Insettable {
             }
         } else {
             if (mQsb != null) {
-                mQsb.setVisibility(grid.isHotseatQsbEnabled() ? View.VISIBLE : View.GONE);
+                mQsb.setVisibility(
+                        (grid.isHotseatQsbEnabled() || isCompactSearchBarEnabled())
+                                ? View.VISIBLE : View.GONE);
             }
             lp.gravity = Gravity.BOTTOM;
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -410,8 +412,8 @@ public class Hotseat extends CellLayout implements Insettable {
 
         Rect padding = grid.getHotseatLayoutPadding(getContext());
         if (isCompactSearchBarEnabled() && !grid.isVerticalBarLayout()) {
-            int compactSearchSpace = grid.getHotseatProfile().getQsbHeight()
-                    + grid.getHotseatProfile().getQsbSpace();
+            int compactQsbHeight = getCompactQsbHeight(grid);
+            int compactSearchSpace = compactQsbHeight + grid.getHotseatProfile().getQsbSpace();
             lp.height += compactSearchSpace;
             padding.top += compactSearchSpace;
         }
@@ -491,9 +493,12 @@ public class Hotseat extends CellLayout implements Insettable {
             int qsbWidth = isCompactSearchBarEnabled() && !dp.getHotseatProfile().isQsbInline()
                     ? MeasureSpec.getSize(widthMeasureSpec)
                     : dp.getHotseatQsbWidth();
+            int qsbHeight = isCompactSearchBarEnabled()
+                    ? getCompactQsbHeight(dp)
+                    : dp.getHotseatProfile().getQsbHeight();
             mQsb.measure(
                     makeMeasureSpec(qsbWidth, MeasureSpec.EXACTLY),
-                    makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY)
+                    makeMeasureSpec(qsbHeight, MeasureSpec.EXACTLY)
             );
         }
     }
@@ -518,8 +523,16 @@ public class Hotseat extends CellLayout implements Insettable {
 
         if (isCompactSearchBarEnabled() && !dp.getHotseatProfile().isQsbInline()) {
             int top = mBackgroundTopInset;
-            int bottom = top + dp.getHotseatProfile().getQsbHeight();
+            int bottom = top + getCompactQsbHeight(dp);
             mQsb.layout(left, top, right, bottom);
+            if (mShowHotseatBg) {
+                updateBlurState();
+                invalidate();
+            }
+            if (changed || isSearchPillPageIndicatorEnabled()) {
+                removeCallbacks(mBindPageIndicatorRunnable);
+                post(mBindPageIndicatorRunnable);
+            }
             return;
         }
         int height = b - t;
@@ -814,6 +827,14 @@ public class Hotseat extends CellLayout implements Insettable {
 
     public boolean isCompactSearchBarEnabled() {
         return mQsb instanceof CompactSearchBar;
+    }
+
+    private int getCompactQsbHeight(DeviceProfile dp) {
+        int qsbHeight = dp.getHotseatProfile().getQsbHeight();
+        if (qsbHeight > 0) {
+            return qsbHeight;
+        }
+        return getResources().getDimensionPixelSize(R.dimen.compact_search_bar_height);
     }
 
     public boolean isSearchPillPageIndicatorEnabled() {
