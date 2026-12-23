@@ -350,7 +350,8 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     void playLandingImpact(BubbleTextView icon, float dx, float dy, float speedPxPerMs) {
         if ((mContainerType != WORKSPACE && mContainerType != HOTSEAT)
                 || !ValueAnimator.areAnimatorsEnabled() || !isAttachedToWindow()
-                || mCellWidth <= 0 || mCellHeight <= 0) return;
+                || mCellWidth <= 0 || mCellHeight <= 0
+                || !LauncherPrefs.ICON_LANDING_IMPACT.get(getContext())) return;
         if (mLandingImpact == null) mLandingImpact = new IconLandingImpact();
         mLandingImpact.start(this, icon, mCellWidth + mBorderSpace.x,
                 mCellHeight + mBorderSpace.y, dx, dy, speedPxPerMs);

@@ -653,6 +653,8 @@
     <!-- App launch blur -->
     <string name="pref_app_launch_blur_title">App launch/close blur</string>
     <string name="pref_app_launch_blur_summary">Show blur effect when launching or closing apps</string>
+    <string name="icon_landing_impact_title">Icon landing impact</string>
+    <string name="icon_landing_impact_summary">Squash the app icon and push nearby icons when an app closes to the home screen</string>
 
     <!-- Rename app shortcut -->
     <string name="rename_app_label">Rename</string>
