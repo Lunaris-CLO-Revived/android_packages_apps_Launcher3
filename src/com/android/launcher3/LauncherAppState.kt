@@ -72,7 +72,7 @@ constructor(
             if (needsRestart) {
                 Toast.makeText(context, R.string.restarting_launcher_changes, Toast.LENGTH_SHORT)
                         .show()
-                Utilities.restart()
+                Utilities.restart(context)
             }
         }
     }

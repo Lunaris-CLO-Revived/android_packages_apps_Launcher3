@@ -1131,7 +1131,7 @@ public class TaskbarManagerImpl {
     private void restartForTaskbarChanges() {
         Toast.makeText(mBaseContext, R.string.restarting_launcher_changes,
                 Toast.LENGTH_SHORT).show();
-        Utilities.restart();
+        Utilities.restart(mBaseContext);
     }
 
     private void removeActivityCallbacksAndListeners() {

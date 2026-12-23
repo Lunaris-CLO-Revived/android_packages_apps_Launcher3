@@ -30,7 +30,9 @@ import static com.android.window.flags.Flags.enableNonDefaultDisplaySplitBugfix;
 
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
+import android.app.AlarmManager;
 import android.app.KeyguardManager;
+import android.app.PendingIntent;
 import android.app.Person;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
@@ -57,11 +59,13 @@ import android.hardware.biometrics.BiometricPrompt;
 import android.provider.Settings;
 import android.os.Build;
 import android.os.Build.VERSION_CODES;
+import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.DeadObjectException;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
 import android.os.TransactionTooLargeException;
 import android.os.UserHandle;
 import android.text.Spannable;
@@ -927,6 +931,10 @@ public final class Utilities {
     }
 
     public static void restart() {
+        restart(null);
+    }
+
+    public static void restart(@Nullable Context context) {
         synchronized (sRestartLock) {
             if (sRestartScheduled) {
                 return;
@@ -934,7 +942,36 @@ public final class Utilities {
             sRestartScheduled = true;
         }
 
+        final Context appContext = context != null ? context.getApplicationContext() : null;
         MAIN_EXECUTOR.getHandler().postDelayed(() -> {
+            if (appContext != null) {
+                try {
+                    final Intent relaunchIntent = new Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_HOME)
+                            .setPackage(appContext.getPackageName())
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                    | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    final Bundle balOptions = ActivityOptions.makeBasic()
+                            .setPendingIntentCreatorBackgroundActivityStartMode(
+                                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS)
+                            .toBundle();
+                    final PendingIntent pendingIntent = PendingIntent.getActivity(
+                            appContext,
+                            0,
+                            relaunchIntent,
+                            PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE,
+                            balOptions);
+                    final AlarmManager alarmManager = appContext.getSystemService(AlarmManager.class);
+                    if (alarmManager != null) {
+                        alarmManager.set(
+                                AlarmManager.ELAPSED_REALTIME,
+                                SystemClock.elapsedRealtime() + 100L,
+                                pendingIntent);
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "Failed to schedule launcher relaunch", e);
+                }
+            }
             System.exit(0);
         }, WAIT_BEFORE_RESTART);
     }
