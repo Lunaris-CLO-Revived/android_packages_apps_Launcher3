@@ -61,6 +61,15 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
     private boolean mCanCloseAllAppsFromTop;
     private boolean mCanCloseAllAppsFromBottom;
 
+    public static final Interpolator HOME_CLOCK_FADE_OUT_ATOMIC =
+            Interpolators.clampToProgress(LINEAR, 0f, 0.3333f);
+    public static final Interpolator HOME_CLOCK_FADE_OUT_MANUAL =
+            Interpolators.clampToProgress(LINEAR, 0f, 0.4f);
+    public static final Interpolator HOME_CLOCK_FADE_IN_ATOMIC =
+            Interpolators.clampToProgress(LINEAR, 1 - ALL_APPS_STAGGERED_FADE_THRESHOLD, 1f);
+    public static final Interpolator HOME_CLOCK_FADE_IN_MANUAL =
+            Interpolators.reverse(HOME_CLOCK_FADE_OUT_MANUAL);
+
     public AllAppsSwipeController(Launcher l) {
         super(l, SingleAxisSwipeDetector.VERTICAL);
     }
