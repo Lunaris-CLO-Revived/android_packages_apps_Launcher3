@@ -120,6 +120,8 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     private SpringAnimation mRectYSpring;
     private SpringAnimation mRectScaleAnim;
     private boolean mAnimsStarted;
+    @Nullable private OnSettledListener mOnSettled;
+    private float mStartSpeed;
     private boolean mRectXAnimEnded;
     private boolean mRectYAnimEnded;
     private boolean mRectScaleAnimEnded;
@@ -217,6 +219,14 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mAnimatorListeners.add(animatorListener);
     }
 
+    public interface OnSettledListener {
+        void onSettled(float travelX, float travelY, float speedPxPerMs);
+    }
+
+    public void setOnSettledListener(OnSettledListener listener) {
+        mOnSettled = listener;
+    }
+
     private static synchronized void ensureConstantsLoaded(Context context) {
         if (sConstantsLoaded) return;
         ResourceProvider rp = DynamicResource.provider(context);
@@ -241,13 +251,16 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
      */
     public void start(Context context, @Nullable DeviceProfile profile, PointF velocityPxPerMs) {
         ensureConstantsLoaded(context);
+        if (mOnSettled != null) mStartSpeed = velocityPxPerMs.length();
 
         // Only tell caller that we ended if both x and y animations have ended.
         OnAnimationEndListener onXEndListener = ((animation, canceled, centerX, velocityX) -> {
+            if (canceled) mOnSettled = null;
             mRectXAnimEnded = true;
             maybeOnEnd();
         });
         OnAnimationEndListener onYEndListener = ((animation, canceled, centerY, velocityY) -> {
+            if (canceled) mOnSettled = null;
             mRectYAnimEnded = true;
             maybeOnEnd();
         });
@@ -321,6 +334,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                         .setMaxValue(1f)
                         .setMinimumVisibleChange(minVisibleChange)
                         .addEndListener((animation, canceled, value, velocity) -> {
+                            if (canceled) mOnSettled = null;
                             mRectScaleAnimEnded = true;
                             maybeOnEnd();
                         });
@@ -338,6 +352,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     }
 
     public void end() {
+        mOnSettled = null;
         if (mAnimsStarted) {
             if (mRectXSpring.canSkipToEnd()) {
                 mRectXSpring.skipToEnd();
@@ -410,9 +425,14 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         if (mAnimsStarted && isEnded()) {
             mAnimsStarted = false;
             setCanRelease(true);
+            OnSettledListener settled = mOnSettled;
+            mOnSettled = null;
+            float dx = mTargetRect.centerX() - mStartRect.centerX();
+            float dy = mTargetRect.centerY() - mStartRect.centerY();
             for (Animator.AnimatorListener animatorListener : mAnimatorListeners) {
                 animatorListener.onAnimationEnd(null);
             }
+            if (settled != null) settled.onSettled(dx, dy, mStartSpeed);
         }
     }
 

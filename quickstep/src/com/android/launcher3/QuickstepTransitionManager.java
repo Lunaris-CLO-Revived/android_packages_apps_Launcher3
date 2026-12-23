@@ -1867,6 +1867,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         // note the coordinate of closingWindowStartRect is based on launcher
         if (floatingIconView != null) {
             anim.addAnimatorListener(floatingIconView);
+            if (launcherView instanceof BubbleTextView icon) {
+                anim.setOnSettledListener(icon::playLandingImpact);
+            }
             floatingIconView.setOnTargetChangeListener(anim::onTargetPositionChanged);
             floatingIconView.setFastFinishRunnable(anim::end);
             FloatingIconView finalFloatingIconView = floatingIconView;
