@@ -1022,6 +1022,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     @Override
     protected void onResume() {
         super.onResume();
+        syncScreenOffAnimationSettings();
 
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onResume();
@@ -1439,6 +1440,16 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
                 .playPlaceholderDismissAnim(this, splitDismissEvent);
     }
 
+    private void syncScreenOffAnimationSettings() {
+        final boolean enabled = LauncherPrefs.SLEEP_GESTURE_ANIMATION.get(this);
+        final int style = ScreenOffSuctionAnimator.styleFromPref(
+                LauncherPrefs.SLEEP_GESTURE_ANIMATION_STYLE.get(this));
+        android.provider.Settings.System.putInt(getContentResolver(),
+                "screen_off_animation_enabled", enabled ? 1 : 0);
+        android.provider.Settings.System.putInt(getContentResolver(),
+                "screen_off_animation_style", style);
+    }
+
     @Override
     public void onSleepEvent(MotionEvent ev) {
         super.onSleepEvent(ev);
@@ -1454,6 +1465,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             SystemUiProxy.INSTANCE.get(this).onSleepEvent(event);
             event.recycle();
         };
+        syncScreenOffAnimationSettings();
         if (LauncherPrefs.SLEEP_GESTURE_ANIMATION.get(this)) {
             if (mScreenOffAnimator == null) {
                 mScreenOffAnimator = new ScreenOffSuctionAnimator(this);
