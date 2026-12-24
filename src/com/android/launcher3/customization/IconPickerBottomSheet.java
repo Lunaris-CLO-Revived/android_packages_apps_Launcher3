@@ -18,6 +18,7 @@ package com.android.launcher3.customization;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -39,6 +40,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BaseActivity;
+import com.android.launcher3.Insettable;
 import com.android.launcher3.R;
 import com.android.launcher3.icons.pack.IconPack;
 import com.android.launcher3.icons.pack.IconPackManager;
@@ -52,7 +54,7 @@ import java.util.Map;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR;
 
-public class IconPickerBottomSheet extends AbstractSlideInView<BaseActivity> {
+public class IconPickerBottomSheet extends AbstractSlideInView<BaseActivity> implements Insettable {
     private static final int DEFAULT_CLOSE_DURATION = 200;
     private static final long SEARCH_DEBOUNCE_MS = 300;
 
@@ -118,6 +120,17 @@ public class IconPickerBottomSheet extends AbstractSlideInView<BaseActivity> {
     @Override
     protected boolean shouldBlurContentBackground() {
         return true;
+    }
+
+    @Override
+    public void setInsets(Rect insets) {
+        if (mContent != null) {
+            mContent.setPadding(
+                    mContent.getPaddingLeft(),
+                    mContent.getPaddingTop(),
+                    mContent.getPaddingRight(),
+                    insets.bottom);
+        }
     }
 
     public void show(ComponentKey key, OnIconChosen callback) {

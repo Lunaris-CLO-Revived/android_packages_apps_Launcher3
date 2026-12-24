@@ -22,6 +22,7 @@ import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.R;
 import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.BaseActivity;
+import com.android.launcher3.Insettable;
 import com.android.launcher3.views.AbstractSlideInView;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
 import com.android.launcher3.util.PackageManagerHelper;
@@ -33,7 +34,7 @@ import com.android.launcher3.util.AppReloader;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR;
 
-public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> {
+public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> implements Insettable {
     private final FragmentManager mFragmentManager;
     protected static Rect mSourceBounds;
     protected static Context mViewContext;
@@ -77,6 +78,17 @@ public class InfoBottomSheet extends AbstractSlideInView<BaseActivity> {
     @Override
     protected boolean shouldBlurContentBackground() {
         return true;
+    }
+
+    @Override
+    public void setInsets(Rect insets) {
+        if (mContent != null) {
+            mContent.setPadding(
+                    mContent.getPaddingLeft(),
+                    mContent.getPaddingTop(),
+                    mContent.getPaddingRight(),
+                    insets.bottom);
+        }
     }
 
     public void populateAndShow(ItemInfo itemInfo) {
