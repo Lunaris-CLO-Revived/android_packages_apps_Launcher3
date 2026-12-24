@@ -58,7 +58,7 @@ constructor(
 
     override fun isBlurEnabled(): Boolean = blurState.value
 
-    private fun drawBackgroundSnapshot(canvas: Canvas) {
+    private fun drawBackgroundSnapshot(canvas: Canvas, excludeView: View? = null) {
         val dragLayer = activityContext.dragLayer
         val width = dragLayer.width
         val height = dragLayer.height
@@ -71,6 +71,10 @@ constructor(
             return
         }
 
+        val prevVisibility = excludeView?.visibility
+        if (excludeView != null && prevVisibility == View.VISIBLE) {
+            excludeView.visibility = View.INVISIBLE
+        }
         val snapshot = RenderNode("launcherBackgroundSnapshot")
         snapshot.setPosition(0, 0, width, height)
         snapshot.setForceDarkAllowed(false)
@@ -85,6 +89,9 @@ constructor(
             canvas.drawBitmap(bitmap, 0f, 0f, null)
         } finally {
             snapshot.discardDisplayList()
+            if (excludeView != null && prevVisibility != null) {
+                excludeView.visibility = prevVisibility
+            }
         }
     }
 
@@ -201,22 +208,99 @@ constructor(
             return
         }
 
-        val viewRoot = activityContext.dragLayer.viewRootImpl ?: return
+        val dragLayer = activityContext.dragLayer
+        if (!dragLayer.isHardwareAccelerated || dragLayer.width == 0 || dragLayer.height == 0) {
+            return
+        }
+        val viewRoot = dragLayer.viewRootImpl ?: return
         val surface = surfaceDrawable.mutate()
+        val radii = getBlurCornerRadii(surface, view)
         val blurDrawable =
             viewRoot.createBackgroundBlurDrawable()?.apply {
                 setBlurRadius(popupBlurRadius)
-                getBlurCornerRadii(surface, view).applyTo(this)
+                radii.applyTo(this)
                 setVisible(true, false)
             } ?: return
+
+        // Find the direct child of dragLayer hosting this popup so we exclude it from the snapshot.
+        var popupRoot: View? = view
+        while (popupRoot != null && popupRoot.parent !== dragLayer) {
+            popupRoot = popupRoot.parent as? View
+        }
+
+        val radiusF = popupBlurRadius.toFloat()
+        val backdrop = RenderNode("popupBlur")
+        val recordingCanvas = backdrop.beginRecording(dragLayer.width, dragLayer.height)
+        try {
+            drawBackgroundSnapshot(recordingCanvas, popupRoot)
+        } finally {
+            backdrop.endRecording()
+        }
+        backdrop.setPosition(0, 0, dragLayer.width, dragLayer.height)
+        backdrop.setRenderEffect(
+            RenderEffect.createBlurEffect(radiusF, radiusF, Shader.TileMode.CLAMP)
+        )
+
         view.background =
             object : LayerDrawable(arrayOf(blurDrawable, surface)) {
+                private val clipPath = Path()
+                private val cornerRadii =
+                    floatArrayOf(
+                        radii.topLeft,
+                        radii.topLeft,
+                        radii.topRight,
+                        radii.topRight,
+                        radii.bottomRight,
+                        radii.bottomRight,
+                        radii.bottomLeft,
+                        radii.bottomLeft,
+                    )
+
+                override fun onBoundsChange(bounds: Rect) {
+                    super.onBoundsChange(bounds)
+                    clipPath.reset()
+                    clipPath.addRoundRect(
+                        bounds.left.toFloat(),
+                        bounds.top.toFloat(),
+                        bounds.right.toFloat(),
+                        bounds.bottom.toFloat(),
+                        cornerRadii,
+                        Path.Direction.CW,
+                    )
+                }
+
                 override fun draw(canvas: Canvas) {
-                    if (canvas.isHardwareAccelerated) {
-                        super.draw(canvas)
-                    } else {
-                        surface.draw(canvas)
+                    if (!isVisible) {
+                        return
                     }
+                    if (!canvas.isHardwareAccelerated) {
+                        surface.draw(canvas)
+                        return
+                    }
+                    blurDrawable.setVisible(true, false)
+                    blurDrawable.bounds = bounds
+                    blurDrawable.draw(canvas)
+                    var ox = 0f
+                    var oy = 0f
+                    var cur: View? = view
+                    while (cur != null && cur !== dragLayer) {
+                        ox += cur.left
+                        oy += cur.top
+                        cur = cur.parent as? View
+                    }
+                    val saveCount = canvas.save()
+                    canvas.clipPath(clipPath)
+                    canvas.translate(-ox, -oy)
+                    canvas.drawRenderNode(backdrop)
+                    canvas.restoreToCount(saveCount)
+                    surface.draw(canvas)
+                }
+
+                override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
+                    if (!visible) {
+                        backdrop.discardDisplayList()
+                    }
+                    return super.setVisible(visible, restart)
                 }
             }
         view.invalidate()
