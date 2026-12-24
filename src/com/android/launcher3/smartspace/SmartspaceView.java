@@ -388,6 +388,8 @@ final class SmartspaceView extends LinearLayout {
                     || card.event != value.event) {
                 iconGeneration++;
                 iconLoaded = false;
+                icon.setImageDrawable(null);
+                icon.setVisibility(GONE);
             }
             card = value;
             title.setText(value.title);
