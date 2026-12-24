@@ -235,8 +235,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     private static final Uri URI_USER_SETUP_COMPLETE = Secure.getUriFor(Secure.USER_SETUP_COMPLETE);
     private static final Uri URI_NAV_BAR_KIDS_MODE = Secure.getUriFor(Secure.NAV_BAR_KIDS_MODE);
-    private static final Uri URI_NAVIGATION_BAR_HINT = Settings.Secure.getUriFor(
-            Settings.Secure.NAVIGATION_BAR_HINT);
+    private static final Uri URI_NAVIGATION_BAR_HINT = NAVIGATION_BAR_HINT_URI;
 
     private static final String TAG = "TaskbarActivityContext";
 

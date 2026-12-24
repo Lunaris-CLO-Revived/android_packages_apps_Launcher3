@@ -81,7 +81,7 @@ class TaskbarBackgroundRenderer(private val context: TaskbarActivityContext) {
         context.resources.getDimensionPixelSize(R.dimen.taskbar_stashed_handle_width)
 
     private val stashedHandleHeight =
-        if (!SettingsCache.INSTANCE.get(context).getValue(NAVIGATION_BAR_HINT_URI)) {
+        if (SettingsCache.INSTANCE.get(context).getValue(NAVIGATION_BAR_HINT_URI)) {
             context.resources.getDimensionPixelSize(R.dimen.taskbar_stashed_handle_height)
         } else {
             0

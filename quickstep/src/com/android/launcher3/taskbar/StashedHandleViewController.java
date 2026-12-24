@@ -250,7 +250,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         }
         int taskbarBottomMargin = deviceProfile.getTaskbarProfile().getBottomMargin();
         mStashedHandleView.getLayoutParams().height =
-                !SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
+                SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
                 ? mTaskbarSize + taskbarBottomMargin : 0;
 
         mTaskbarStashedHandleAlpha.get(ALPHA_INDEX_STASHED).setValue(
@@ -548,7 +548,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         TaskbarActivityContext activity = mActivityRef.get();
         return activity != null
                 && !activity.isThreeButtonNav()
-                && !SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
+                && SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
                 && Settings.System.getIntForUser(activity.getContentResolver(),
                         Settings.System.GESTURE_NAVBAR_AUTO_HIDE, 0,
                         UserHandle.USER_CURRENT) == 1;
