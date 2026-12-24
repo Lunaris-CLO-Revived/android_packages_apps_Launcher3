@@ -29,6 +29,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 
 import androidx.core.content.ContextCompat
 
@@ -85,11 +86,18 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
             addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(ConnectivityManager.CONNECTIVITY_ACTION)
+            addAction(TelephonyManager.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED)
         }
         ContextCompat.registerReceiver(
-            appContext, this, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+            appContext, this, filter, ContextCompat.RECEIVER_EXPORTED
         )
+        observeMobileData(appContext)
+        registered = true
+    }
+
+    private fun observeMobileData(appContext: Context) {
         val resolver = appContext.contentResolver
+        resolver.unregisterContentObserver(mobileDataObserver)
         resolver.registerContentObserver(
             Settings.Global.getUriFor(MOBILE_DATA_SETTING), false, mobileDataObserver
         )
@@ -101,7 +109,11 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
                 mobileDataObserver
             )
         }
-        registered = true
+    }
+
+    @Synchronized
+    private fun onDataSimChanged(appContext: Context) {
+        if (registered) observeMobileData(appContext)
     }
 
     @Synchronized
@@ -141,11 +153,16 @@ object WidgetRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appContext = context.applicationContext
         when (intent.action) {
-            Intent.ACTION_BATTERY_CHANGED -> BatteryWidgetProvider.refresh(appContext)
+            Intent.ACTION_BATTERY_CHANGED ->
+                UI_HELPER_EXECUTOR.execute { BatteryWidgetProvider.refresh(appContext) }
             WifiManager.WIFI_STATE_CHANGED_ACTION -> WifiWidgetProvider.refresh(appContext)
             BluetoothAdapter.ACTION_STATE_CHANGED ->
                 BluetoothToggleWidgetProvider.refresh(appContext)
             ConnectivityManager.CONNECTIVITY_ACTION -> DataToggleWidgetProvider.refresh(appContext)
+            TelephonyManager.ACTION_DEFAULT_DATA_SUBSCRIPTION_CHANGED -> {
+                onDataSimChanged(appContext)
+                DataToggleWidgetProvider.refresh(appContext)
+            }
         }
     }
 

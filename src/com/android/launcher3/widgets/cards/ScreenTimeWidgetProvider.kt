@@ -94,7 +94,7 @@ class ScreenTimeWidgetProvider : CardWidgetProvider() {
             )
         }
 
-    private fun queryScreenTime(context: Context): Long? {
+    fun queryScreenTime(context: Context): Long? {
         if (!hasUsageAccess(context)) return null
         val manager = context.getSystemService(UsageStatsManager::class.java) ?: return null
         val start =
@@ -153,7 +153,7 @@ class ScreenTimeWidgetProvider : CardWidgetProvider() {
         return total.coerceAtLeast(0L)
     }
 
-    private fun hasUsageAccess(context: Context): Boolean {
+    fun hasUsageAccess(context: Context): Boolean {
         val mode =
             context
                 .getSystemService(AppOpsManager::class.java)
