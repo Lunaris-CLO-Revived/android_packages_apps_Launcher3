@@ -2003,7 +2003,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         final float topWithScale = topNoScale + verticalScaleOffset;
         final float leftWithScale = left + horizontalScaleOffset;
         final float rightWithScale = right - horizontalScaleOffset;
-        final float bottomWithOffset = panel.getBottom() + bottomOffsetPx;
+        final float bottomWithOffset = panel.getBottom() + bottomOffsetPx
+                + Math.min(0f, translationY);
         // Draw full background panel if presenting on a sheet.
         int backgroundColor = getBackgroundColor();
         float backgroundAlpha = Color.alpha(backgroundColor) / 255.0f;

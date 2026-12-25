@@ -65,10 +65,13 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         boolean interceptAnywhere = mLauncher.isInState(NORMAL);
         if (mCurrentAnimation != null) {
             AllAppsTransitionController allAppsController = mLauncher.getAllAppsController();
-            if (ev.getY() >= allAppsController.getShiftRange() * allAppsController.getProgress()
-                    || interceptAnywhere) {
+            float boundaryY = allAppsController.getShiftRange() * allAppsController.getProgress();
+            boolean overAllApps = allAppsController.isClosingFromBottom()
+                    ? ev.getY() <= allAppsController.getShiftRange() - boundaryY
+                    : ev.getY() >= boundaryY;
+            if (overAllApps || interceptAnywhere) {
                 // If we are already animating from a previous state, we can intercept as long as
-                // the touch is below the current all apps progress (to allow for double swipe).
+                // the touch is over the all apps area (to allow for double swipe).
                 return true;
             }
             // Otherwise, don't intercept so they can scroll recents, dismiss a task, etc.
@@ -135,9 +138,14 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         float endVerticalShift = mToState.getVerticalProgress(mLauncher) * range;
 
         float totalShift = endVerticalShift - startVerticalShift;
+        boolean closeFromBottom = mFromState == ALL_APPS && mToState == NORMAL
+                && mDetector.wasInitialTouchPositive();
 
         final StateAnimationConfig config = totalShift == 0 ? new StateAnimationConfig()
                 : getConfigForStates(mFromState, mToState);
+        if (closeFromBottom) {
+            AllAppsSwipeController.applyAllAppsToNormalFromBottomConfig(config);
+        }
         config.duration = maxAccuracy;
 
         if (mCurrentAnimation != null) {
@@ -145,6 +153,7 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
             mCurrentAnimation.dispatchOnCancel();
         }
 
+        mLauncher.getAllAppsController().setCloseFromBottom(closeFromBottom);
         mGoingBetweenStates = true;
         mCurrentAnimation = mLauncher.getStateManager()
                 .createAnimationToNewWorkspace(mToState, config);
@@ -153,8 +162,7 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         if (totalShift == 0) {
             totalShift = Math.signum(mFromState.ordinal - mToState.ordinal)
                     * OverviewState.getDefaultSwipeHeight(mLauncher);
-        } else if (mFromState == ALL_APPS && mToState == NORMAL
-                && mDetector.wasInitialTouchPositive()) {
+        } else if (closeFromBottom) {
             totalShift = -totalShift;
         }
         return 1 / totalShift;
@@ -163,6 +171,7 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
     @Override
     protected void onSwipeInteractionCompleted(LauncherState targetState) {
         super.onSwipeInteractionCompleted(targetState);
+        mLauncher.getAllAppsController().resetCloseFromBottom();
         SystemUiProxy sysUIProxy = SystemUiProxy.INSTANCE.get(mLauncher);
         if (!betterDeskDeactivationInRecentsTransition()
                 && mStartState == NORMAL && targetState == OVERVIEW) {

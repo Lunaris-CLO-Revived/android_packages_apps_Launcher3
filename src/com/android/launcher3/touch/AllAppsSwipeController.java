@@ -51,6 +51,9 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
     private static final Interpolator ALL_APPS_SCRIM_RESPONDER =
             Interpolators.clampToProgress(
                     LINEAR, ALL_APPS_SCRIM_VISIBLE_THRESHOLD, ALL_APPS_STAGGERED_FADE_THRESHOLD);
+    // Clear the scrim right as the drawer lifts away from the bottom of the screen.
+    private static final Interpolator ALL_APPS_BOTTOM_CLOSE_SCRIM =
+            Interpolators.clampToProgress(LINEAR, 0f, 0.7f);
 
     // Depth to apply behind All Apps when it's presented on a sheet.
     private static final Interpolator ALL_APPS_SHEET_DEPTH = DECELERATED_EASE;
@@ -106,7 +109,13 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
     @Override
     protected float initCurrentAnimation() {
         float range = getShiftRange();
+        boolean closeFromBottom = mFromState == ALL_APPS && mToState == NORMAL
+                && mDetector.wasInitialTouchPositive();
+        mLauncher.getAllAppsController().setCloseFromBottom(closeFromBottom);
         StateAnimationConfig config = getConfigForStates(mFromState, mToState);
+        if (closeFromBottom) {
+            applyAllAppsToNormalFromBottomConfig(config);
+        }
         config.duration = (long) (2 * range);
 
         mCurrentAnimation = mLauncher.getStateManager()
@@ -114,10 +123,16 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
         float startVerticalShift = mFromState.getVerticalProgress(mLauncher) * range;
         float endVerticalShift = mToState.getVerticalProgress(mLauncher) * range;
         float totalShift = endVerticalShift - startVerticalShift;
-        if (mFromState == ALL_APPS && mToState == NORMAL && mDetector.wasInitialTouchPositive()) {
+        if (closeFromBottom) {
             totalShift = -totalShift;
         }
         return 1 / totalShift;
+    }
+
+    @Override
+    protected void onSwipeInteractionCompleted(LauncherState targetState) {
+        super.onSwipeInteractionCompleted(targetState);
+        mLauncher.getAllAppsController().resetCloseFromBottom();
     }
 
     @Override
@@ -148,6 +163,14 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
                 Interpolators.reverse(ALL_APPS_SHEET_DEPTH));
         config.setInterpolator(ANIM_HOTSEAT_SCALE, Interpolators.reverse(ALL_APPS_SHEET_DEPTH));
         config.setInterpolator(ANIM_DEPTH, Interpolators.reverse(ALL_APPS_SHEET_DEPTH));
+    }
+
+    /**
+     * Applies animation config values for closing all apps by swiping up from the bottom.
+     */
+    public static void applyAllAppsToNormalFromBottomConfig(StateAnimationConfig config) {
+        applyAllAppsToNormalConfig(config);
+        config.setInterpolator(ANIM_SCRIM_FADE, ALL_APPS_BOTTOM_CLOSE_SCRIM);
     }
 
     /**

@@ -131,6 +131,7 @@ public class AllAppsTransitionController
     private MultiPropertyFactory<View> mAppsViewTranslationY;
 
     private boolean mHasScaleEffect;
+    private boolean mCloseFromBottom;
     private final MSDLPlayerWrapper mMSDLPlayerWrapper;
     // Indicates whether this transition should scale the allapps header in addition to its content.
     private boolean mShouldScaleHeader;
@@ -166,6 +167,34 @@ public class AllAppsTransitionController
         }
     }
 
+    public void setCloseFromBottom(boolean closeFromBottom) {
+        mCloseFromBottom = closeFromBottom;
+    }
+
+    public boolean isClosingFromBottom() {
+        return mCloseFromBottom;
+    }
+
+    public void resetCloseFromBottom() {
+        if (!mCloseFromBottom) {
+            return;
+        }
+        mCloseFromBottom = false;
+        if (mAppsViewTranslationY != null) {
+            applyProgressTranslationY();
+        }
+    }
+
+    private void applyProgressTranslationY() {
+        boolean fromBackground =
+                mLauncher.getStateManager().getCurrentStableState() == BACKGROUND_APP;
+        // Allow apps panel to shift the full screen if coming from another app.
+        float shiftRange = fromBackground
+                ? mLauncher.getDeviceProfile().getDeviceProperties().getHeightPx() : mShiftRange;
+        getAppsViewProgressTranslationY().setValue(
+                mCloseFromBottom ? -mProgress * shiftRange : mProgress * shiftRange);
+    }
+
     /**
      * Note this method should not be called outside this class. This is public because it is used
      * in xml-based animations which also handle updating the appropriate UI.
@@ -179,18 +208,17 @@ public class AllAppsTransitionController
             return;
         }
         mProgress = progress;
-        boolean fromBackground =
-                mLauncher.getStateManager().getCurrentStableState() == BACKGROUND_APP;
-        // Allow apps panel to shift the full screen if coming from another app.
-        float shiftRange = fromBackground ? mLauncher.getDeviceProfile().getDeviceProperties().getHeightPx() : mShiftRange;
-        getAppsViewProgressTranslationY().setValue(mProgress * shiftRange);
+        applyProgressTranslationY();
         mLauncher.onAllAppsTransition(1 - progress);
         if (mHomeClock != null) mHomeClock.setDrawerProgress(progress);
 
         boolean hasNavScrim = progress < NAV_BAR_COLOR_FORCE_UPDATE_THRESHOLD
                 && mLauncher.getAppsView().getNavBarScrimHeight() > 0;
+        float statusThreshold = mCloseFromBottom
+                ? 1f - STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD
+                : STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD;
         boolean hasStatusScrim = !mLauncher.getDeviceProfile().getDeviceProperties().isTablet()
-                && progress < STATUS_BAR_COLOR_FORCE_UPDATE_THRESHOLD;
+                && progress < statusThreshold;
         mLauncher.getSystemUiController().updateUiState(UI_STATE_ALL_APPS,
                 ((hasNavScrim ? mNavScrimFlag : 0) | (hasStatusScrim ? mStatusScrimFlag : 0)));
     }
@@ -214,6 +242,7 @@ public class AllAppsTransitionController
      */
     @Override
     public void setState(LauncherState state) {
+        resetCloseFromBottom();
         setProgress(state.getVerticalProgress(mLauncher));
         setAlphas(state, new StateAnimationConfig(), NO_ANIM_PROPERTY_SETTER);
     }
@@ -312,6 +341,9 @@ public class AllAppsTransitionController
     @Override
     public void setStateWithAnimation(LauncherState toState,
             StateAnimationConfig config, PendingAnimation builder) {
+        if (!config.isUserControlled() && Float.compare(mProgress, 0f) == 0) {
+            resetCloseFromBottom();
+        }
         if (mLauncher.isInState(ALL_APPS) && !ALL_APPS.equals(toState)) {
             // Reset scale after switching states.
             builder.addEndListener(success -> mAllAppScale.updateValue(1f));
