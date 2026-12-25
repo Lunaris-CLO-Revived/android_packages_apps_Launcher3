@@ -71,6 +71,9 @@ public class SettingsCache extends ContentObserver {
     /** LineageSettings.System.NAVIGATION_BAR_HINT (1 = show pill, 0 = hide pill) */
     public static final Uri NAVIGATION_BAR_HINT_URI =
             LineageSettings.System.getUriFor(LineageSettings.System.NAVIGATION_BAR_HINT);
+    /** Settings.System.GESTURE_NAVBAR_AUTO_HIDE (1 = auto-hide pill, 0 = always show) */
+    public static final Uri GESTURE_NAVBAR_AUTO_HIDE_URI =
+            Settings.System.getUriFor(Settings.System.GESTURE_NAVBAR_AUTO_HIDE);
     /** Hidden field Settings.Secure.ONE_HANDED_MODE_ENABLED */
     public static final String ONE_HANDED_ENABLED = "one_handed_mode_enabled";
     /** Hidden field Settings.Secure.SWIPE_BOTTOM_TO_NOTIFICATION_ENABLED */

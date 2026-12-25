@@ -22,6 +22,7 @@ import static com.android.launcher3.EncryptionType.ENCRYPTED;
 import static com.android.launcher3.LauncherPrefs.nonRestorableItem;
 import static com.android.launcher3.taskbar.TaskbarManagerImpl.GESTURE_NAVBAR_HEIGHT_MODE_URI;
 import static com.android.launcher3.taskbar.TaskbarManagerImpl.GESTURE_NAVBAR_LENGTH_MODE_URI;
+import static com.android.launcher3.util.SettingsCache.GESTURE_NAVBAR_AUTO_HIDE_URI;
 import static com.android.launcher3.util.SettingsCache.NAVIGATION_BAR_HINT_URI;
 import static com.android.launcher3.taskbar.Utilities.getShapedTaskbarRadius;
 import static com.android.systemui.shared.system.QuickStepContract.SYSUI_STATE_NAV_BAR_HIDDEN;
@@ -68,8 +69,6 @@ import com.android.wm.shell.shared.handles.RegionSamplingHelper;
 import java.io.PrintWriter;
 import java.lang.ref.WeakReference;
 import java.util.Objects;
-import java.util.Timer;
-import java.util.TimerTask;
 
 /**
  * Handles properties/data collection, then passes the results to our stashed handle View to render.
@@ -141,7 +140,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     private ValueAnimator mAutoHideFadeAnimator;
 
     // Burn-in protection
-    private Timer mBurnInTimer;
+    private boolean mBurnInTimerRunning;
     private float mTranslationXForBurnIn;
     private float mTranslationYForBurnIn;
     private float mHorizontalMaxShift;
@@ -149,6 +148,17 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     private float mHorizontalShiftStep;
     private float mVerticalShiftStep;
     private final Handler mUiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mBurnInRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!mBurnInTimerRunning || !mBurnInProtectionEnabled || mBurnInShiftIntervalMs <= 0) {
+                mBurnInTimerRunning = false;
+                return;
+            }
+            shiftHandle();
+            mUiHandler.postDelayed(this, mBurnInShiftIntervalMs);
+        }
+    };
     private boolean mBurnInProtectionEnabled;
     private long mBurnInShiftIntervalMs;
     private final LauncherPrefChangeListener mBurnInPrefListener;
@@ -304,6 +314,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
                     mTaskStackChangeListener);
         }
         startBurnInTimer();
+        SettingsCache.INSTANCE.get(activity).getListenableRef(GESTURE_NAVBAR_AUTO_HIDE_URI);
         mPrefs.addListener(mBurnInPrefListener,
                 LauncherPrefs.NAVBAR_BURN_IN_PROTECTION, LauncherPrefs.NAVBAR_BURN_IN_INTERVAL);
     }
@@ -549,9 +560,7 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
         return activity != null
                 && !activity.isThreeButtonNav()
                 && SettingsCache.INSTANCE.get(activity).getValue(NAVIGATION_BAR_HINT_URI)
-                && Settings.System.getIntForUser(activity.getContentResolver(),
-                        Settings.System.GESTURE_NAVBAR_AUTO_HIDE, 0,
-                        UserHandle.USER_CURRENT) == 1;
+                && SettingsCache.INSTANCE.get(activity).getValue(GESTURE_NAVBAR_AUTO_HIDE_URI);
     }
 
     private void updateRegionSamplingWindowVisibility() {
@@ -632,23 +641,16 @@ public class StashedHandleViewController implements TaskbarControllers.LoggableT
     }
 
     private void startBurnInTimer() {
-        if (!mBurnInProtectionEnabled || mBurnInTimer != null)
-		return;
-
-        mBurnInTimer = new Timer();
-        mBurnInTimer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                mUiHandler.post(() -> shiftHandle());
-            }
-        }, 0, mBurnInShiftIntervalMs);
+        if (!mBurnInProtectionEnabled || mBurnInTimerRunning || mBurnInShiftIntervalMs <= 0) {
+            return;
+        }
+        mBurnInTimerRunning = true;
+        mUiHandler.post(mBurnInRunnable);
     }
 
     private void stopBurnInTimer() {
-        if (mBurnInTimer != null) {
-            mBurnInTimer.cancel();
-            mBurnInTimer = null;
-        }
+        mBurnInTimerRunning = false;
+        mUiHandler.removeCallbacks(mBurnInRunnable);
     }
 
     private void shiftHandle() {
