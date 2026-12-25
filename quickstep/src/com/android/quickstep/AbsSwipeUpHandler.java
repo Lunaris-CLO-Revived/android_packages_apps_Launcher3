@@ -2245,7 +2245,17 @@ public abstract class AbsSwipeUpHandler<
         }
     }
 
+    private static volatile float sCachedAviumCornerRadiusPx = -1f;
+    private static volatile int sCachedAviumCornerRadiusDensityDpi = -1;
+
     private float getAviumPinnedBufferCornerRadiusPx() {
+        final int densityDpi = mContext != null
+                ? mContext.getResources().getConfiguration().densityDpi : -1;
+        if (densityDpi != -1 && sCachedAviumCornerRadiusDensityDpi == densityDpi
+                && sCachedAviumCornerRadiusPx >= 0f) {
+            return sCachedAviumCornerRadiusPx;
+        }
+        float radiusPx = -1f;
         if (mContext != null) {
             try {
                 Resources popUpRes = mContext.getPackageManager()
@@ -2253,20 +2263,29 @@ public abstract class AbsSwipeUpHandler<
                 int apexResId = popUpRes.getIdentifier(
                         "pinned_window_corner_radius", "dimen", "org.avium.popupview.res");
                 if (apexResId != 0) {
-                    return popUpRes.getDimensionPixelSize(apexResId);
+                    radiusPx = popUpRes.getDimensionPixelSize(apexResId);
                 }
             } catch (Exception ignored) {
                 // Fall back to framework resource or dp constant below.
             }
         }
-        int resId = Resources.getSystem().getIdentifier(
-                "pinned_window_corner_radius", "dimen", "android");
-        if (resId != 0) {
-            return Resources.getSystem().getDimensionPixelSize(resId);
+        if (radiusPx < 0f) {
+            int resId = Resources.getSystem().getIdentifier(
+                    "pinned_window_corner_radius", "dimen", "android");
+            if (resId != 0) {
+                radiusPx = Resources.getSystem().getDimensionPixelSize(resId);
+            }
         }
-        float density = mContext != null
-                ? mContext.getResources().getDisplayMetrics().density : 1f;
-        return AVIUM_PINNED_BUFFER_CORNER_RADIUS_DP * density;
+        if (radiusPx < 0f) {
+            float density = mContext != null
+                    ? mContext.getResources().getDisplayMetrics().density : 1f;
+            radiusPx = AVIUM_PINNED_BUFFER_CORNER_RADIUS_DP * density;
+        }
+        if (densityDpi != -1) {
+            sCachedAviumCornerRadiusPx = radiusPx;
+            sCachedAviumCornerRadiusDensityDpi = densityDpi;
+        }
+        return radiusPx;
     }
 
     private static float aviumSmoothstep(float edge0, float edge1, float x) {
