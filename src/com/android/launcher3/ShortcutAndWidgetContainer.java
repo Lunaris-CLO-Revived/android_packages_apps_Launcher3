@@ -61,7 +61,7 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     private final int mContainerType;
     private final WallpaperManager mWallpaperManager;
 
-    @Nullable private IconLandingImpact mLandingImpact;
+    @Nullable private IconLandingImpact<View> mLandingImpact;
 
     private int mCellWidth;
     private int mCellHeight;
@@ -347,9 +347,8 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
         return (mWidgetLayerEnabledMask & WIDGET_LAYER_MANUAL) != 0;
     }
 
-    boolean supportsLandingImpact() {
-        return (mContainerType == WORKSPACE || mContainerType == HOTSEAT)
-                && ValueAnimator.areAnimatorsEnabled()
+    public boolean supportsLandingImpact() {
+        return ValueAnimator.areAnimatorsEnabled()
                 && LauncherPrefs.ICON_LANDING_IMPACT.get(getContext());
     }
 
@@ -357,9 +356,36 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
             float durationScale) {
         if (!supportsLandingImpact() || !isAttachedToWindow()
                 || mCellWidth <= 0 || mCellHeight <= 0) return;
-        if (mLandingImpact == null) mLandingImpact = new IconLandingImpact();
-        mLandingImpact.start(this, icon, mCellWidth + mBorderSpace.x,
-                mCellHeight + mBorderSpace.y, dx, dy, speedPxPerMs, durationScale);
+        if (mLandingImpact == null) {
+            mLandingImpact = new IconLandingImpact<>(View::setAnimationMatrix);
+        } else {
+            mLandingImpact.cancel();
+        }
+        if (icon.getAnimationMatrix() != null || icon.getAnimation() != null) return;
+
+        Rect bounds = new Rect();
+        icon.getIconBounds(bounds);
+        float pivotX = bounds.exactCenterX();
+        float pivotY = bounds.exactCenterY();
+        mLandingImpact.prepare(icon, pivotX, pivotY, dx, dy, speedPxPerMs,
+                getResources().getDisplayMetrics().density, 1f);
+
+        float pitchX = mCellWidth + mBorderSpace.x;
+        float pitchY = mCellHeight + mBorderSpace.y;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (!(child instanceof BubbleTextView neighbor) || child == icon
+                    || neighbor.isMultiSpan() || child.getVisibility() != VISIBLE
+                    || child.isPressed() || child.getAnimation() != null
+                    || child.getAnimationMatrix() != null) continue;
+            neighbor.getIconBounds(bounds);
+            float x = child.getLeft() + bounds.exactCenterX() - icon.getLeft() - pivotX;
+            float y = child.getTop() + bounds.exactCenterY() - icon.getTop() - pivotY;
+            float distance = (float) Math.hypot(x / pitchX, y / pitchY);
+            if (distance < 0.5f || distance > 1.55f) continue;
+            mLandingImpact.addNeighbor(child, x, y, distance > 1.2f);
+        }
+        mLandingImpact.start(durationScale);
     }
 
     @Override

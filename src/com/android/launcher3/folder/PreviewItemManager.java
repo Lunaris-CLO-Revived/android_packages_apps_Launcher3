@@ -35,6 +35,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
@@ -53,6 +54,7 @@ import androidx.core.graphics.ColorUtils;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Flags;
+import com.android.launcher3.IconLandingImpact;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
@@ -125,6 +127,7 @@ public class PreviewItemManager {
     private float mCurrentPageItemsTransX = 0;
     private float mPageSlideDistance;
     private boolean mShouldSlideInFirstPage;
+    @Nullable private IconLandingImpact<PreviewItemDrawingParams> mLandingImpact;
 
     static final int INITIAL_ITEM_ANIMATION_DURATION = 350;
     private static final int FINAL_ITEM_ANIMATION_DURATION = 200;
@@ -519,6 +522,68 @@ public class PreviewItemManager {
         }
     }
 
+    @Nullable
+    private PreviewItemDrawingParams findFirstPageParams(ItemInfo item) {
+        for (PreviewItemDrawingParams params : mFirstPageParams) {
+            if (params.item == item) return params;
+        }
+        return null;
+    }
+
+    boolean hasPreviewItem(ItemInfo item) {
+        return findFirstPageParams(item) != null;
+    }
+
+    void playLandingImpact(ItemInfo item, float dx, float dy, float speedPxPerMs,
+            float durationScale) {
+        cancelLandingImpact();
+        PreviewItemDrawingParams target = findFirstPageParams(item);
+        if (target == null || target.hidden) return;
+        float targetSize = mIntrinsicIconSize * target.scale;
+        if (targetSize <= 0f) return;
+        if (mLandingImpact == null) {
+            mLandingImpact = new IconLandingImpact<>(this::setLandingMatrix);
+        }
+
+        float half = targetSize / 2f;
+        PreviewBackground bg = mIcon.getFolderBackground();
+        float homeIconSize = mIcon.mActivity.getDeviceProfile()
+                .getWorkspaceIconProfile().getIconSizePx();
+        mLandingImpact.prepare(target, bg.getPreviewLeft() + target.transX + half,
+                bg.getPreviewTop() + target.transY + half, dx, dy, speedPxPerMs,
+                mContext.getResources().getDisplayMetrics().density,
+                Math.min(1f, targetSize / homeIconSize));
+
+        for (PreviewItemDrawingParams params : mFirstPageParams) {
+            if (params == target || params.hidden) continue;
+            float size = mIntrinsicIconSize * params.scale;
+            float x = params.transX + size / 2f - target.transX - half;
+            float y = params.transY + size / 2f - target.transY - half;
+            float reach = half + size / 2f;
+            float gapX = Math.max(0f, Math.abs(x) - reach);
+            float gapY = Math.max(0f, Math.abs(y) - reach);
+            if ((gapX == 0f && gapY == 0f) || Math.max(gapX, gapY) >= Math.min(size, targetSize)) {
+                continue;
+            }
+            mLandingImpact.addNeighbor(params, x, y, gapX > 0f && gapY > 0f);
+        }
+        mLandingImpact.start(durationScale);
+    }
+
+    void cancelLandingImpact() {
+        if (mLandingImpact != null) mLandingImpact.cancel();
+    }
+
+    private void setLandingMatrix(PreviewItemDrawingParams params, @Nullable Matrix matrix) {
+        if (matrix == null) {
+            params.landingMatrix = null;
+        } else {
+            if (params.landingMatrix == null) params.landingMatrix = new Matrix();
+            params.landingMatrix.set(matrix);
+        }
+        onParamsChanged();
+    }
+
     PreviewItemDrawingParams computePreviewItemDrawingParams(int index, int curNumItems,
             PreviewItemDrawingParams params) {
         // We use an index of -1 to represent an icon on the workspace for the destroy and
@@ -639,6 +704,9 @@ public class PreviewItemManager {
         canvas.save();
         if (shouldClipPath) {
             canvas.clipPath(clipPath);
+        }
+        if (params.landingMatrix != null) {
+            canvas.concat(params.landingMatrix);
         }
         canvas.translate(offset.x + params.transX, offset.y + params.transY);
         canvas.scale(params.scale, params.scale);
