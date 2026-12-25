@@ -4055,6 +4055,7 @@ public abstract class RecentsView<
 
         int primarySize = getPagedOrientationHandler().getPrimaryValue(getWidth(), getHeight());
         float maxOverscroll = primarySize * OverScroll.OVERSCROLL_DAMP_FACTOR;
+        boolean needsRedrawLiveTile = false;
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             float translation = i == midpoint
@@ -4100,7 +4101,7 @@ public abstract class RecentsView<
                 runActionOnRemoteHandles(
                         remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
                                 .taskPrimaryTranslation.value = totalTranslationX);
-                redrawLiveTile();
+                needsRedrawLiveTile = true;
             }
 
             if (showAsGrid && child instanceof TaskView taskView) {
@@ -4112,9 +4113,8 @@ public abstract class RecentsView<
         }
         updateCurveProperties();
         doScrollScale();
-        // The live tile was redrawn above before its style transform was updated.
-        if (mEnableDrawingLiveTile && mRemoteTargetHandles != null
-                && isCustomRecentsStyleActive()) {
+        if (needsRedrawLiveTile || (mEnableDrawingLiveTile && mRemoteTargetHandles != null
+                && isCustomRecentsStyleActive())) {
             redrawLiveTile();
         }
     }
