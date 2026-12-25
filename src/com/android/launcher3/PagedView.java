@@ -1511,10 +1511,10 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
                     } else if (wantsNext && shouldLoopPages(true)
                             && mCurrentPage >= (getChildCount() - getPanelCount())) {
                         finalPage = 0;
-                        runOnPageScrollsInitialized(() -> snapToPage(finalPage));
+                        runOnPageScrollsInitialized(() -> snapToPageImmediately(finalPage));
                     } else if (wantsPrev && shouldLoopPages(false) && mCurrentPage == 0) {
                         finalPage = Math.max(0, getChildCount() - getPanelCount());
-                        runOnPageScrollsInitialized(() -> snapToPage(finalPage));
+                        runOnPageScrollsInitialized(() -> snapToPageImmediately(finalPage));
                     } else {
                         runOnPageScrollsInitialized(this::snapToDestination);
                     }
