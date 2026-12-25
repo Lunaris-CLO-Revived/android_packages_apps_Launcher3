@@ -535,6 +535,22 @@ class WidgetStackView @JvmOverloads constructor(
         return true
     }
 
+    override fun performLongClick(): Boolean {
+        val handled = super.performLongClick()
+        if (handled) {
+            releaseInterceptForDrag()
+        }
+        return handled
+    }
+
+    private fun releaseInterceptForDrag() {
+        snapAnimator?.cancel()
+        isSwiping = false
+        // Clear disallow-intercept up to DragLayer so ACTION_UP ends the drag/pre-drag cleanly.
+        parent?.requestDisallowInterceptTouchEvent(false)
+        activityContext.dragLayer.requestDisallowInterceptTouchEvent(false)
+    }
+
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         if (childViews.size > 1) {
             parent?.requestDisallowInterceptTouchEvent(disallowIntercept || isSwiping)
