@@ -129,6 +129,36 @@
         <item>normal</item>
     </string-array>
 
+    <string-array name="home_up_gesture_mode_entries">
+        <item>@string/home_up_mode_classic</item>
+        <item>@string/home_up_mode_elegance</item>
+        <item>@string/home_up_mode_dynamic</item>
+        <item>@string/home_up_mode_sweet</item>
+        <item>@string/home_up_mode_simple</item>
+        <item>@string/home_up_mode_advanced</item>
+    </string-array>
+
+    <string-array name="home_up_gesture_mode_values" translatable="false">
+        <item>classic</item>
+        <item>elegance</item>
+        <item>dynamic</item>
+        <item>sweet</item>
+        <item>simple</item>
+        <item>advanced</item>
+    </string-array>
+
+    <string-array name="home_up_blur_level_entries">
+        <item>@string/home_up_blur_thin</item>
+        <item>@string/home_up_blur_regular</item>
+        <item>@string/home_up_blur_thick</item>
+    </string-array>
+
+    <string-array name="home_up_blur_level_values" translatable="false">
+        <item>thin</item>
+        <item>regular</item>
+        <item>thick</item>
+    </string-array>
+
     <string-array name="sleep_gesture_animation_style_entries">
         <item>@string/sleep_gesture_animation_style_suction</item>
         <item>@string/sleep_gesture_animation_style_burn</item>

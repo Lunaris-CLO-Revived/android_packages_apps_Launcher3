@@ -1494,19 +1494,27 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
                     // test for a large move if a fling has been registered. That is, a large
                     // move to the left and fling to the right will register as a fling to the right.
 
-                    if (((isSignificantMove && !isDeltaLeft && !isFling) ||
-                            (isFling && !isVelocityLeft)) && mCurrentPage > 0) {
+                    boolean wantsPrev = (isSignificantMove && !isDeltaLeft && !isFling) ||
+                            (isFling && !isVelocityLeft);
+                    boolean wantsNext = (isSignificantMove && isDeltaLeft && !isFling) ||
+                            (isFling && isVelocityLeft);
+                    if (wantsPrev && mCurrentPage > 0) {
                         finalPage = returnToOriginalPage
                                 ? mCurrentPage : mCurrentPage - getPanelCount();
                         runOnPageScrollsInitialized(
                                 () -> snapToPageWithVelocity(finalPage, velocity));
-                    } else if (((isSignificantMove && isDeltaLeft && !isFling) ||
-                            (isFling && isVelocityLeft)) &&
-                            mCurrentPage < (getChildCount() - getPanelCount())) {
+                    } else if (wantsNext && mCurrentPage < (getChildCount() - getPanelCount())) {
                         finalPage = returnToOriginalPage
                                 ? mCurrentPage : mCurrentPage + getPanelCount();
                         runOnPageScrollsInitialized(
                                 () -> snapToPageWithVelocity(finalPage, velocity));
+                    } else if (wantsNext && shouldLoopPages(true)
+                            && mCurrentPage >= (getChildCount() - getPanelCount())) {
+                        finalPage = 0;
+                        runOnPageScrollsInitialized(() -> snapToPage(finalPage));
+                    } else if (wantsPrev && shouldLoopPages(false) && mCurrentPage == 0) {
+                        finalPage = Math.max(0, getChildCount() - getPanelCount());
+                        runOnPageScrollsInitialized(() -> snapToPage(finalPage));
                     } else {
                         runOnPageScrollsInitialized(this::snapToDestination);
                     }
@@ -1692,6 +1700,10 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
         if (page >= 0 && !isVisible(page) && !isInTouchMode()) {
             snapToPage(page);
         }
+    }
+
+    protected boolean shouldLoopPages(boolean forward) {
+        return false;
     }
 
     protected boolean shouldHandleRequestChildFocus(View child) {

@@ -35,6 +35,7 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.util.DynamicResource;
+import com.android.launcher3.util.HomeUpTuning;
 import com.android.quickstep.SurfaceReleaseCheck;
 import com.android.systemui.plugins.ResourceProvider;
 
@@ -145,6 +146,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
     protected final float mRectStiffness;
     protected final float mRectDamping;
     private final boolean mQsb;
+    private final boolean mHomeUpTuning;
 
     public RectFSpringAnim(SpringConfig config) {
         mStartRect = config.startRect;
@@ -161,6 +163,7 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         mRectStiffness = config.rectStiffness * config.stiffnessScale;
         mRectDamping = config.rectDamping;
         mQsb = config instanceof QsbSpringConfig;
+        mHomeUpTuning = config.homeUpTuning;
         mCurrentY = getTrackedYFromRect(mStartRect);
     }
 
@@ -257,15 +260,27 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         float endY = getTrackedYFromRect(mTargetRect);
         float minVisibleChange = Math.abs(1f / mStartRect.height());
 
-        // We want the actual initial velocity to never dip below the minimum, and to taper off
-        // once it's above the soft cap so that we can prevent the window from flying off
-        // screen, while maintaining a natural feel.
-        xVelocityPxPerS = adjustVelocity(
-                xVelocityPxPerS, sCachedMinVelocityXPxPerS, sCachedMaxVelocityXPxPerS,
-                sCachedFallOffFactor);
-        yVelocityPxPerS = adjustVelocity(
-                yVelocityPxPerS, sCachedMinVelocityYPxPerS, sCachedMaxVelocityYPxPerS,
-                sCachedFallOffFactor);
+        if (mHomeUpTuning) {
+            // Preserve exact 2D tangential direction for smooth circular/arc fling trails
+            float speed = (float) Math.hypot(xVelocityPxPerS, yVelocityPxPerS);
+            float maxSpeed = Math.max(sCachedMaxVelocityXPxPerS, sCachedMaxVelocityYPxPerS);
+            if (speed > maxSpeed && speed > 0f) {
+                float capped = maxSpeed + (speed - maxSpeed) / Math.max(sCachedFallOffFactor, 1f);
+                float ratio = capped / speed;
+                xVelocityPxPerS *= ratio;
+                yVelocityPxPerS *= ratio;
+            }
+        } else {
+            // We want the actual initial velocity to never dip below the minimum, and to taper off
+            // once it's above the soft cap so that we can prevent the window from flying off
+            // screen, while maintaining a natural feel.
+            xVelocityPxPerS = adjustVelocity(
+                    xVelocityPxPerS, sCachedMinVelocityXPxPerS, sCachedMaxVelocityXPxPerS,
+                    sCachedFallOffFactor);
+            yVelocityPxPerS = adjustVelocity(
+                    yVelocityPxPerS, sCachedMinVelocityYPxPerS, sCachedMaxVelocityYPxPerS,
+                    sCachedFallOffFactor);
+        }
 
         if (mQsb) {
             xVelocityPxPerS *= 0.4f;
@@ -293,13 +308,16 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
                         .setStartVelocity(yVelocityPxPerS)
                         .addEndListener(onYEndListener);
 
+        float scaleStartVelocity = mHomeUpTuning
+                ? (float) Math.hypot(velocityPxPerMs.x, velocityPxPerMs.y) * 0.35f * minVisibleChange
+                : velocityPxPerMs.y * minVisibleChange;
         mRectScaleAnim =
                 new SpringAnimation(this, RECT_SCALE_PROGRESS)
                         .setSpring(
                                 new SpringForce(1f)
                                         .setStiffness(mRectStiffness)
                                         .setDampingRatio(mRectDamping))
-                        .setStartVelocity(velocityPxPerMs.y * minVisibleChange)
+                        .setStartVelocity(scaleStartVelocity)
                         .setMaxValue(1f)
                         .setMinimumVisibleChange(minVisibleChange)
                         .addEndListener((animation, canceled, value, velocity) -> {
@@ -457,11 +475,13 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         protected float minVisChange;
         protected int maxVelocityPxPerS;
         private final float stiffnessScale;
+        protected boolean homeUpTuning;
 
         private SpringConfig(Context context, RectF start, RectF target) {
             startRect = start;
             targetRect = target;
-            stiffnessScale = AppAnimationSpeed.getStiffnessScale(context);
+            homeUpTuning = HomeUpTuning.isGestureTuningEnabled(context);
+            stiffnessScale = homeUpTuning ? 1f : AppAnimationSpeed.getStiffnessScale(context);
 
             ResourceProvider rp = DynamicResource.provider(context);
             minVisChange = rp.getDimension(R.dimen.swipe_up_fling_min_visible_change);
@@ -479,13 +499,27 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
             super(context, startRect, targetRect);
 
             ensureConstantsLoaded(context);
-            tracking = getDefaultTracking(deviceProfile);
-            stiffnessX = sCachedStiffnessX;
-            stiffnessY = sCachedStiffnessY;
-            dampingX = sCachedDampingX;
-            dampingY = sCachedDampingY;
-            rectStiffness = sCachedStiffnessZ;
-            rectDamping = sCachedDampingZ;
+            if (homeUpTuning) {
+                float trackPos = HomeUpTuning.getIconTrackingPosition(context);
+                tracking = trackPos < 0.33f ? TRACKING_TOP
+                        : (trackPos > 0.66f ? TRACKING_BOTTOM : TRACKING_CENTER);
+                float moveStiffness = HomeUpTuning.getIconMoveStiffness(context);
+                float moveDamping = HomeUpTuning.getIconMoveDamping(context);
+                stiffnessX = moveStiffness;
+                stiffnessY = moveStiffness;
+                dampingX = moveDamping;
+                dampingY = moveDamping;
+                rectStiffness = HomeUpTuning.getIconScaleStiffness(context);
+                rectDamping = HomeUpTuning.getIconScaleDamping(context);
+            } else {
+                tracking = getDefaultTracking(deviceProfile);
+                stiffnessX = sCachedStiffnessX;
+                stiffnessY = sCachedStiffnessY;
+                dampingX = sCachedDampingX;
+                dampingY = sCachedDampingY;
+                rectStiffness = sCachedStiffnessZ;
+                rectDamping = sCachedDampingZ;
+            }
 
             this.startRect = startRect;
             this.targetRect = targetRect;

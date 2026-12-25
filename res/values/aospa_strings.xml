@@ -92,6 +92,45 @@
     <string name="pref_all_apps_bottom_swipe_up_title">Allow bottom swipe up</string>
     <string name="pref_all_apps_bottom_swipe_up_summary">Return to the home screen by swipe up even when scrolled to the very bottom.</string>
 
+    <!-- Home Up gesture animation tuning -->
+    <string name="home_up_title">Gesture animation tuning</string>
+    <string name="home_up_summary">Customize home gesture spring physics, presets, blur level and page looping</string>
+    <string name="home_up_gesture_tuning_title">Home gesture animation tuning</string>
+    <string name="home_up_gesture_tuning_summary">Customize app-to-home spring physics and circular swipe trails</string>
+    <string name="home_up_gesture_mode_title">Animation style</string>
+    <string name="home_up_mode_classic">Classic</string>
+    <string name="home_up_mode_elegance">Elegance</string>
+    <string name="home_up_mode_dynamic">Dynamic</string>
+    <string name="home_up_mode_sweet">Sweet</string>
+    <string name="home_up_mode_simple">Simple tuning</string>
+    <string name="home_up_mode_advanced">Advanced tuning</string>
+    <string name="home_up_simple_progress_title">Simple tuning (Emotionally to Fast)</string>
+    <string name="home_up_simple_progress_summary">Drag lower for softer emotional motion or higher for snappier response</string>
+    <string name="home_up_advanced_category">Advanced tuning</string>
+    <string name="home_up_icon_move_damping_title">Icon movement damping</string>
+    <string name="home_up_icon_move_damping_summary">Higher values reduce spring bounce</string>
+    <string name="home_up_icon_move_stiffness_title">Icon movement stiffness</string>
+    <string name="home_up_icon_move_stiffness_summary">Higher values pull the window to the icon faster</string>
+    <string name="home_up_icon_scale_damping_title">Icon scale damping</string>
+    <string name="home_up_icon_scale_damping_summary">Higher values reduce scale bounce</string>
+    <string name="home_up_icon_scale_stiffness_title">Icon scale stiffness</string>
+    <string name="home_up_icon_scale_stiffness_summary">Higher values shrink the window faster</string>
+    <string name="home_up_home_scale_title">Home screen scale</string>
+    <string name="home_up_home_scale_summary">Starting scale of the home screen when returning home</string>
+    <string name="home_up_home_duration_title">Home screen duration</string>
+    <string name="home_up_home_duration_summary">Duration of the home screen reveal animation</string>
+    <string name="home_up_tracking_position_title">Icon tracking position</string>
+    <string name="home_up_tracking_position_summary">Higher values track closer to the bottom of the icon</string>
+    <string name="home_up_extras_category">Blur &amp; navigation</string>
+    <string name="home_up_blur_level_title">Transition blur level</string>
+    <string name="home_up_blur_thin">Thin</string>
+    <string name="home_up_blur_regular">Regular</string>
+    <string name="home_up_blur_thick">Thick</string>
+    <string name="home_up_loop_pages_title">Loop pages</string>
+    <string name="home_up_loop_pages_summary">Loop continuously between the first and last home screen pages</string>
+    <string name="home_up_reset_title">Reset tuning to defaults</string>
+    <string name="home_up_reset_summary">Restore default Home Up spring physics and blur settings</string>
+
     <!-- Suggestions -->
     <string name="pref_suggestions_title">Show app suggestions</string>
     <string name="pref_hotseat_suggestions_summary">Bottom row of apps on the home screen</string>

@@ -152,6 +152,7 @@ import com.android.launcher3.util.CellAndSpan;
 import com.android.launcher3.util.DynamicResource;
 import com.android.launcher3.util.EdgeEffectCompat;
 import com.android.launcher3.util.Executors;
+import com.android.launcher3.util.HomeUpTuning;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.IntSet;
 import com.android.launcher3.util.IntSparseArrayMap;
@@ -1507,6 +1508,18 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     public boolean hasOverlay() {
         return mOverlayEdgeEffect != null;
+    }
+
+    @Override
+    protected boolean shouldLoopPages(boolean forward) {
+        if (!HomeUpTuning.isLoopPagesEnabled(mLauncher) || getChildCount() <= getPanelCount()) {
+            return false;
+        }
+        if (!mLauncher.isInState(NORMAL)) {
+            return false;
+        }
+        // On page 0 going backward, only loop when the -1 media/Discover page is off
+        return forward || !hasOverlay();
     }
 
     @Override

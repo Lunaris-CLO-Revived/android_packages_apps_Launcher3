@@ -50,6 +50,7 @@ import com.android.launcher3.search.universal.CalendarProvider;
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.smartspace.SmartspaceEvent;
 import com.android.launcher3.notification.NotificationListener;
+import com.android.launcher3.util.HomeUpTuning;
 import com.android.launcher3.util.VibratorWrapper;
 
 /**
@@ -195,6 +196,17 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                             })
                             .setNegativeButton(android.R.string.cancel, null)
                             .show();
+                    return true;
+                });
+            }
+
+            Preference resetHomeUpPref = screen.findPreference("pref_home_up_reset");
+            if (resetHomeUpPref != null) {
+                resetHomeUpPref.setOnPreferenceClickListener(pref -> {
+                    if (getContext() != null) {
+                        HomeUpTuning.resetDefaults(getContext());
+                        setPreferencesFromResource(R.xml.launcher_home_screen_preferences, rootKey);
+                    }
                     return true;
                 });
             }

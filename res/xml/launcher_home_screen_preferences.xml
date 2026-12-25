@@ -199,6 +199,158 @@
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
 
+        <PreferenceScreen
+            android:key="pref_home_up_tuning"
+            android:title="@string/home_up_title"
+            android:summary="@string/home_up_summary"
+            launcher:iconSpaceReserved="false">
+
+            <SwitchPreferenceCompat
+                android:key="pref_home_up_gesture_tuning"
+                android:title="@string/home_up_gesture_tuning_title"
+                android:summary="@string/home_up_gesture_tuning_summary"
+                android:defaultValue="false"
+                android:persistent="true"
+                launcher:iconSpaceReserved="false" />
+
+            <ListPreference
+                android:key="pref_home_up_gesture_mode"
+                android:title="@string/home_up_gesture_mode_title"
+                android:summary="%s"
+                android:entries="@array/home_up_gesture_mode_entries"
+                android:entryValues="@array/home_up_gesture_mode_values"
+                android:defaultValue="classic"
+                android:dependency="pref_home_up_gesture_tuning"
+                android:persistent="true"
+                launcher:iconSpaceReserved="false" />
+
+            <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                android:key="pref_home_up_simple_progress"
+                android:title="@string/home_up_simple_progress_title"
+                android:summary="@string/home_up_simple_progress_summary"
+                android:defaultValue="50"
+                android:max="100"
+                settings:min="0"
+                settings:units="%"
+                android:dependency="pref_home_up_gesture_tuning"
+                android:persistent="true" />
+
+            <PreferenceCategory
+                android:key="pref_home_up_advanced_category"
+                android:title="@string/home_up_advanced_category">
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_icon_move_damping"
+                    android:title="@string/home_up_icon_move_damping_title"
+                    android:summary="@string/home_up_icon_move_damping_summary"
+                    android:defaultValue="80"
+                    android:max="100"
+                    settings:min="45"
+                    settings:units="%"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_icon_move_stiffness"
+                    android:title="@string/home_up_icon_move_stiffness_title"
+                    android:summary="@string/home_up_icon_move_stiffness_summary"
+                    android:defaultValue="300"
+                    android:max="800"
+                    settings:min="50"
+                    settings:interval="10"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_icon_scale_damping"
+                    android:title="@string/home_up_icon_scale_damping_title"
+                    android:summary="@string/home_up_icon_scale_damping_summary"
+                    android:defaultValue="75"
+                    android:max="100"
+                    settings:min="45"
+                    settings:units="%"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_icon_scale_stiffness"
+                    android:title="@string/home_up_icon_scale_stiffness_title"
+                    android:summary="@string/home_up_icon_scale_stiffness_summary"
+                    android:defaultValue="350"
+                    android:max="900"
+                    settings:min="80"
+                    settings:interval="10"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_home_scale"
+                    android:title="@string/home_up_home_scale_title"
+                    android:summary="@string/home_up_home_scale_summary"
+                    android:defaultValue="85"
+                    android:max="98"
+                    settings:min="65"
+                    settings:units="%"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_home_duration"
+                    android:title="@string/home_up_home_duration_title"
+                    android:summary="@string/home_up_home_duration_summary"
+                    android:defaultValue="350"
+                    android:max="1500"
+                    settings:min="150"
+                    settings:interval="25"
+                    settings:units="ms"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_home_up_tracking_position"
+                    android:title="@string/home_up_tracking_position_title"
+                    android:summary="@string/home_up_tracking_position_summary"
+                    android:defaultValue="50"
+                    android:max="100"
+                    settings:min="0"
+                    settings:units="%"
+                    android:dependency="pref_home_up_gesture_tuning"
+                    android:persistent="true" />
+
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                android:title="@string/home_up_extras_category">
+
+                <ListPreference
+                    android:key="pref_home_up_blur_level"
+                    android:title="@string/home_up_blur_level_title"
+                    android:summary="%s"
+                    android:entries="@array/home_up_blur_level_entries"
+                    android:entryValues="@array/home_up_blur_level_values"
+                    android:defaultValue="regular"
+                    android:persistent="true"
+                    launcher:iconSpaceReserved="false" />
+
+                <SwitchPreferenceCompat
+                    android:key="pref_home_up_loop_pages"
+                    android:title="@string/home_up_loop_pages_title"
+                    android:summary="@string/home_up_loop_pages_summary"
+                    android:defaultValue="false"
+                    android:persistent="true"
+                    launcher:iconSpaceReserved="false" />
+
+                <Preference
+                    android:key="pref_home_up_reset"
+                    android:title="@string/home_up_reset_title"
+                    android:summary="@string/home_up_reset_summary"
+                    android:persistent="false"
+                    launcher:iconSpaceReserved="false" />
+
+            </PreferenceCategory>
+
+        </PreferenceScreen>
+
         <SwitchPreferenceCompat
             android:key="pref_app_launch_blur"
             android:title="@string/pref_app_launch_blur_title"
