@@ -1,0 +1,128 @@
+/*
+ * Copyright (C) 2026 Lunaris CLO
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.launcher3.touch;
+
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+
+import com.android.launcher3.AbstractFloatingView;
+import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.LauncherState;
+import com.android.launcher3.util.TouchController;
+
+/**
+ * Detects a two-finger pinch-in gesture on the home screen to enter Home screen
+ * editing mode ({@link LauncherState#EDIT_MODE}), and pinch-out while in edit
+ * mode to return to {@link LauncherState#NORMAL}.
+ */
+public class PinchToEditModeTouchController implements TouchController {
+
+    private static final float PINCH_IN_RATIO = 0.84f;
+    private static final float PINCH_OUT_RATIO = 1.18f;
+    private static final float MIN_SPAN_DELTA_DP = 44f;
+
+    private final Launcher mLauncher;
+    private final float mMinSpanDeltaPx;
+
+    private boolean mTracking;
+    private boolean mTriggered;
+    private float mStartSpan;
+
+    public PinchToEditModeTouchController(Launcher launcher) {
+        mLauncher = launcher;
+        mMinSpanDeltaPx = MIN_SPAN_DELTA_DP * launcher.getResources().getDisplayMetrics().density;
+    }
+
+    @Override
+    public boolean onControllerInterceptTouchEvent(MotionEvent ev) {
+        final int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL
+                || action == MotionEvent.ACTION_UP) {
+            reset();
+            return false;
+        }
+
+        if (!canHandlePinch()) {
+            reset();
+            return false;
+        }
+
+        if (ev.getPointerCount() != 2) {
+            if (ev.getPointerCount() < 2) {
+                reset();
+            }
+            return mTriggered;
+        }
+
+        final float span = computeSpan(ev);
+        if (!mTracking) {
+            mTracking = true;
+            mStartSpan = span;
+            return false;
+        }
+
+        if (mTriggered || mStartSpan <= 0f) {
+            return mTriggered;
+        }
+
+        if (mLauncher.isInState(LauncherState.NORMAL)) {
+            if (span < mStartSpan * PINCH_IN_RATIO && (mStartSpan - span) >= mMinSpanDeltaPx) {
+                mTriggered = true;
+                mLauncher.getWorkspace().performHapticFeedback(
+                        HapticFeedbackConstants.LONG_PRESS,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                mLauncher.getStateManager().goToState(LauncherState.EDIT_MODE);
+                return true;
+            }
+        } else if (mLauncher.isInState(LauncherState.EDIT_MODE)) {
+            if (span > mStartSpan * PINCH_OUT_RATIO && (span - mStartSpan) >= mMinSpanDeltaPx) {
+                mTriggered = true;
+                mLauncher.getWorkspace().performHapticFeedback(
+                        HapticFeedbackConstants.LONG_PRESS,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                mLauncher.getStateManager().goToState(LauncherState.NORMAL);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean onControllerTouchEvent(MotionEvent ev) {
+        final int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            reset();
+        }
+        return mTriggered;
+    }
+
+    private boolean canHandlePinch() {
+        if (!LauncherPrefs.PINCH_TO_EDIT_HOME.get(mLauncher)) {
+            return false;
+        }
+        if (AbstractFloatingView.getTopOpenView(mLauncher) != null) {
+            return false;
+        }
+        if (mLauncher.getDragController().isDragging()) {
+            return false;
+        }
+        return mLauncher.isInState(LauncherState.NORMAL)
+                || mLauncher.isInState(LauncherState.EDIT_MODE);
+    }
+
+    private static float computeSpan(MotionEvent ev) {
+        final float dx = ev.getX(0) - ev.getX(1);
+        final float dy = ev.getY(0) - ev.getY(1);
+        return (float) Math.hypot(dx, dy);
+    }
+
+    private void reset() {
+        mTracking = false;
+        mTriggered = false;
+        mStartSpan = 0f;
+    }
+}

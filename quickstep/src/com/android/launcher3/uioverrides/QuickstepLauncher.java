@@ -858,6 +858,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         ArrayList<TouchController> list = new ArrayList<>();
         list.add(getDragController());
+        list.add(new com.android.launcher3.touch.PinchToEditModeTouchController(this));
         BiConsumer<AnimatorSet, Long> splitAnimator = (animatorSet, duration) ->
                 animatorSet.play(mSplitSelectStateController.getSplitAnimationController()
                         .createPlaceholderDismissAnim(this, LAUNCHER_SPLIT_SELECTION_EXIT_HOME,

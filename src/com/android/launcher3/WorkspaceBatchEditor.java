@@ -6,6 +6,7 @@ package com.android.launcher3;
 
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP;
 
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -29,6 +30,9 @@ import com.android.launcher3.icons.FastBitmapDrawable;
 import com.android.launcher3.model.ModelWriter;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
+import com.android.launcher3.popup.WorkspaceLongPressOptions;
+import com.android.launcher3.settings.SettingsHomescreen;
+import com.android.launcher3.settings.SettingsIcons;
 import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.util.GridOccupancy;
 import com.android.launcher3.util.IntSet;
@@ -62,6 +66,8 @@ public final class WorkspaceBatchEditor {
     private View mMove;
     private View mFolders;
     private View mRemove;
+    private View mCustomizeBar;
+    private View mActionsBar;
     private WorkspaceFolderActions mFolderActions;
     private boolean mActive;
     private boolean mDragging;
@@ -145,6 +151,36 @@ public final class WorkspaceBatchEditor {
         mMove = mToolbar.findViewById(R.id.batch_edit_move);
         mFolders = mToolbar.findViewById(R.id.batch_edit_folders);
         mRemove = mToolbar.findViewById(R.id.batch_edit_remove);
+        mCustomizeBar = mToolbar.findViewById(R.id.batch_edit_customize_bar);
+        mActionsBar = mToolbar.findViewById(R.id.batch_edit_actions_bar);
+        mToolbar.findViewById(R.id.batch_edit_wallpapers).setOnClickListener(v -> {
+            finish(false);
+            WorkspaceLongPressOptions.startWallpaperPicker(mLauncher, v);
+        });
+        mToolbar.findViewById(R.id.batch_edit_widgets).setOnClickListener(v -> {
+            finish(false);
+            WorkspaceLongPressOptions.openWidgetPicker(mLauncher);
+        });
+        mToolbar.findViewById(R.id.batch_edit_icons).setOnClickListener(v -> {
+            finish(false);
+            mLauncher.startActivity(new Intent(mLauncher, SettingsIcons.class));
+        });
+        mToolbar.findViewById(R.id.batch_edit_layout).setOnClickListener(v -> {
+            finish(false);
+            mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class));
+        });
+        mToolbar.findViewById(R.id.batch_edit_transitions).setOnClickListener(v -> {
+            finish(false);
+            mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class)
+                    .putExtra(SettingsHomescreen.EXTRA_FRAGMENT_HIGHLIGHT_KEY,
+                            "pref_workspace_page_transition"));
+        });
+        mToolbar.findViewById(R.id.batch_edit_more).setOnClickListener(v -> {
+            finish(false);
+            mLauncher.startActivity(new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                    .setPackage(mLauncher.getPackageName())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        });
         mRemove.setOnClickListener(v -> removeSelected());
         mStrip = mToolbar.findViewById(R.id.batch_edit_page_preview);
         mStrip.bind(this);
@@ -200,6 +236,8 @@ public final class WorkspaceBatchEditor {
         mMove = null;
         mFolders = null;
         mRemove = null;
+        mCustomizeBar = null;
+        mActionsBar = null;
         mActive = mDragging = false;
         mClosing = false;
         mPendingCleanup = true;
@@ -516,6 +554,11 @@ public final class WorkspaceBatchEditor {
         mMove.setEnabled(count > 0 && !mDragging);
         mFolders.setEnabled(!mDragging);
         mRemove.setEnabled(count > 0 && !mDragging);
+        if (mCustomizeBar != null && mActionsBar != null) {
+            boolean showBatch = count > 0 || mDragging;
+            mCustomizeBar.setVisibility(showBatch ? View.GONE : View.VISIBLE);
+            mActionsBar.setVisibility(showBatch ? View.VISIBLE : View.GONE);
+        }
         mStrip.refresh();
     }
 

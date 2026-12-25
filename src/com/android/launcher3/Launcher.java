@@ -2718,9 +2718,16 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     public TouchController[] createTouchControllers() {
         if (!canOpenAllApps()) {
-            return new TouchController[] {getDragController()};
+            return new TouchController[] {
+                    getDragController(),
+                    new com.android.launcher3.touch.PinchToEditModeTouchController(this)
+            };
         }
-        return new TouchController[] {getDragController(), new AllAppsSwipeController(this)};
+        return new TouchController[] {
+                getDragController(),
+                new com.android.launcher3.touch.PinchToEditModeTouchController(this),
+                new AllAppsSwipeController(this)
+        };
     }
 
     public boolean canOpenAllApps() {

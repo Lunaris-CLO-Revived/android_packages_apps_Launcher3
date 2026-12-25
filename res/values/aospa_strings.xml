@@ -78,6 +78,16 @@
     <string name="pref_sleep_gesture_title">Double tap to sleep</string>
     <string name="pref_sleep_gesture_summary">Double tap empty space on home screen to turn off the screen</string>
 
+    <!-- Pinch to edit home screen -->
+    <string name="pref_pinch_to_edit_home_title">Pinch to edit home screen</string>
+    <string name="pref_pinch_to_edit_home_summary">Pinch in with two fingers on the home screen to enter editing mode</string>
+    <string name="edit_mode_wallpapers">Wallpapers</string>
+    <string name="edit_mode_widgets">Widgets</string>
+    <string name="edit_mode_icons">Icons</string>
+    <string name="edit_mode_layout">Layout</string>
+    <string name="edit_mode_transitions">Transitions</string>
+    <string name="edit_mode_more">More</string>
+
     <!-- Suggestions -->
     <string name="pref_suggestions_title">Show app suggestions</string>
     <string name="pref_hotseat_suggestions_summary">Bottom row of apps on the home screen</string>

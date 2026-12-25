@@ -427,6 +427,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SHOW_STATUS_BAR = backedUpItem("pref_show_statusbar", true)
         @JvmField val SINGLE_PAGE_CENTER = backedUpItem("pref_single_page_center", false)
         @JvmField val SLEEP_GESTURE = backedUpItem("pref_sleep_gesture", true)
+        @JvmField val PINCH_TO_EDIT_HOME = backedUpItem("pref_pinch_to_edit_home", true)
         @JvmField val SLEEP_GESTURE_HAPTIC = backedUpItem("pref_sleep_gesture_haptic", true)
         @JvmField val WORKSPACE_LOCK = backedUpItem("pref_workspace_lock", false)
         @JvmField val SLEEP_GESTURE_ANIMATION = backedUpItem("pref_sleep_gesture_animation", true)
