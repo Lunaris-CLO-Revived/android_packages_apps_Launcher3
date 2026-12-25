@@ -475,12 +475,14 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         protected float minVisChange;
         protected int maxVelocityPxPerS;
         private final float stiffnessScale;
+        protected final HomeUpTuning.Snapshot mHomeUpSnapshot;
         protected boolean homeUpTuning;
 
         private SpringConfig(Context context, RectF start, RectF target) {
             startRect = start;
             targetRect = target;
-            homeUpTuning = HomeUpTuning.isGestureTuningEnabled(context);
+            mHomeUpSnapshot = HomeUpTuning.snapshot(context);
+            homeUpTuning = mHomeUpSnapshot.getGestureTuningEnabled();
             stiffnessScale = homeUpTuning ? 1f : AppAnimationSpeed.getStiffnessScale(context);
 
             ResourceProvider rp = DynamicResource.provider(context);
@@ -500,17 +502,17 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
 
             ensureConstantsLoaded(context);
             if (homeUpTuning) {
-                float trackPos = HomeUpTuning.getIconTrackingPosition(context);
+                float trackPos = mHomeUpSnapshot.getIconTrackingPosition();
                 tracking = trackPos < 0.33f ? TRACKING_TOP
                         : (trackPos > 0.66f ? TRACKING_BOTTOM : TRACKING_CENTER);
-                float moveStiffness = HomeUpTuning.getIconMoveStiffness(context);
-                float moveDamping = HomeUpTuning.getIconMoveDamping(context);
+                float moveStiffness = mHomeUpSnapshot.getIconMoveStiffness();
+                float moveDamping = mHomeUpSnapshot.getIconMoveDamping();
                 stiffnessX = moveStiffness;
                 stiffnessY = moveStiffness;
                 dampingX = moveDamping;
                 dampingY = moveDamping;
-                rectStiffness = HomeUpTuning.getIconScaleStiffness(context);
-                rectDamping = HomeUpTuning.getIconScaleDamping(context);
+                rectStiffness = mHomeUpSnapshot.getIconScaleStiffness();
+                rectDamping = mHomeUpSnapshot.getIconScaleDamping();
             } else {
                 tracking = getDefaultTracking(deviceProfile);
                 stiffnessX = sCachedStiffnessX;

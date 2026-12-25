@@ -95,18 +95,21 @@ class ScalingWorkspaceRevealAnim(
         val BLUR_INTERPOLATOR = Interpolators.clampToProgress(EMPHASIZED, 0f, 0.6f)
     }
 
-    private val homeUpEnabled = HomeUpTuning.isGestureTuningEnabled(launcher)
+    private val homeUp = HomeUpTuning.snapshot(launcher)
+    private val homeUpEnabled = homeUp.gestureTuningEnabled
     private val duration =
-        if (homeUpEnabled) HomeUpTuning.getHomeDurationMs(launcher) else SCALE_DURATION_MS
+        if (homeUpEnabled) homeUp.homeDurationMs else SCALE_DURATION_MS
     private val scaleInterpolator =
-        if (homeUpEnabled) HomeUpTuning.getHomeInterpolator(launcher) else SCALE_INTERPOLATOR
+        if (homeUpEnabled) homeUp.homeInterpolator else SCALE_INTERPOLATOR
     private val wallpaperInterpolator =
-        if (homeUpEnabled) HomeUpTuning.getWallpaperInterpolator(launcher) else SCALE_INTERPOLATOR
+        if (homeUpEnabled) homeUp.wallpaperInterpolator else SCALE_INTERPOLATOR
     private val animation = PendingAnimation(duration)
     private var blurLayer: SurfaceControl? = null
+    private var depthController: LauncherDepthController? = null
     private var surfaceTransactionApplier: SurfaceTransactionApplier =
         SurfaceTransactionApplier(launcher.dragLayer)
-    private val playAppLaunchBlur = playBlur && isAppLaunchBlurEnabled()
+    private val appLaunchBlurEnabled = isAppLaunchBlurEnabled()
+    private val playAppLaunchBlur = playBlur && appLaunchBlurEnabled
 
     init {
         // Interrupt the current animations, if any.
@@ -131,11 +134,7 @@ class ScalingWorkspaceRevealAnim(
             LauncherState.BACKGROUND_APP,
             setupConfig,
         )
-        if (playAppLaunchBlur) {
-            addBlurLayer()
-        }
-
-        val minSize = if (homeUpEnabled) HomeUpTuning.getHomeMinScale(launcher) else MIN_SIZE
+        val minSize = if (homeUpEnabled) homeUp.homeMinScale else MIN_SIZE
         val fromSize =
             if (workspace.scaleX != MAX_SIZE) {
                 workspace.scaleX
@@ -160,7 +159,7 @@ class ScalingWorkspaceRevealAnim(
             scaleInterpolator,
         )
         if (homeUpEnabled) {
-            val transDp = HomeUpTuning.getHomeTranslationDp(launcher)
+            val transDp = homeUp.homeTranslationDp
             if (transDp > 0f) {
                 val transPx = transDp * launcher.resources.displayMetrics.density
                 animation.addFloat(workspace, VIEW_TRANSLATE_Y, transPx, 0f, scaleInterpolator)
@@ -196,21 +195,18 @@ class ScalingWorkspaceRevealAnim(
         val transitionConfig = StateAnimationConfig()
         transitionConfig.duration = duration
 
-        var depthController: LauncherDepthController? = null
         if (playBlur) {
             // Match the Wallpaper depth to the rest of the content.
-            depthController = (launcher as? QuickstepLauncher)?.depthController
+            val dc = (launcher as? QuickstepLauncher)?.depthController
+            depthController = dc
             transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, wallpaperInterpolator)
-            if (blurLayer != null || !playAppLaunchBlur) {
-                depthController?.pauseBlursOnWindows(true)
-            }
             val backgroundDepth = LauncherState.BACKGROUND_APP.getDepth(launcher)
             val normalDepth = LauncherState.NORMAL.getDepth(launcher)
             val currentDepth =
-                depthController?.stateDepth?.value ?: backgroundDepth
-            depthController?.stateDepth?.value =
+                dc?.stateDepth?.value ?: backgroundDepth
+            dc?.stateDepth?.value =
                 if (currentDepth > normalDepth) currentDepth else backgroundDepth
-            depthController?.setStateWithAnimation(
+            dc?.setStateWithAnimation(
                 LauncherState.NORMAL,
                 transitionConfig,
                 animation,
@@ -219,9 +215,7 @@ class ScalingWorkspaceRevealAnim(
             if (playAppLaunchBlur) {
                 // Add a blur animation to the scrim layer.
                 val maxBlurRadius =
-                    (LauncherPrefs.BLUR_DEPTH.get(launcher) *
-                            HomeUpTuning.getBlurMultiplier(launcher))
-                        .toInt()
+                    (LauncherPrefs.BLUR_DEPTH.get(launcher) * homeUp.blurMultiplier).toInt()
                 val blurAnimator = ValueAnimator.ofFloat(1f, 0f)
                 blurAnimator.interpolator = BLUR_INTERPOLATOR
                 var lastBlurRadius = -1
@@ -342,6 +336,12 @@ class ScalingWorkspaceRevealAnim(
         animators.addListener(
             object : AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: Animator) {
+                    if (playAppLaunchBlur) {
+                        addBlurLayer()
+                    }
+                    if (blurLayer != null || !playAppLaunchBlur) {
+                        depthController?.pauseBlursOnWindows(true)
+                    }
                     InteractionBoost.requestForAnimation(launcher.workspace)
                     Animations.setOngoingAnimation(launcher.workspace, animators)
                     Animations.setOngoingAnimation(launcher.hotseat, animators)
@@ -375,7 +375,7 @@ class ScalingWorkspaceRevealAnim(
     }
 
     private fun addBlurLayer() {
-        if (!isAppLaunchBlurEnabled() || !BlurUtils.supportsBlursOnWindows()) {
+        if (!appLaunchBlurEnabled || !BlurUtils.supportsBlursOnWindows()) {
             return
         }
         val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
