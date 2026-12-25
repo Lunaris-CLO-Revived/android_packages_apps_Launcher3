@@ -72,7 +72,7 @@ public class IconPackManager extends BroadcastReceiver {
 
     private IconPackManager(Context context) {
         mContext = context;
-        reloadProviders();
+        reloadProviders(null);
 
         IntentFilter filter = new IntentFilter();
         filter.addDataScheme("package");
@@ -97,11 +97,8 @@ public class IconPackManager extends BroadcastReceiver {
                 // either through the global setting or with an override.
                 Set<ComponentKey> updateKeys = appReloader.withIconPack(pkg);
 
-                // Remove the changed package from the providers to reload the application info.
-                synchronized (this) {
-                    mProviders.remove(pkg);
-                    reloadProviders();
-                }
+                // Reload providers without holding the monitor lock during PackageManager IPC.
+                reloadProviders(pkg);
 
                 // Ensure all icons are up-to-date after this icon pack change.
                 // Calendar and clock information will automatically be reloaded by this call.
@@ -110,39 +107,42 @@ public class IconPackManager extends BroadcastReceiver {
         }
     }
 
-    private void reloadProviders() {
+    private void reloadProviders(@Nullable String removedPkg) {
         PackageManager pm = mContext.getPackageManager();
         Set<ResolveInfo> info = new HashSet<>();
         for (Intent intent : ICON_INTENTS) {
             info.addAll(pm.queryIntentActivities(intent, PackageManager.GET_META_DATA));
         }
 
-        // Remove unavailable packs
-        for (String packageName : mProviders.keySet().toArray(new String[0])) {
-            boolean foundPackageName = false;
-            for (ResolveInfo ri : info) {
-                if (ri.activityInfo.packageName.equals(packageName)) {
-                    foundPackageName = true;
-                    break;
+        final Map<String, IconPack> existing;
+        synchronized (this) {
+            existing = new HashMap<>(mProviders);
+        }
+        if (removedPkg != null) {
+            existing.remove(removedPkg);
+        }
+
+        Map<String, IconPack> updated = new HashMap<>();
+        for (ResolveInfo ri : info) {
+            String packageName = ri.activityInfo.packageName;
+            if (!updated.containsKey(packageName)) {
+                IconPack pack = existing.get(packageName);
+                if (pack == null) {
+                    ApplicationInfo ai = ri.activityInfo.applicationInfo;
+                    CharSequence label = ai.loadLabel(pm);
+                    pack = new IconPack(ai, label);
                 }
-            }
-            if (!foundPackageName) {
-                mProviders.remove(packageName);
+                updated.put(packageName, pack);
             }
         }
 
-        // Add new packs
-        for (ResolveInfo ri : info) {
-            String packageName = ri.activityInfo.packageName;
-            if (!mProviders.containsKey(packageName)) {
-                ApplicationInfo ai = ri.activityInfo.applicationInfo;
-                CharSequence label = ai.loadLabel(pm);
-                mProviders.put(packageName, new IconPack(ai, label));
-            }
+        synchronized (this) {
+            mProviders.clear();
+            mProviders.putAll(updated);
         }
 
         String global = IconDatabase.getGlobal(mContext);
-        if (!global.isEmpty() && !mProviders.containsKey(global)) {
+        if (!global.isEmpty() && !updated.containsKey(global)) {
             // The global icon pack has been removed, so reset it.
             // This constraint ensures that the global icon pack is always available,
             // even if the launcher did not receive the uninstall intent.
