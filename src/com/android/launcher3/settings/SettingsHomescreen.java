@@ -51,6 +51,7 @@ import com.android.launcher3.settings.preferences.CustomSeekBarPreference;
 import com.android.launcher3.smartspace.SmartspaceEvent;
 import com.android.launcher3.notification.NotificationListener;
 import com.android.launcher3.util.HomeUpTuning;
+import com.android.launcher3.util.ScreenOffAnimationSync;
 import com.android.launcher3.util.VibratorWrapper;
 
 /**
@@ -108,6 +109,10 @@ public class SettingsHomescreen extends ComposeSettingsActivity
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+        if (LauncherPrefs.SLEEP_GESTURE_ANIMATION.getSharedPrefKey().equals(key) ||
+                LauncherPrefs.SLEEP_GESTURE_ANIMATION_STYLE.getSharedPrefKey().equals(key)) {
+            ScreenOffAnimationSync.sync(this);
+        }
         if (LauncherPrefs.DOCK_SEARCH.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_SEARCH_WIDGET.getSharedPrefKey().equals(key) ||
                 LauncherPrefs.DOCK_SEARCH_WIDGET_PENDING_CONFIG.getSharedPrefKey().equals(key) ||

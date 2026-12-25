@@ -86,7 +86,7 @@
     <string name="pref_sleep_gesture_haptic_summary">Provide haptic feedback on double-tap to sleep gesture</string>
 
     <string name="pref_sleep_gesture_animation_title">Screen-off animation</string>
-    <string name="pref_sleep_gesture_animation_summary">Animate the home screen around the tapped point before the screen turns off. Overrides the system screen off animation for this gesture</string>
+    <string name="pref_sleep_gesture_animation_summary">Play the selected animation when turning off the screen with the power button or double-tap gesture</string>
     <string name="pref_sleep_gesture_animation_style_title">Screen-off animation style</string>
     <string name="sleep_gesture_animation_style_suction">Suction</string>
     <string name="sleep_gesture_animation_style_burn">Burn</string>
@@ -98,6 +98,9 @@
     <string name="sleep_gesture_animation_style_thermal">Thermal</string>
     <string name="sleep_gesture_animation_style_peel">Peel</string>
     <string name="sleep_gesture_animation_style_ripple">Ripple</string>
+    <string name="sleep_gesture_animation_style_colorfade">ColorFade</string>
+    <string name="sleep_gesture_animation_style_crt">CRT</string>
+    <string name="sleep_gesture_animation_style_scale">Scale</string>
 
     <!-- Open keyboard -->
 

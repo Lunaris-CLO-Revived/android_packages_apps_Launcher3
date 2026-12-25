@@ -170,6 +170,9 @@
         <item>@string/sleep_gesture_animation_style_thermal</item>
         <item>@string/sleep_gesture_animation_style_peel</item>
         <item>@string/sleep_gesture_animation_style_ripple</item>
+        <item>@string/sleep_gesture_animation_style_colorfade</item>
+        <item>@string/sleep_gesture_animation_style_crt</item>
+        <item>@string/sleep_gesture_animation_style_scale</item>
     </string-array>
 
     <string-array name="sleep_gesture_animation_style_values" translatable="false">
@@ -183,6 +186,9 @@
         <item>thermal</item>
         <item>peel</item>
         <item>ripple</item>
+        <item>colorfade</item>
+        <item>crt</item>
+        <item>scale</item>
     </string-array>
 
     <string-array name="recents_styles_entries">

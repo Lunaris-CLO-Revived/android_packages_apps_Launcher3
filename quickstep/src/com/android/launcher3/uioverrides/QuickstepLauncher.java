@@ -232,6 +232,7 @@ import com.android.quickstep.util.AsyncClockEventDelegate;
 import com.android.quickstep.util.LauncherUnfoldAnimationController;
 import com.android.quickstep.util.QuickstepOnboardingPrefs;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
+import com.android.launcher3.util.ScreenOffAnimationSync;
 import com.android.quickstep.util.ScreenOffSuctionAnimator;
 import com.android.quickstep.util.SplitTask;
 import com.android.quickstep.util.SurfaceTransactionApplier;
@@ -1442,13 +1443,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     }
 
     private void syncScreenOffAnimationSettings() {
-        final boolean enabled = LauncherPrefs.SLEEP_GESTURE_ANIMATION.get(this);
-        final int style = ScreenOffSuctionAnimator.styleFromPref(
-                LauncherPrefs.SLEEP_GESTURE_ANIMATION_STYLE.get(this));
-        android.provider.Settings.System.putInt(getContentResolver(),
-                "screen_off_animation_enabled", enabled ? 1 : 0);
-        android.provider.Settings.System.putInt(getContentResolver(),
-                "screen_off_animation_style", style);
+        ScreenOffAnimationSync.sync(this);
     }
 
     @Override

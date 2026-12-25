@@ -704,6 +704,72 @@ internal fun LayoutPreview(kind: String, variant: Int, modifier: Modifier = Modi
                         }
                         drawCircle(Color.Black, w * .13f, tap)
                     }
+                    10 -> {
+                        drawRoundRect(Color.Black.copy(alpha = .58f), cornerRadius = corner)
+                        repeat(3) { band ->
+                            drawRoundRect(
+                                Color.Black.copy(alpha = .14f * (band + 1)),
+                                Offset(0f, h * (.52f + band * .16f)),
+                                Size(w, h * (.48f - band * .16f)),
+                                corner,
+                            )
+                        }
+                        drawCircle(
+                            ink.copy(alpha = .22f),
+                            w * .24f,
+                            Offset(w * .5f, h * .45f),
+                        )
+                    }
+                    11 -> {
+                        drawRoundRect(Color.Black, cornerRadius = corner)
+                        val cy = h * .5f
+                        drawRoundRect(
+                            ink.copy(alpha = .28f),
+                            Offset(w * .08f, cy - 6.dp.toPx()),
+                            Size(w * .84f, 12.dp.toPx()),
+                            CornerRadius(6.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            Color.White.copy(alpha = .92f),
+                            Offset(w * .08f, cy - 1.5.dp.toPx()),
+                            Size(w * .84f, 3.dp.toPx()),
+                            CornerRadius(1.5.dp.toPx()),
+                        )
+                        drawCircle(Color.White, 3.5.dp.toPx(), Offset(w * .5f, cy))
+                    }
+                    12 -> {
+                        drawRoundRect(Color.Black, cornerRadius = corner)
+                        drawRoundRect(
+                            ink.copy(alpha = .25f),
+                            Offset(w * .08f, h * .08f),
+                            Size(w * .84f, h * .84f),
+                            CornerRadius(12.dp.toPx()),
+                            style = Stroke(1.dp.toPx()),
+                        )
+                        val sw = w * .54f
+                        val sh = h * .54f
+                        val sx = (w - sw) * .5f
+                        val sy = (h - sh) * .5f
+                        drawRoundRect(
+                            paper,
+                            Offset(sx, sy),
+                            Size(sw, sh),
+                            CornerRadius(10.dp.toPx()),
+                        )
+                        pill(sx + sw * .14f, sy + sh * .14f, sw * .4f, sh * .06f)
+                        repeat(3) { row ->
+                            repeat(3) { col ->
+                                drawCircle(
+                                    ink.copy(alpha = .6f),
+                                    sw * .055f,
+                                    Offset(
+                                        sx + sw * (.26f + col * .24f),
+                                        sy + sh * (.36f + row * .19f),
+                                    ),
+                                )
+                            }
+                        }
+                    }
                     else -> {
                         drawRoundRect(Color.Black, cornerRadius = corner)
                         repeat(3) { ring ->

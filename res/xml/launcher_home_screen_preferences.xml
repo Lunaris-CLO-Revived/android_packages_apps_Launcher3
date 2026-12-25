@@ -73,7 +73,6 @@
             android:summary="@string/pref_sleep_gesture_animation_summary"
             android:defaultValue="true"
             android:persistent="true"
-            android:dependency="pref_sleep_gesture"
             launcher:iconSpaceReserved="false" />
 
         <ListPreference
