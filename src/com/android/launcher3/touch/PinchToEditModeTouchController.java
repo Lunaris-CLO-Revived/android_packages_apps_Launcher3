@@ -4,11 +4,14 @@
  */
 package com.android.launcher3.touch;
 
+import android.content.Context;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.View;
 
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.util.TouchController;
@@ -25,7 +28,13 @@ public class PinchToEditModeTouchController implements TouchController {
     private static final float MIN_SPAN_DELTA_DP = 44f;
 
     private final Launcher mLauncher;
+    private final Context mAppContext;
     private final float mMinSpanDeltaPx;
+    private final String mPrefKey;
+    private volatile boolean mPinchEnabled;
+    private boolean mPrefListenerRegistered;
+
+    private final LauncherPrefChangeListener mPrefListener;
 
     private boolean mTracking;
     private boolean mTriggered;
@@ -33,7 +42,50 @@ public class PinchToEditModeTouchController implements TouchController {
 
     public PinchToEditModeTouchController(Launcher launcher) {
         mLauncher = launcher;
+        mAppContext = launcher.getApplicationContext();
         mMinSpanDeltaPx = MIN_SPAN_DELTA_DP * launcher.getResources().getDisplayMetrics().density;
+        mPrefKey = LauncherPrefs.PINCH_TO_EDIT_HOME.getSharedPrefKey();
+        mPinchEnabled = LauncherPrefs.PINCH_TO_EDIT_HOME.get(mAppContext);
+        mPrefListener = key -> {
+            if (mPrefKey.equals(key)) {
+                mPinchEnabled = LauncherPrefs.PINCH_TO_EDIT_HOME.get(mAppContext);
+            }
+        };
+
+        final View dragLayer = launcher.getDragLayer();
+        if (dragLayer != null) {
+            dragLayer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(View v) {
+                    registerPrefListener();
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(View v) {
+                    unregisterPrefListener();
+                }
+            });
+            if (dragLayer.isAttachedToWindow()) {
+                registerPrefListener();
+            }
+        }
+    }
+
+    private void registerPrefListener() {
+        if (!mPrefListenerRegistered) {
+            LauncherPrefs.get(mAppContext).addListener(
+                    mPrefListener, LauncherPrefs.PINCH_TO_EDIT_HOME);
+            mPinchEnabled = LauncherPrefs.PINCH_TO_EDIT_HOME.get(mAppContext);
+            mPrefListenerRegistered = true;
+        }
+    }
+
+    private void unregisterPrefListener() {
+        if (mPrefListenerRegistered) {
+            LauncherPrefs.get(mAppContext).removeListener(
+                    mPrefListener, LauncherPrefs.PINCH_TO_EDIT_HOME);
+            mPrefListenerRegistered = false;
+        }
     }
 
     @Override
@@ -45,16 +97,16 @@ public class PinchToEditModeTouchController implements TouchController {
             return false;
         }
 
-        if (!canHandlePinch()) {
-            reset();
-            return false;
-        }
-
         if (ev.getPointerCount() != 2) {
             if (ev.getPointerCount() < 2) {
                 reset();
             }
             return mTriggered;
+        }
+
+        if (!canHandlePinch()) {
+            reset();
+            return false;
         }
 
         final float span = computeSpan(ev);
@@ -101,13 +153,16 @@ public class PinchToEditModeTouchController implements TouchController {
     }
 
     private boolean canHandlePinch() {
-        if (!LauncherPrefs.PINCH_TO_EDIT_HOME.get(mLauncher)) {
+        if (!mPinchEnabled) {
             return false;
         }
         if (AbstractFloatingView.getTopOpenView(mLauncher) != null) {
             return false;
         }
         if (mLauncher.getDragController().isDragging()) {
+            return false;
+        }
+        if (mLauncher.getWorkspace() != null && mLauncher.getWorkspace().isPageInTransition()) {
             return false;
         }
         return mLauncher.isInState(LauncherState.NORMAL)
