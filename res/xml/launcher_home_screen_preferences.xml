@@ -385,6 +385,94 @@
 
         </PreferenceScreen>
 
+        <PreferenceScreen
+            android:key="pref_popup_folder"
+            android:title="@string/popup_folder_title"
+            android:summary="@string/popup_folder_summary"
+            launcher:iconSpaceReserved="false">
+
+            <com.android.launcher3.folder.PopupFolderPreviewPreference
+                android:key="pref_popup_folder_preview"
+                android:persistent="false" />
+
+            <SwitchPreferenceCompat
+                android:key="pref_popup_folder_enabled"
+                android:title="@string/popup_folder_enabled_title"
+                android:summary="@string/popup_folder_enabled_summary"
+                android:defaultValue="false"
+                android:persistent="true"
+                launcher:iconSpaceReserved="false" />
+
+            <ListPreference
+                android:key="pref_popup_folder_style"
+                android:title="@string/popup_folder_style_title"
+                android:summary="%s"
+                android:entries="@array/popup_folder_style_entries"
+                android:entryValues="@array/popup_folder_style_values"
+                android:defaultValue="arc"
+                android:dependency="pref_popup_folder_enabled"
+                android:persistent="true"
+                launcher:iconSpaceReserved="false" />
+
+            <ListPreference
+                android:key="pref_popup_folder_size"
+                android:title="@string/popup_folder_size_title"
+                android:summary="%s"
+                android:entries="@array/popup_folder_size_entries"
+                android:entryValues="@array/popup_folder_size_values"
+                android:defaultValue="large"
+                android:dependency="pref_popup_folder_enabled"
+                android:persistent="true"
+                launcher:iconSpaceReserved="false" />
+
+            <PreferenceCategory
+                android:key="pref_popup_folder_detail_category"
+                android:title="@string/popup_folder_detail_category">
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_popup_folder_flick_distance"
+                    android:title="@string/popup_folder_flick_distance_title"
+                    android:summary="@string/popup_folder_flick_distance_summary"
+                    android:defaultValue="90"
+                    android:max="200"
+                    settings:min="15"
+                    settings:interval="5"
+                    android:dependency="pref_popup_folder_enabled"
+                    android:persistent="true" />
+
+                <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+                    android:key="pref_popup_folder_flick_speed"
+                    android:title="@string/popup_folder_flick_speed_title"
+                    android:summary="@string/popup_folder_flick_speed_summary"
+                    android:defaultValue="90"
+                    android:max="200"
+                    settings:min="15"
+                    settings:interval="5"
+                    android:dependency="pref_popup_folder_enabled"
+                    android:persistent="true" />
+
+                <SwitchPreferenceCompat
+                    android:key="pref_popup_folder_blur"
+                    android:title="@string/popup_folder_blur_title"
+                    android:summary="@string/popup_folder_blur_summary"
+                    android:defaultValue="true"
+                    android:dependency="pref_popup_folder_enabled"
+                    android:persistent="true"
+                    launcher:iconSpaceReserved="false" />
+
+                <SwitchPreferenceCompat
+                    android:key="pref_popup_folder_haptics"
+                    android:title="@string/popup_folder_haptics_title"
+                    android:summary="@string/popup_folder_haptics_summary"
+                    android:defaultValue="true"
+                    android:dependency="pref_popup_folder_enabled"
+                    android:persistent="true"
+                    launcher:iconSpaceReserved="false" />
+
+            </PreferenceCategory>
+
+        </PreferenceScreen>
+
         <SwitchPreferenceCompat
             android:key="pref_app_launch_blur"
             android:title="@string/pref_app_launch_blur_title"

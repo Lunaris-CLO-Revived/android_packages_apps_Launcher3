@@ -824,6 +824,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (mFolderIcon != null) {
             mFolderIcon.cancelJellyAndResetIfRunning();
         }
+        PopupFolderOverlayView.closeIfOpen(mActivityContext, false);
         Folder openFolder = getOpen(mActivityContext);
         closeOpenFolder(openFolder);
 

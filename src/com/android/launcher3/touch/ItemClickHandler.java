@@ -139,6 +139,10 @@ public class ItemClickHandler {
      * @param v The view that was clicked. Must be an instance of {@link FolderIcon}.
      */
     private static void onClickFolderIcon(View v) {
+        if (v instanceof FolderIcon folderIcon
+                && com.android.launcher3.folder.PopupFolderOverlayView.tryOpen(folderIcon)) {
+            return;
+        }
         Folder folder = ((FolderIcon) v).getFolder();
         if (!folder.isOpen() && !folder.isDestroyed()) {
             // Open the requested folder

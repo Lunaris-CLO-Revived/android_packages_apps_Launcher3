@@ -96,7 +96,7 @@
     <string name="home_up_title">Gesture animation tuning</string>
     <string name="home_up_summary">Customize home gesture spring physics, presets, blur level and page looping</string>
     <string name="home_up_gesture_tuning_title">Home gesture animation tuning</string>
-    <string name="home_up_gesture_tuning_summary">Customize app-to-home spring physics and circular swipe trails</string>
+    <string name="home_up_gesture_tuning_summary">Customize app-to-home spring physics and curved fling velocity</string>
     <string name="home_up_gesture_mode_title">Animation style</string>
     <string name="home_up_mode_classic">Classic</string>
     <string name="home_up_mode_elegance">Elegance</string>
@@ -130,6 +130,30 @@
     <string name="home_up_loop_pages_summary">Loop continuously between the first and last home screen pages</string>
     <string name="home_up_reset_title">Reset tuning to defaults</string>
     <string name="home_up_reset_summary">Restore default Home Up spring physics and blur settings</string>
+
+    <!-- Popup folder (Home Up style) -->
+    <string name="popup_folder_title">Popup folder</string>
+    <string name="popup_folder_summary">Open folders as a curved Arc, Circular ring or Rail with flick physics and haptics</string>
+    <string name="popup_folder_enabled_title">Use popup folder</string>
+    <string name="popup_folder_enabled_summary">Replace the grid popup with the selected layout style</string>
+    <string name="popup_folder_style_title">Type</string>
+    <string name="popup_folder_style_grid">Grid</string>
+    <string name="popup_folder_style_circular">Circular</string>
+    <string name="popup_folder_style_arc">Arc</string>
+    <string name="popup_folder_style_rail">Rail</string>
+    <string name="popup_folder_size_title">Size</string>
+    <string name="popup_folder_size_small">Small</string>
+    <string name="popup_folder_size_medium">Medium</string>
+    <string name="popup_folder_size_large">Large</string>
+    <string name="popup_folder_detail_category">Detail settings</string>
+    <string name="popup_folder_flick_distance_title">Flick distance</string>
+    <string name="popup_folder_flick_distance_summary">Adjust how far the icons keep moving after a flick</string>
+    <string name="popup_folder_flick_speed_title">Flick speed</string>
+    <string name="popup_folder_flick_speed_summary">Adjust how fast the icons move after a flick</string>
+    <string name="popup_folder_blur_title">Background blur</string>
+    <string name="popup_folder_blur_summary">Blur the home screen behind the popup folder band</string>
+    <string name="popup_folder_haptics_title">Haptics</string>
+    <string name="popup_folder_haptics_summary">Play subtle ticks when scrolling past icons and tapping controls</string>
 
     <!-- Suggestions -->
     <string name="pref_suggestions_title">Show app suggestions</string>

@@ -44,6 +44,8 @@ import com.android.launcher3.LauncherFiles;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.SessionCommitReceiver;
 import com.android.launcher3.allapps.AppDrawerStyle;
+import com.android.launcher3.folder.PopupFolderConfig;
+import com.android.launcher3.folder.PopupFolderPreviewPreference;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.search.universal.CalendarProvider;
@@ -180,6 +182,13 @@ public class SettingsHomescreen extends ComposeSettingsActivity
             // Migrate renamed preferences before XML defaults are persisted.
             LauncherPrefs.getPrefs(requireContext());
             getPreferenceManager().setSharedPreferencesName(LauncherFiles.SHARED_PREFERENCES_KEY);
+            bindPreferences(rootKey);
+
+            getPreferenceManager().getSharedPreferences()
+                    .registerOnSharedPreferenceChangeListener(this);
+        }
+
+        private void bindPreferences(String rootKey) {
             setPreferencesFromResource(R.xml.launcher_home_screen_preferences, rootKey);
             addSmartspacePreferences();
 
@@ -210,7 +219,7 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                 resetHomeUpPref.setOnPreferenceClickListener(pref -> {
                     if (getContext() != null) {
                         HomeUpTuning.resetDefaults(getContext());
-                        setPreferencesFromResource(R.xml.launcher_home_screen_preferences, rootKey);
+                        bindPreferences(rootKey);
                     }
                     return true;
                 });
@@ -236,9 +245,8 @@ public class SettingsHomescreen extends ComposeSettingsActivity
             updateQsbStylePrefs();
             updateQuickspaceClockColorPrefs();
             updateUnlockAnimationPrefs();
-
-            getPreferenceManager().getSharedPreferences()
-                    .registerOnSharedPreferenceChangeListener(this);
+            updateHomeUpPrefs();
+            updatePopupFolderPrefs(false);
         }
 
         private void setupDockIconCountPrefs() {
@@ -314,7 +322,61 @@ public class SettingsHomescreen extends ComposeSettingsActivity
                                     .equals(key)) {
                         updateUnlockAnimationPrefs();
                     }
+                    if (key != null && (key.startsWith("pref_home_up_")
+                            || LauncherPrefs.BLUR_DEPTH.getSharedPrefKey().equals(key))) {
+                        updateHomeUpPrefs();
+                    }
+                    if (key != null && key.startsWith("pref_popup_folder_")) {
+                        updatePopupFolderPrefs(true);
+                    }
                 };
+
+        private void updateHomeUpPrefs() {
+            Context context = getContext();
+            if (context == null) {
+                return;
+            }
+            LauncherPrefs prefs = LauncherPrefs.get(context);
+            boolean enabled = prefs.get(LauncherPrefs.HOME_UP_GESTURE_TUNING);
+            String mode = prefs.get(LauncherPrefs.HOME_UP_GESTURE_MODE);
+            Preference simplePref = findPreference(
+                    LauncherPrefs.HOME_UP_SIMPLE_PROGRESS.getSharedPrefKey());
+            if (simplePref != null) {
+                simplePref.setVisible(HomeUpTuning.MODE_SIMPLE.equals(mode));
+                simplePref.setEnabled(enabled && HomeUpTuning.MODE_SIMPLE.equals(mode));
+            }
+            Preference advancedCategory = findPreference("pref_home_up_advanced_category");
+            if (advancedCategory != null) {
+                advancedCategory.setVisible(HomeUpTuning.MODE_ADVANCED.equals(mode));
+            }
+            Preference blurPref = findPreference(
+                    LauncherPrefs.HOME_UP_BLUR_LEVEL.getSharedPrefKey());
+            if (blurPref != null) {
+                blurPref.setEnabled(LauncherPrefs.BLUR_DEPTH.get(context) > 0);
+            }
+        }
+
+        private void updatePopupFolderPrefs(boolean animatePreview) {
+            Context context = getContext();
+            if (context == null) {
+                return;
+            }
+            boolean isGrid = PopupFolderConfig.getStyle(context) == PopupFolderConfig.Style.GRID;
+            Preference flickDist = findPreference(
+                    LauncherPrefs.POPUP_FOLDER_FLICK_DISTANCE.getSharedPrefKey());
+            if (flickDist != null) {
+                flickDist.setVisible(!isGrid);
+            }
+            Preference flickSpeed = findPreference(
+                    LauncherPrefs.POPUP_FOLDER_FLICK_SPEED.getSharedPrefKey());
+            if (flickSpeed != null) {
+                flickSpeed.setVisible(!isGrid);
+            }
+            PopupFolderPreviewPreference preview = findPreference("pref_popup_folder_preview");
+            if (preview != null) {
+                preview.refresh(animatePreview);
+            }
+        }
 
         private void updateQsbStylePrefs() {
             boolean isGoogleStyle = LauncherPrefs.get(getContext())

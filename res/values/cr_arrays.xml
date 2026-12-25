@@ -169,6 +169,32 @@
         <item>thick</item>
     </string-array>
 
+    <string-array name="popup_folder_style_entries">
+        <item>@string/popup_folder_style_grid</item>
+        <item>@string/popup_folder_style_circular</item>
+        <item>@string/popup_folder_style_arc</item>
+        <item>@string/popup_folder_style_rail</item>
+    </string-array>
+
+    <string-array name="popup_folder_style_values" translatable="false">
+        <item>default</item>
+        <item>circular</item>
+        <item>arc</item>
+        <item>rail</item>
+    </string-array>
+
+    <string-array name="popup_folder_size_entries">
+        <item>@string/popup_folder_size_small</item>
+        <item>@string/popup_folder_size_medium</item>
+        <item>@string/popup_folder_size_large</item>
+    </string-array>
+
+    <string-array name="popup_folder_size_values" translatable="false">
+        <item>small</item>
+        <item>medium</item>
+        <item>large</item>
+    </string-array>
+
     <string-array name="sleep_gesture_animation_style_entries">
         <item>@string/sleep_gesture_animation_style_suction</item>
         <item>@string/sleep_gesture_animation_style_burn</item>

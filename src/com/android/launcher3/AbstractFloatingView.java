@@ -83,6 +83,7 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
             TYPE_ICON_RESIZE_FRAME,
             TYPE_CADDY_LIBRARY,
             TYPE_SPOTLIGHT,
+            TYPE_POPUP_FOLDER,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface FloatingViewType {}
@@ -118,6 +119,7 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
     public static final int TYPE_ICON_RESIZE_FRAME = 1 << 27;
     public static final int TYPE_CADDY_LIBRARY = 1 << 28;
     public static final int TYPE_SPOTLIGHT = 1 << 29;
+    public static final int TYPE_POPUP_FOLDER = 1 << 30;
 
     public static final int TYPE_ALL = TYPE_FOLDER | TYPE_ACTION_POPUP
             | TYPE_WIDGETS_BOTTOM_SHEET | TYPE_WIDGET_RESIZE_FRAME
@@ -129,7 +131,7 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
             | TYPE_TASKBAR_PINNING_POPUP | TYPE_PIN_IME_POPUP | TYPE_ONE_GRID_MIGRATION_EDU
             | TYPE_NUDGE | TYPE_TASKBAR_OVERFLOW | TYPE_DIALOG_LISTENER
             | TYPE_ICON_PICKER_BOTTOM_SHEET | TYPE_ICON_RESIZE_FRAME | TYPE_CADDY_LIBRARY
-            | TYPE_SPOTLIGHT;
+            | TYPE_SPOTLIGHT | TYPE_POPUP_FOLDER;
 
     // Type of popups which should be kept open during launcher rebind
     public static final int TYPE_REBIND_SAFE = TYPE_WIDGETS_BOTTOM_SHEET
@@ -148,7 +150,7 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
     public static final int TYPE_STATUS_BAR_SWIPE_DOWN_DISALLOW = TYPE_WIDGETS_BOTTOM_SHEET |
             TYPE_WIDGET_RESIZE_FRAME | TYPE_ON_BOARD_POPUP | TYPE_DISCOVERY_BOUNCE
             | TYPE_TASK_MENU | TYPE_DRAG_DROP_POPUP | TYPE_ICON_PICKER_BOTTOM_SHEET
-            | TYPE_ICON_RESIZE_FRAME | TYPE_CADDY_LIBRARY | TYPE_SPOTLIGHT;
+            | TYPE_ICON_RESIZE_FRAME | TYPE_CADDY_LIBRARY | TYPE_SPOTLIGHT | TYPE_POPUP_FOLDER;
 
     // Floating views that are exclusive to the taskbar overlay window.
     public static final int TYPE_TASKBAR_OVERLAYS =
