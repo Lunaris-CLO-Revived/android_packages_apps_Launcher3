@@ -23,9 +23,9 @@ import com.android.launcher3.util.TouchController;
  */
 public class PinchToEditModeTouchController implements TouchController {
 
-    private static final float PINCH_IN_RATIO = 0.84f;
-    private static final float PINCH_OUT_RATIO = 1.18f;
-    private static final float MIN_SPAN_DELTA_DP = 44f;
+    private static final float PINCH_IN_RATIO = 0.88f;
+    private static final float PINCH_OUT_RATIO = 1.15f;
+    private static final float MIN_SPAN_DELTA_DP = 32f;
 
     private final Launcher mLauncher;
     private final Context mAppContext;
@@ -113,11 +113,13 @@ public class PinchToEditModeTouchController implements TouchController {
         if (!mTracking) {
             mTracking = true;
             mStartSpan = span;
-            return false;
+            // Claim two-finger gestures immediately so vertical swipe controllers
+            // (app drawer / notification shade) cannot steal the pinch.
+            return true;
         }
 
         if (mTriggered || mStartSpan <= 0f) {
-            return mTriggered;
+            return true;
         }
 
         if (mLauncher.isInState(LauncherState.NORMAL)) {
@@ -140,16 +142,40 @@ public class PinchToEditModeTouchController implements TouchController {
             }
         }
 
-        return false;
+        return true;
     }
 
     @Override
     public boolean onControllerTouchEvent(MotionEvent ev) {
         final int action = ev.getActionMasked();
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            final boolean wasTracking = mTracking;
             reset();
+            return wasTracking;
         }
-        return mTriggered;
+        if (ev.getPointerCount() == 2 && canHandlePinch() && mTracking && !mTriggered) {
+            final float span = computeSpan(ev);
+            if (mStartSpan > 0f) {
+                if (mLauncher.isInState(LauncherState.NORMAL)
+                        && span < mStartSpan * PINCH_IN_RATIO
+                        && (mStartSpan - span) >= mMinSpanDeltaPx) {
+                    mTriggered = true;
+                    mLauncher.getWorkspace().performHapticFeedback(
+                            HapticFeedbackConstants.LONG_PRESS,
+                            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    mLauncher.getStateManager().goToState(LauncherState.EDIT_MODE);
+                } else if (mLauncher.isInState(LauncherState.EDIT_MODE)
+                        && span > mStartSpan * PINCH_OUT_RATIO
+                        && (span - mStartSpan) >= mMinSpanDeltaPx) {
+                    mTriggered = true;
+                    mLauncher.getWorkspace().performHapticFeedback(
+                            HapticFeedbackConstants.LONG_PRESS,
+                            HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    mLauncher.getStateManager().goToState(LauncherState.NORMAL);
+                }
+            }
+        }
+        return mTracking || mTriggered;
     }
 
     private boolean canHandlePinch() {

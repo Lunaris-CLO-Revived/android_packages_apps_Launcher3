@@ -33,7 +33,7 @@ public final class WorkspaceSelectionBadge extends Drawable {
 
     public WorkspaceSelectionBadge(BubbleTextView view) {
         mView = view;
-        mRadius = 10 * view.getResources().getDisplayMetrics().density;
+        mRadius = 9.5f * view.getResources().getDisplayMetrics().density;
         mColor = Themes.getAttrColor(view.getContext(), android.R.attr.colorAccent);
         mOriginalStateDescription = view.getStateDescription();
         setBounds(0, 0, view.getWidth(), view.getHeight());
@@ -57,23 +57,39 @@ public final class WorkspaceSelectionBadge extends Drawable {
     @Override
     public void draw(Canvas canvas) {
         mView.getIconBounds(mIconBounds);
-        float cx = Math.max(mRadius + 1, mIconBounds.left);
-        float cy = Math.max(mRadius + 1, mIconBounds.top);
+        float inset = mRadius * 0.15f;
+        float cx = Math.max(mRadius + 1, mIconBounds.left + inset);
+        float cy = Math.max(mRadius + 1, mIconBounds.top + inset);
+
+        // Soft outer shadow ring for legibility on bright wallpapers
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(mSelected ? mColor : 0xCC424242);
-        canvas.drawCircle(cx, cy, mRadius, mPaint);
-        mPaint.setColor(mSelected && Color.luminance(mColor) > 0.5f ? Color.BLACK : Color.WHITE);
-        mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(mRadius * 0.18f);
-        canvas.drawCircle(cx, cy, mRadius - mPaint.getStrokeWidth() / 2, mPaint);
+        mPaint.setColor(0x33000000);
+        canvas.drawCircle(cx, cy + mRadius * 0.08f, mRadius, mPaint);
+
         if (mSelected) {
+            mPaint.setStyle(Paint.Style.FILL);
+            mPaint.setColor(mColor);
+            canvas.drawCircle(cx, cy, mRadius, mPaint);
+
+            mPaint.setColor(Color.luminance(mColor) > 0.5f ? Color.BLACK : Color.WHITE);
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(mRadius * 0.22f);
             mPaint.setStrokeCap(Paint.Cap.ROUND);
             mPaint.setStrokeJoin(Paint.Join.ROUND);
             mCheck.reset();
-            mCheck.moveTo(cx - mRadius * 0.45f, cy);
-            mCheck.lineTo(cx - mRadius * 0.1f, cy + mRadius * 0.35f);
-            mCheck.lineTo(cx + mRadius * 0.45f, cy - mRadius * 0.35f);
+            mCheck.moveTo(cx - mRadius * 0.42f, cy + mRadius * 0.02f);
+            mCheck.lineTo(cx - mRadius * 0.10f, cy + mRadius * 0.34f);
+            mCheck.lineTo(cx + mRadius * 0.44f, cy - mRadius * 0.30f);
             canvas.drawPath(mCheck, mPaint);
+        } else {
+            mPaint.setStyle(Paint.Style.FILL);
+            mPaint.setColor(0x52000000);
+            canvas.drawCircle(cx, cy, mRadius, mPaint);
+
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(mRadius * 0.16f);
+            mPaint.setColor(0xE6FFFFFF);
+            canvas.drawCircle(cx, cy, mRadius - mPaint.getStrokeWidth() * 0.5f, mPaint);
         }
     }
 

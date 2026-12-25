@@ -6,6 +6,7 @@ package com.android.launcher3;
 
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -22,6 +23,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.deviceprofile.parser.GridOption;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.graphics.DragPreviewProvider;
 import com.android.launcher3.graphics.WorkspaceSelectionBadge;
@@ -138,9 +140,21 @@ public final class WorkspaceBatchEditor {
         ensureToolbar();
         mPanel = mToolbar.findViewById(R.id.batch_edit_panel);
         GradientDrawable background = new GradientDrawable();
-        background.setColor(Themes.getAttrColor(mLauncher, R.attr.popupColorPrimary));
-        background.setCornerRadius(dp(24));
+        int baseColor = Themes.getAttrColor(mLauncher, R.attr.popupColorPrimary);
+        background.setColor(Color.argb(232, Color.red(baseColor),
+                Color.green(baseColor), Color.blue(baseColor)));
+        background.setCornerRadius(dp(28));
+        background.setStroke(dp(1), 0x22FFFFFF);
         mPanel.setBackground(background);
+        View doneBtn = mToolbar.findViewById(R.id.batch_edit_done);
+        GradientDrawable doneBg = new GradientDrawable();
+        doneBg.setColor(Themes.getAttrColor(mLauncher, android.R.attr.colorAccent));
+        doneBg.setCornerRadius(dp(16));
+        doneBtn.setBackground(doneBg);
+        if (doneBtn instanceof TextView doneText) {
+            int accent = Themes.getAttrColor(mLauncher, android.R.attr.colorAccent);
+            doneText.setTextColor(Color.luminance(accent) > 0.5f ? Color.BLACK : Color.WHITE);
+        }
         BaseDragLayer.LayoutParams lp = new BaseDragLayer.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.BOTTOM;
@@ -165,10 +179,7 @@ public final class WorkspaceBatchEditor {
             finish(false);
             mLauncher.startActivity(new Intent(mLauncher, SettingsIcons.class));
         });
-        mToolbar.findViewById(R.id.batch_edit_layout).setOnClickListener(v -> {
-            finish(false);
-            mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class));
-        });
+        mToolbar.findViewById(R.id.batch_edit_layout).setOnClickListener(v -> showLayoutPicker());
         mToolbar.findViewById(R.id.batch_edit_transitions).setOnClickListener(v -> {
             finish(false);
             mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class)
@@ -560,6 +571,34 @@ public final class WorkspaceBatchEditor {
             mActionsBar.setVisibility(showBatch ? View.VISIBLE : View.GONE);
         }
         mStrip.refresh();
+    }
+
+    private void showLayoutPicker() {
+        InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(mLauncher);
+        List<GridOption> options = idp.parseAllGridOptions(mLauncher);
+        if (options.isEmpty()) {
+            finish(false);
+            mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class));
+            return;
+        }
+        CharSequence[] labels = new CharSequence[options.size()];
+        int checked = -1;
+        for (int i = 0; i < options.size(); i++) {
+            GridOption option = options.get(i);
+            labels[i] = option.numColumns + " × " + option.numRows;
+            if (option.numColumns == idp.numColumns && option.numRows == idp.numRows) {
+                checked = i;
+            }
+        }
+        new AlertDialog.Builder(mLauncher)
+                .setTitle(R.string.edit_mode_layout)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    GridOption chosen = options.get(which);
+                    dialog.dismiss();
+                    idp.setCurrentGrid(chosen.name);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void showNoSpace() {

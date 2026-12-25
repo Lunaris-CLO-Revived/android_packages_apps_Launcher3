@@ -11,23 +11,27 @@
     <com.android.launcher3.PagePreviewStrip
         android:id="@+id/batch_edit_page_preview"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_marginBottom="12dp" />
+        android:layout_height="56dp"
+        android:layout_marginBottom="10dp" />
 
     <LinearLayout
         android:id="@+id/batch_edit_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp"
-        android:elevation="8dp"
+        android:paddingHorizontal="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:elevation="10dp"
         android:clickable="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical">
+            android:gravity="center_vertical"
+            android:paddingHorizontal="4dp"
+            android:paddingBottom="6dp">
+
             <TextView
                 android:id="@+id/batch_edit_count"
                 android:layout_width="0dp"
@@ -38,82 +42,143 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textColor="?attr/popupTextColor"
-                android:textSize="18sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
-            <Button
-                android:id="@+id/batch_edit_done"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:text="@string/batch_edit_done" />
-        </LinearLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/batch_edit_hint"
-            android:textColor="?attr/popupTextColor"
-            android:textSize="12sp" />
+            <TextView
+                android:id="@+id/batch_edit_done"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:text="@string/batch_edit_done"
+                android:textColor="?attr/popupTextColor"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <HorizontalScrollView
             android:id="@+id/batch_edit_customize_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:scrollbars="none"
-            android:overScrollMode="never"
-            android:layout_marginTop="4dp">
+            android:overScrollMode="never">
+
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
-                <Button
+
+                <TextView
                     android:id="@+id/batch_edit_wallpapers"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:layout_width="68dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingVertical="6dp"
+                    android:drawableTop="@drawable/ic_palette"
+                    android:drawablePadding="5dp"
+                    android:drawableTint="?attr/popupTextColor"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textSize="11sp"
+                    android:textColor="?attr/popupTextColor"
                     android:text="@string/edit_mode_wallpapers" />
-                <Button
+
+                <TextView
                     android:id="@+id/batch_edit_widgets"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:layout_width="68dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingVertical="6dp"
+                    android:drawableTop="@drawable/ic_widget"
+                    android:drawablePadding="5dp"
+                    android:drawableTint="?attr/popupTextColor"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textSize="11sp"
+                    android:textColor="?attr/popupTextColor"
                     android:text="@string/edit_mode_widgets" />
-                <Button
+
+                <TextView
                     android:id="@+id/batch_edit_icons"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:layout_width="68dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingVertical="6dp"
+                    android:drawableTop="@drawable/ic_settings_icons"
+                    android:drawablePadding="5dp"
+                    android:drawableTint="?attr/popupTextColor"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textSize="11sp"
+                    android:textColor="?attr/popupTextColor"
                     android:text="@string/edit_mode_icons" />
-                <Button
+
+                <TextView
                     android:id="@+id/batch_edit_layout"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:layout_width="68dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingVertical="6dp"
+                    android:drawableTop="@drawable/ic_folder_style_2x2"
+                    android:drawablePadding="5dp"
+                    android:drawableTint="?attr/popupTextColor"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textSize="11sp"
+                    android:textColor="?attr/popupTextColor"
                     android:text="@string/edit_mode_layout" />
-                <Button
+
+                <TextView
                     android:id="@+id/batch_edit_transitions"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:layout_width="68dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingVertical="6dp"
+                    android:drawableTop="@drawable/ic_apps"
+                    android:drawablePadding="5dp"
+                    android:drawableTint="?attr/popupTextColor"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textSize="11sp"
+                    android:textColor="?attr/popupTextColor"
                     android:text="@string/edit_mode_transitions" />
-                <Button
+
+                <TextView
                     android:id="@+id/batch_edit_more"
-                    style="?android:attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:layout_width="68dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingVertical="6dp"
+                    android:drawableTop="@drawable/ic_more_horiz_24"
+                    android:drawablePadding="5dp"
+                    android:drawableTint="?attr/popupTextColor"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textSize="11sp"
+                    android:textColor="?attr/popupTextColor"
                     android:text="@string/edit_mode_more" />
             </LinearLayout>
         </HorizontalScrollView>
@@ -122,47 +187,84 @@
             android:id="@+id/batch_edit_actions_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="horizontal"
             android:gravity="center_vertical"
             android:visibility="gone">
-            <Button
+
+            <TextView
                 android:id="@+id/batch_edit_move"
-                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
                 android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:drawableTop="@drawable/ic_folder_ungroup"
+                android:drawablePadding="5dp"
+                android:drawableTint="?attr/popupTextColor"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="11sp"
+                android:textColor="?attr/popupTextColor"
                 android:text="@string/batch_edit_move_here" />
-            <Button
+
+            <TextView
                 android:id="@+id/batch_edit_folders"
-                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
                 android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:drawableTop="@drawable/ic_create_new_folder"
+                android:drawablePadding="5dp"
+                android:drawableTint="?attr/popupTextColor"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="11sp"
+                android:textColor="?attr/popupTextColor"
                 android:text="@string/batch_edit_folders" />
-            <Button
+
+            <TextView
                 android:id="@+id/batch_edit_new_page"
-                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
                 android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:drawableTop="@drawable/ic_desktop_add"
+                android:drawablePadding="5dp"
+                android:drawableTint="?attr/popupTextColor"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="11sp"
+                android:textColor="?attr/popupTextColor"
                 android:text="@string/batch_edit_new_page" />
-            <Button
+
+            <TextView
                 android:id="@+id/batch_edit_remove"
-                style="?android:attr/borderlessButtonStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="4dp"
                 android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:drawableTop="@drawable/ic_remove_no_shadow"
+                android:drawablePadding="5dp"
+                android:drawableTint="?attr/popupTextColor"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="11sp"
+                android:textColor="?attr/popupTextColor"
                 android:text="@string/batch_edit_remove" />
         </LinearLayout>
     </LinearLayout>
