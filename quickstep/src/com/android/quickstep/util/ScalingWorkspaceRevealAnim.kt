@@ -164,6 +164,7 @@ class ScalingWorkspaceRevealAnim(
             if (transDp > 0f) {
                 val transPx = transDp * launcher.resources.displayMetrics.density
                 animation.addFloat(workspace, VIEW_TRANSLATE_Y, transPx, 0f, scaleInterpolator)
+                animation.addFloat(hotseat, VIEW_TRANSLATE_Y, transPx, 0f, scaleInterpolator)
             }
         }
 
@@ -222,8 +223,7 @@ class ScalingWorkspaceRevealAnim(
                 var lastBlurRadius = -1
                 blurAnimator.addUpdateListener {
                     val blurRadius = (maxBlurRadius * blurAnimator.animatedValue as Float).toInt()
-                    // Always apply when reaching 0 to ensure final state is clean.
-                    if (kotlin.math.abs(lastBlurRadius - blurRadius) >= 4 || blurRadius == 0) {
+                    if (lastBlurRadius != blurRadius) {
                         applyBlur(blurRadius.toFloat(), blurAnimator.animatedValue as Float)
                         lastBlurRadius = blurRadius
                     }
@@ -430,7 +430,6 @@ class ScalingWorkspaceRevealAnim(
     private fun applyBlur(blurRadius: Float, alpha: Float) {
         blurLayer?.let {
             if (it.isValid) {
-                // Schedule the blur update.
                 val blurUpdateTransaction = SurfaceTransaction()
                 blurUpdateTransaction.forSurface(it)
                     .setBackgroundBlurRadius(blurRadius.toInt())

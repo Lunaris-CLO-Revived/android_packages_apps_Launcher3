@@ -286,8 +286,13 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         if (mHomeUpTuning) {
             // Preserve exact 2D tangential direction for smooth circular/arc fling trails
             float speed = (float) Math.hypot(xVelocityPxPerS, yVelocityPxPerS);
+            float minSpeed = Math.min(sCachedMinVelocityXPxPerS, sCachedMinVelocityYPxPerS);
             float maxSpeed = Math.max(sCachedMaxVelocityXPxPerS, sCachedMaxVelocityYPxPerS);
-            if (speed > maxSpeed && speed > 0f) {
+            if (speed > 0f && speed < minSpeed) {
+                float ratio = minSpeed / speed;
+                xVelocityPxPerS *= ratio;
+                yVelocityPxPerS *= ratio;
+            } else if (speed > maxSpeed && speed > 0f) {
                 float capped = maxSpeed + (speed - maxSpeed) / Math.max(sCachedFallOffFactor, 1f);
                 float ratio = capped / speed;
                 xVelocityPxPerS *= ratio;
@@ -608,13 +613,15 @@ public class RectFSpringAnim extends SurfaceReleaseCheck {
         public QsbSpringConfig(Context context, DeviceProfile deviceProfile,
                 RectF startRect, RectF targetRect) {
             super(context, deviceProfile, startRect, targetRect);
-            tracking = TRACKING_CENTER;
-            stiffnessX = 120f;
-            stiffnessY = 105f;
-            rectStiffness = 130f;
-            dampingX = 0.95f;
-            dampingY = 0.92f;
-            rectDamping = 1f;
+            if (!homeUpTuning) {
+                tracking = TRACKING_CENTER;
+                stiffnessX = 120f;
+                stiffnessY = 105f;
+                rectStiffness = 130f;
+                dampingX = 0.95f;
+                dampingY = 0.92f;
+                rectDamping = 1f;
+            }
         }
     }
 

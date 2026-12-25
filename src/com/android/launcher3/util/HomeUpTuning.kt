@@ -27,14 +27,10 @@ object HomeUpTuning {
     const val BLUR_REGULAR = "regular"
     const val BLUR_THICK = "thick"
 
-    private const val STIFFNESS_FACTOR = 450f
-    private const val DAMPING_FACTOR = 0.05f
-    private const val ICON_SCALE_DAMPING_FACTOR = 0.2f
-    private const val HOME_DURATION_FACTOR = 300
-    private const val MAX_HOME_DURATION_MS = 850L
+    private const val MAX_HOME_DURATION_MS = 1500L
 
     private val CLASSIC_INTERPOLATOR: Interpolator =
-        PathInterpolator(0.42f, 0.0f, 0.58f, 1.0f)
+        PathInterpolator(0.22f, 0.61f, 0.36f, 1.0f)
     private val DEFAULT_HOME_INTERPOLATOR: Interpolator =
         PathInterpolator(0.30f, 0.90f, 0.50f, 1.0f)
     private val DEFAULT_WALLPAPER_INTERPOLATOR: Interpolator =
@@ -125,6 +121,7 @@ object HomeUpTuning {
         } else {
             0
         }
+        val t = p / 100f
         val iconMoveDamping = if (type == 5) {
             (prefs.get(LauncherPrefs.HOME_UP_ICON_MOVE_DAMPING) / 100f).coerceIn(0.45f, 1.0f)
         } else {
@@ -133,7 +130,7 @@ object HomeUpTuning {
                 1 -> 1.00f
                 2 -> 0.66f
                 3 -> 0.96f
-                else -> (((0.21f - fineTunedDamping(p)) * p) / 100f) + 0.78f
+                else -> 0.78f + (0.21f * t)
             }
         }
         val iconMoveStiffness = if (type == 5) {
@@ -144,7 +141,7 @@ object HomeUpTuning {
                 1 -> 150f
                 2 -> 330f
                 3 -> 50f
-                else -> (((550f - fineTunedStiffness(p)) * p) / 100f) + 50f
+                else -> 50f + (550f * t)
             }
         }
         val iconScaleDamping = if (type == 5) {
@@ -155,7 +152,7 @@ object HomeUpTuning {
                 1 -> 1.00f
                 2 -> 0.68f
                 3 -> 0.98f
-                else -> 0.99f - (((0.31f - fineTunedIconScaleDamping(p)) * p) / 100f)
+                else -> 0.99f - (0.31f * t)
             }
         }
         val iconScaleStiffness = if (type == 5) {
@@ -166,7 +163,7 @@ object HomeUpTuning {
                 1 -> 150f
                 2 -> 650f
                 3 -> 100f
-                else -> (((600f - fineTunedStiffness(p)) * p) / 100f) + 100f
+                else -> 100f + (600f * t)
             }
         }
         val iconTrackingPosition = if (type == 5) {
@@ -184,7 +181,7 @@ object HomeUpTuning {
             when (type) {
                 1 -> 0.80f
                 2 -> 0.70f
-                4 -> ((p * 0.10f) / 100f) + 0.85f
+                4 -> 0.85f + (0.10f * t)
                 else -> 0.85f
             }
         }
@@ -196,7 +193,7 @@ object HomeUpTuning {
                 1 -> 800L
                 2 -> 220L
                 3 -> 1300L
-                else -> (700 - (((400 - fineTunedHomeDuration(p)) * p) / 100f).toInt()).toLong()
+                else -> (700f - (400f * t)).toLong()
             }
         }
         val homeDurationMs = rawDurationMs.coerceAtMost(MAX_HOME_DURATION_MS)
@@ -235,14 +232,6 @@ object HomeUpTuning {
 
     @JvmStatic
     fun getBlurMultiplier(context: Context): Float = snapshot(context).blurMultiplier
-
-    private fun fineTunedDamping(progress: Int): Float = if (progress < 50) DAMPING_FACTOR else 0f
-    private fun fineTunedIconScaleDamping(progress: Int): Float =
-        if (progress < 50) ICON_SCALE_DAMPING_FACTOR else 0f
-    private fun fineTunedStiffness(progress: Int): Float =
-        if (progress < 50) STIFFNESS_FACTOR else 0f
-    private fun fineTunedHomeDuration(progress: Int): Int =
-        if (progress < 50) HOME_DURATION_FACTOR else 0
 
     @JvmStatic
     fun getIconMoveDamping(context: Context): Float = snapshot(context).iconMoveDamping
