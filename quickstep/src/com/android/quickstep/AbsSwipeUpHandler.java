@@ -335,6 +335,9 @@ public abstract class AbsSwipeUpHandler<
     private float mAviumSavedHotseatAlpha = 0f;
     private int mAviumSavedHotseatVis = View.INVISIBLE;
     private float mAviumSavedPageIndicatorAlpha = 0f;
+    private float mAviumSavedScrimAlpha = 1f;
+    private float mAviumSavedActionsAlpha = 1f;
+    private float mAviumSavedClearAllAlpha = 1f;
     private float mAviumLastAppliedBlurPx = -1f;
     @Nullable private RenderEffect mAviumCachedBlurEffect = null;
     @Nullable private ValueAnimator mAviumBackdropExitAnim = null;
@@ -1518,7 +1521,7 @@ public abstract class AbsSwipeUpHandler<
             mAviumSmallWindowInitialized = true;
         }
         float heightFade = aviumSmoothstep(
-                AVIUM_ORB_FADE_MIN_PER, AVIUM_SMALL_WINDOW_INIT_PER, upPer);
+                AVIUM_SMALL_WINDOW_INIT_PER, 0.50f, upPer);
         if (heightFade <= 0.002f) {
             return 0f;
         }
@@ -1720,18 +1723,15 @@ public abstract class AbsSwipeUpHandler<
                 && mAviumSiblingFadeValue <= 0.015f;
         if (nearBase) {
             clearAviumUnifiedCard();
+            mAviumSmallWindowInitialized = false;
             if (mRecentsView != null) {
                 mRecentsView.setTranslationX(0f);
                 mRecentsView.setTranslationY(0f);
                 mAviumRecentsTransformApplied = false;
                 updateAviumOtherTaskViewsStyle(0f);
             }
+            restoreAviumDockVisuals(/* keepHomeVisible= */ false);
             forceReapplyLauncherTransitionProgress();
-            if (getCurrentShiftValue() > 0.015f && !mAviumGestureEnded) {
-                applyAviumEarlyBlurredBackdrop();
-            } else {
-                restoreAviumDockVisuals(/* keepHomeVisible= */ false);
-            }
             if (mRecentsAnimationTargets != null && mRemoteTargetHandles != null
                     && mRemoteTargetHandles.length > 0) {
                 mRemoteTargetHandles[0].getTaskViewSimulator()
@@ -1912,7 +1912,11 @@ public abstract class AbsSwipeUpHandler<
         animateAviumSpring(mAviumCardHSpring, mAviumCardH, targetH);
         animateAviumSpring(mAviumCardRadiusSpring, mAviumCardCropRadius, targetRadius);
         animateAviumSpring(mAviumBlurSpring, mAviumBlurValue, targetBlur);
-        float targetSiblingFade = (wantActive && mAviumGestureArmed) ? 1f : 0f;
+        float targetSiblingFade = !wantActive
+                ? 0f
+                : (mAviumGestureArmed
+                        ? 1f
+                        : Math.max(aviumSmoothstep(0f, 0.65f, hoverT), holdMorphT));
         mAviumSiblingFadeSpring.getSpring()
                 .setStiffness(targetSiblingFade > 0.5f
                         ? AVIUM_SIBLING_HIDE_STIFFNESS
@@ -2274,7 +2278,9 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private static float computeAviumDockRevealProgress(float blurT, float holdMorphT) {
-        return 1f;
+        return Math.max(
+                aviumSmoothstep(0f, 0.85f, blurT),
+                Math.max(0f, Math.min(1f, holdMorphT)));
     }
 
     private void cancelAnyPreviousAviumBackdropExit() {
@@ -2495,7 +2501,7 @@ public abstract class AbsSwipeUpHandler<
                 ? depthController.stateDepth.getValue() : mAviumSavedDepth;
         final float density = mContext != null
                 ? mContext.getResources().getDisplayMetrics().density : 1f;
-        final float startBlurPx = mAviumLastAppliedBlurPx > 0.5f
+        final float startBlurPx = mAviumLastAppliedBlurPx >= 0f
                 ? mAviumLastAppliedBlurPx : (AVIUM_DOCK_MAX_BLUR_DP * density);
         final float clampedStartReveal = Math.max(0f, Math.min(1f, startRevealT));
         final float clampedStartBlur = Math.max(0f, Math.min(1f, startBlurT));
@@ -2693,16 +2699,29 @@ public abstract class AbsSwipeUpHandler<
                 mAviumSavedHotseatAlpha = hotseat.getAlpha();
                 mAviumSavedHotseatVis = hotseat.getVisibility();
             }
+            View snapScrimView = launcher.getScrimView();
+            mAviumSavedScrimAlpha = snapScrimView != null ? snapScrimView.getAlpha() : 1f;
+            View snapActionsView = launcher.getActionsView();
+            mAviumSavedActionsAlpha = snapActionsView != null ? snapActionsView.getAlpha() : 1f;
+            View snapClearAll = mRecentsView != null ? mRecentsView.getClearAllButton() : null;
+            mAviumSavedClearAllAlpha = snapClearAll != null ? snapClearAll.getAlpha() : 1f;
         }
         mAviumDockEffectsActive = true;
 
         float chromeAlpha = Math.max(0f, 1f - recentsFadeT);
+        float revealFade = Math.max(0f, 1f - dockRevealT);
         float scrimAlpha = releaseMode
                 ? chromeAlpha
-                : Math.min(chromeAlpha, Math.max(0f, 1f - dockRevealT));
-        float actionsAlpha = (!releaseMode && mAviumGestureEnded && recentsFadeT <= 0.01f)
-                ? Math.min(chromeAlpha, aviumSmoothstep(0f, 0.72f, 1f - dockRevealT))
-                : scrimAlpha;
+                : Math.min(chromeAlpha, mAviumSavedScrimAlpha * revealFade);
+        float fadeCurve = (!releaseMode && mAviumGestureEnded && recentsFadeT <= 0.01f)
+                ? aviumSmoothstep(0f, 0.72f, revealFade)
+                : revealFade;
+        float actionsAlpha = releaseMode
+                ? chromeAlpha
+                : Math.min(chromeAlpha, mAviumSavedActionsAlpha * fadeCurve);
+        float clearAllAlpha = releaseMode
+                ? chromeAlpha
+                : Math.min(chromeAlpha, mAviumSavedClearAllAlpha * fadeCurve);
         if (mRecentsView != null) {
             if (mAviumCardActive || mAviumFreeformPullAnimating || mAviumSyncReturnActive) {
                 mRecentsView.setRunningTaskHidden(true);
@@ -2710,7 +2729,7 @@ public abstract class AbsSwipeUpHandler<
             mRecentsView.setAlpha(releaseMode ? chromeAlpha : 1f);
             View clearAll = mRecentsView.getClearAllButton();
             if (clearAll != null) {
-                clearAll.setAlpha(actionsAlpha);
+                clearAll.setAlpha(clearAllAlpha);
             }
         }
         updateAviumOtherTaskViewsStyle(recentsFadeT);
@@ -2772,9 +2791,7 @@ public abstract class AbsSwipeUpHandler<
 
         float density = mContext != null
                 ? mContext.getResources().getDisplayMetrics().density : 1f;
-        float effectiveBlurFactor = releaseMode
-                ? Math.max(0f, Math.min(1f, blurStrengthT))
-                : (dockRevealT > 0.002f ? 1f : 0f);
+        float effectiveBlurFactor = Math.max(0f, Math.min(1f, blurStrengthT));
         float targetBlurPx = AVIUM_DOCK_MAX_BLUR_DP * density * effectiveBlurFactor;
         applyAviumWorkspaceBlur(launcher, targetBlurPx);
     }
@@ -2856,7 +2873,8 @@ public abstract class AbsSwipeUpHandler<
                             ? 0f : 1f);
             View clearAll = mRecentsView.getClearAllButton();
             if (clearAll != null) {
-                clearAll.setAlpha(1f);
+                clearAll.setAlpha((isGoingHome || !mAviumSavedWorkspaceSnapshot)
+                        ? 1f : mAviumSavedClearAllAlpha);
             }
             updateAviumOtherTaskViewsStyle(0f);
         }
@@ -2879,11 +2897,13 @@ public abstract class AbsSwipeUpHandler<
             }
             View actionsView = launcher.getActionsView();
             if (actionsView != null) {
-                actionsView.setAlpha(1f);
+                actionsView.setAlpha((isGoingHome || !mAviumSavedWorkspaceSnapshot)
+                        ? 1f : mAviumSavedActionsAlpha);
             }
             View scrimView = launcher.getScrimView();
             if (scrimView != null) {
-                scrimView.setAlpha(1f);
+                scrimView.setAlpha((isGoingHome || !mAviumSavedWorkspaceSnapshot)
+                        ? 1f : mAviumSavedScrimAlpha);
             }
             Workspace<?> workspace = launcher.getWorkspace();
             Hotseat hotseat = launcher.getHotseat();
@@ -3168,8 +3188,6 @@ public abstract class AbsSwipeUpHandler<
                     float dockRevealT = computeAviumDockRevealProgress(blurT, holdMorphT);
                     applyAviumDockVisuals(
                             dockRevealT, blurT, mAviumSiblingFadeValue, /* releaseMode= */ false);
-                } else if (getCurrentShiftValue() > 0.015f) {
-                    applyAviumEarlyBlurredBackdrop();
                 }
             } else if (mAviumDockEffectsActive
                     && !mAviumFreeformPullAnimating
@@ -3883,12 +3901,17 @@ public abstract class AbsSwipeUpHandler<
                 startAviumBackdropExitAnim(/* toHome= */ true);
             } else if (!isCancel && calculatedEndTarget == RECENTS && mAviumDockEffectsActive) {
                 mAviumGestureArmed = false;
+                float savedBlur = mAviumBlurValue;
                 float savedSiblingFade = mAviumSiblingFadeValue;
+                float savedHoldMorph = mAviumFreeformOverlay != null
+                        ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+                float savedDockReveal = computeAviumDockRevealProgress(savedBlur, savedHoldMorph);
                 clearAviumUnifiedCard();
                 if (mAviumFreeformOverlay != null) {
                     mAviumFreeformOverlay.dismiss(/* immediate= */ false);
                 }
-                startAviumBackdropExitAnim(/* toHome= */ false, 1f, 1f, savedSiblingFade);
+                startAviumBackdropExitAnim(
+                        /* toHome= */ false, savedDockReveal, savedBlur, savedSiblingFade);
             } else if (!isCancel && calculatedEndTarget == LAST_TASK && mAviumDockEffectsActive) {
                 mAviumGestureArmed = false;
                 clearAviumUnifiedCard();
@@ -6011,8 +6034,8 @@ public abstract class AbsSwipeUpHandler<
             startRectHome.set(mAviumCardRectHome);
             primaryHomeToWindow.set(mAviumCardHomeToWindowMatrix);
             startCropRadius = mAviumCardCropRadius;
-            startDockReveal = 1f;
-            initialBlurLevel = 1f;
+            startDockReveal = computeAviumDockRevealProgress(mAviumBlurValue, currentHoldMorph);
+            initialBlurLevel = Math.max(0.75f, mAviumBlurValue);
             wasNearCradle = currentHoldMorph >= 0.65f;
             clearAviumUnifiedCard();
         } else {
