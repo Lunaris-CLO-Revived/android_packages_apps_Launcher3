@@ -157,6 +157,7 @@ public final class AviumFreeformGestureOverlayView extends View {
     private boolean mHasWindowBounds = false;
     private boolean mDetachWhenHidden = false;
     private boolean mReleaseMode = false;
+    private boolean mTabletLandscapeApp = false;
     private float mReleaseProgress = 0f;
 
     public AviumFreeformGestureOverlayView(@NonNull Context context) {
@@ -246,10 +247,10 @@ public final class AviumFreeformGestureOverlayView extends View {
         boolean landscape = screenW > screenH;
         float dist = (float) Math.hypot(screenW - touchX, touchY);
         float holdDist = landscape
-                ? screenH * RADIAL_HOLD_COEF_LAND
+                ? Math.max(screenH * RADIAL_HOLD_COEF_LAND, screenW * 0.52f)
                 : Math.min(screenH * 0.72f, screenW * 1.15f);
         float activeDist = landscape
-                ? screenH * RADIAL_ACTIVE_COEF_LAND
+                ? Math.max(screenH * RADIAL_ACTIVE_COEF_LAND, screenW * 0.24f)
                 : Math.min(screenH * 0.32f, screenW * 0.58f);
         if (holdDist <= activeDist) {
             return 0f;
@@ -386,6 +387,14 @@ public final class AviumFreeformGestureOverlayView extends View {
     /**
      * Computes the top-right cradle rectangle using the exact WMShell pinned aspect ratio (16:9).
      */
+    /**
+     * Sets whether the active task explicitly requests a fixed landscape orientation so tablet
+     * pinned-window preview bounds match {@code WindowResizingAlgorithm.getPopUpViewDefaultBounds}.
+     */
+    public void setTabletLandscapeApp(boolean tabletLandscapeApp) {
+        mTabletLandscapeApp = tabletLandscapeApp;
+    }
+
     public void computeTopRightCradleRect(
             @NonNull RectF referenceRect, @NonNull RectF outCradleRect) {
         computeAlignedTopRightRect(
@@ -418,24 +427,55 @@ public final class AviumFreeformGestureOverlayView extends View {
                 ? (referenceRect.height() / referenceRect.width())
                 : (height >= width ? WM_POPUP_DEFAULT_RATIO : (1f / WM_POPUP_DEFAULT_RATIO));
 
+        float density = getResources().getDisplayMetrics().density;
+        boolean largeScreen = (Math.min(width, height) / Math.max(1f, density)) >= 600f;
         float wmFullW;
         float wmFullH;
-        if (height >= width) {
-            wmFullW = width * WM_PINNED_SCALE_DEFAULT;
-            wmFullH = wmFullW * WM_POPUP_DEFAULT_RATIO;
+        float gapRight;
+        float gapTop;
+        if (largeScreen) {
+            // Match AviumPopUpView WindowResizingAlgorithm.getPopUpViewDefaultBounds() 1:1:
+            // resizable fullscreen apps (ORIENTATION_UNDEFINED) open as 220x391dp portrait
+            // pinned windows on tablets; only fixed-landscape apps open as 340x191dp landscape.
+            if (mTabletLandscapeApp) {
+                wmFullW = 340f * density;
+                wmFullH = wmFullW / WM_POPUP_DEFAULT_RATIO;
+            } else {
+                wmFullW = 220f * density;
+                wmFullH = wmFullW * WM_POPUP_DEFAULT_RATIO;
+            }
+            gapRight = 24f * density;
+            gapTop = 56f * density; // 32dp safe top inset + 24dp gap
+            float maxPadW = (width - gapRight * 2f) * 0.42f;
+            float maxPadH = (height - gapTop - 52f * density) * 0.56f;
+            float padFit = Math.min(1f,
+                    Math.min(maxPadW / Math.max(1f, wmFullW), maxPadH / Math.max(1f, wmFullH)));
+            wmFullW *= padFit;
+            wmFullH *= padFit;
         } else {
-            wmFullH = height * WM_PINNED_SCALE_DEFAULT;
-            wmFullW = wmFullH * WM_POPUP_DEFAULT_RATIO;
+            boolean useLandscape = !referenceRect.isEmpty()
+                    ? referenceRect.width() > referenceRect.height()
+                    : width > height;
+            float shortEdge = Math.min(width, height);
+            if (useLandscape) {
+                wmFullH = shortEdge * WM_PINNED_SCALE_DEFAULT;
+                wmFullW = wmFullH * WM_POPUP_DEFAULT_RATIO;
+            } else {
+                wmFullW = shortEdge * WM_PINNED_SCALE_DEFAULT;
+                wmFullH = wmFullW * WM_POPUP_DEFAULT_RATIO;
+            }
+            gapRight = WM_BOUNDARY_GAP_PX;
+            gapTop = WM_BOUNDARY_GAP_PX * 2f;
+            float availW = Math.max(1f, width - gapRight);
+            float availH = Math.max(1f, height - gapTop);
+            float wmFit = Math.min(1f,
+                    Math.min(availW / Math.max(1f, wmFullW), availH / Math.max(1f, wmFullH)));
+            wmFullW *= wmFit;
+            wmFullH *= wmFit;
         }
-        float availW = Math.max(1f, width - WM_BOUNDARY_GAP_PX);
-        float availH = Math.max(1f, height - WM_BOUNDARY_GAP_PX * 2f);
-        float wmFit = Math.min(1f,
-                Math.min(availW / Math.max(1f, wmFullW), availH / Math.max(1f, wmFullH)));
-        wmFullW *= wmFit;
-        wmFullH *= wmFit;
 
-        float finalLeft = (width - WM_BOUNDARY_GAP_PX) - wmFullW;
-        float finalTop = WM_BOUNDARY_GAP_PX * 2f;
+        float finalLeft = (width - gapRight) - wmFullW;
+        float finalTop = gapTop;
         float startLeft = finalLeft + wmFullW * (1f - scaleRatio) * 0.5f;
         float startTop = finalTop + wmFullH * (1f - scaleRatio) * 0.5f;
         float scaledW = wmFullW * scaleRatio;

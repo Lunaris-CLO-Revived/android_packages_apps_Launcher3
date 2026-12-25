@@ -62,6 +62,8 @@ class RecentsViewStateController(private val launcher: QuickstepLauncher) :
     private val recentsView: RecentsView<*, *> = launcher.getOverviewPanel()
 
     override fun setState(state: LauncherState) {
+        recentsView.translationX = 0f
+        recentsView.translationY = 0f
         val scaleAndOffset = state.getOverviewScaleAndOffset(launcher)
         RECENTS_SCALE_PROPERTY.set(recentsView, scaleAndOffset[0])
         ADJACENT_PAGE_HORIZONTAL_OFFSET.set(recentsView, scaleAndOffset[1])

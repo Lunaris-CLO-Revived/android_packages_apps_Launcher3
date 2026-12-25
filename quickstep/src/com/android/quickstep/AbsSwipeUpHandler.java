@@ -75,17 +75,24 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
 import android.app.ActivityManager;
+import android.app.ActivityOptions;
+import android.app.ActivityTaskManager;
 import android.app.TaskInfo;
 import android.app.WindowConfiguration;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Resources;
 import android.graphics.Matrix;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.os.IBinder;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
 import android.provider.Settings;
 import android.util.Log;
 import android.util.Pair;
@@ -101,6 +108,7 @@ import android.view.ViewTreeObserver.OnDrawListener;
 import android.view.ViewTreeObserver.OnScrollChangedListener;
 import android.view.WindowInsets;
 import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
 import android.widget.Toast;
 import android.window.DesktopModeFlags;
 import android.window.PictureInPictureSurfaceTransaction;
@@ -113,15 +121,22 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import com.android.internal.jank.Cuj;
 import com.android.launcher3.AbstractFloatingView;
+import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Flags;
+import com.android.launcher3.Hotseat;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.LifecycleTracker;
 import com.android.launcher3.QuickstepTransitionManager;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.Workspace;
 import com.android.launcher3.anim.AnimationSuccessListener;
 import com.android.launcher3.anim.AnimatorPlaybackController;
 import com.android.launcher3.compat.AccessibilityManagerCompat;
@@ -130,8 +145,10 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.logging.StatsLogManager.StatsLogger;
+import com.android.launcher3.statehandlers.DepthController;
 import com.android.launcher3.statehandlers.DesktopVisibilityController;
 import com.android.launcher3.statemanager.BaseState;
+import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.statemanager.StatefulContainer;
 import com.android.launcher3.taskbar.TaskbarInteractor;
 import com.android.launcher3.taskbar.TaskbarThresholdUtils;
@@ -143,6 +160,7 @@ import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.ThreadedAnimator;
 import com.android.launcher3.util.TraceHelper;
 import com.android.launcher3.util.VibratorWrapper;
+import com.android.launcher3.views.BaseDragLayer;
 import com.android.mechanics.MotionValue;
 import com.android.mechanics.spec.InputDirection;
 import com.android.mechanics.spec.MotionSpec;
@@ -159,6 +177,7 @@ import com.android.quickstep.util.ContextInitListener;
 import com.android.quickstep.util.InputConsumerProxy;
 import com.android.quickstep.util.InputProxyHandlerFactory;
 import com.android.quickstep.util.MotionPauseDetector;
+import com.android.quickstep.util.NavBarPosition;
 import com.android.quickstep.util.RecentsOrientedState;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.StaggeredWorkspaceAnim;
@@ -167,6 +186,7 @@ import com.android.quickstep.util.SurfaceTransactionApplier;
 import com.android.quickstep.util.SwipePipToHomeAnimator;
 import com.android.quickstep.util.TaskViewSimulator;
 import com.android.quickstep.util.TransformParams;
+import com.android.quickstep.views.AviumFreeformGestureOverlayView;
 import com.android.quickstep.views.DesktopTaskView;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
@@ -246,6 +266,176 @@ public abstract class AbsSwipeUpHandler<
     private boolean mRecentsViewScrollLinked = false;
     // The previous task view type before the user quick switches between tasks
     private TaskViewType mPreviousTaskViewType;
+    //Ext add — HyperOS SmallWindowCrop / GestureHomeCalculator aligned parameters
+    private static final float AVIUM_SMALL_WINDOW_INIT_PER = 0.40f;
+    private static final float AVIUM_HOVER_START_PER = 0.40f;
+    private static final float AVIUM_HOVER_FULL_PER = 0.58f;
+    private static final float AVIUM_ORB_FADE_MIN_PER = 0.28f;
+    private static final float CUSTOM_GESTURE_DISARM_THRESHOLD = 2.45f;
+    private static final float CUSTOM_GESTURE_TRIGGER_THRESHOLD = 2.75f;
+    private static final float AVIUM_RADIAL_ARM_THRESHOLD = 1.00f;
+    private static final float AVIUM_HOLD_MAX_ENTER_SPEED_DP_PER_MS = 2.2f;
+    private static final float AVIUM_HOLD_DEEP_ENTER_SPEED_DP_PER_MS = 3.6f;
+    private static final float AVIUM_HOLD_DEEP_RADIAL_THRESHOLD = 1.15f;
+    private static final long AVIUM_HOLD_SPEED_RECHECK_DELAY_MS = 65L;
+    private static final long AVIUM_ARM_LIFT_GRACE_MS = 80L;
+    private static final float AVIUM_HOVER_VISIBLE_CORNER_DP = 14f;
+    private static final float AVIUM_POPUP_DEFAULT_RATIO = 16f / 9f;
+    private static final float AVIUM_CARD_POS_STIFFNESS = 1800f;
+    private static final float AVIUM_CARD_POS_DAMPING = 0.98f;
+    private static final float AVIUM_CARD_SIZE_STIFFNESS = 1600f;
+    private static final float AVIUM_CARD_SIZE_DAMPING = 0.97f;
+    private static final float AVIUM_BLUR_SPRING_STIFFNESS = 420f;
+    private static final float AVIUM_BLUR_SPRING_DAMPING = 0.95f;
+    private static final float AVIUM_SIBLING_HIDE_STIFFNESS = 620f;
+    private static final float AVIUM_SIBLING_SHOW_STIFFNESS = 140f;
+    private static final float AVIUM_SIBLING_FADE_DAMPING = 1.0f;
+    private static final long AVIUM_TASK_DIM_DURATION_MS = 180L;
+    private static final long AVIUM_RELEASE_DOCKED_DURATION_MS = 210L;
+    private static final long AVIUM_RELEASE_FLICK_MAX_DURATION_MS = 265L;
+    private static final long AVIUM_LAUNCH_FINISH_FALLBACK_MS = 260L;
+    private static final float AVIUM_DOCK_MAX_BLUR_DP = 14f;
+    private static final float AVIUM_DOCK_WALLPAPER_DEPTH = 1.0f;
+    private static final float AVIUM_PINNED_BUFFER_CORNER_RADIUS_DP = 50f;
+    private static final float AVIUM_HAPTIC_APPROACH_SCALE = 0.45f;
+    private static final float AVIUM_HAPTIC_ARM_SCALE = 0.90f;
+    private static final float AVIUM_HAPTIC_DISARM_SCALE = 0.35f;
+    private static final float AVIUM_HAPTIC_COMMIT_SCALE = 0.85f;
+    private static final PathInterpolator AVIUM_PULL_INTERPOLATOR =
+            new PathInterpolator(0.20f, 0f, 0.12f, 1f);
+    private static final PathInterpolator AVIUM_RECENTS_CROSSFADE_INTERPOLATOR =
+            new PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
+    @Nullable private static WeakReference<AbsSwipeUpHandler<?, ?, ?>> sAviumActiveBackdropExitOwner;
+    private static final VibrationEffect AVIUM_HAPTIC_TICK_FALLBACK =
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK);
+    private static final VibrationEffect AVIUM_HAPTIC_ARM_FALLBACK =
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK);
+    private static final VibrationEffect AVIUM_HAPTIC_COMMIT_FALLBACK =
+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
+    @Nullable private Boolean mAviumGestureEnabledCache = null;
+    private boolean mAviumSmallWindowInitialized = false;
+    private boolean mAviumGestureArmed = false;
+    private long mAviumLastArmedTimeMs = 0L;
+    private boolean mAviumGestureEnded = false;
+    private boolean mAviumOtherTaskViewsDimmed = false;
+    private boolean mAviumFreeformCommitPending = false;
+    private boolean mAviumFreeformPullAnimating = false;
+    @Nullable private ValueAnimator mAviumFreeformPullAnim = null;
+    private boolean mAviumFreeformLaunched = false;
+    private boolean mAviumFreeformFinishToHome = false;
+    private boolean mAviumDockEffectsActive = false;
+    private boolean mAviumSavedWorkspaceSnapshot = false;
+    private float mAviumSavedDepth = 0.7f;
+    private float mAviumSavedWorkspaceScale = 1f;
+    private float mAviumSavedWorkspaceTransY = 0f;
+    private float mAviumSavedWorkspaceAlpha = 1f;
+    private float mAviumSavedShortcutsAlpha = 0f;
+    private float mAviumSavedHotseatScale = 1f;
+    private float mAviumSavedHotseatTransY = 0f;
+    private float mAviumSavedHotseatAlpha = 0f;
+    private int mAviumSavedHotseatVis = View.INVISIBLE;
+    private float mAviumSavedPageIndicatorAlpha = 0f;
+    private float mAviumLastAppliedBlurPx = -1f;
+    @Nullable private RenderEffect mAviumCachedBlurEffect = null;
+    @Nullable private ValueAnimator mAviumBackdropExitAnim = null;
+    private boolean mAviumBackdropExitToHome = false;
+    private boolean mAviumBackdropExitReachedExpectedState = false;
+    @Nullable private StateManager.StateListener<LauncherState> mAviumBackdropExitStateListener;
+    @Nullable private QuickstepLauncher mAviumBackdropExitListenerLauncher;
+    private float mAviumBackdropExitRevealT = 0f;
+    private float mAviumBackdropExitBlurT = 0f;
+    private float mAviumBackdropExitSiblingFadeT = 0f;
+    private float mAviumBackdropExitBlurPx = 0f;
+    private float mAviumBackdropExitDepth = 0f;
+    @Nullable private TransformParams mAviumScratchProgressTarget;
+    private final TransformParams mAviumScratchTransformParams = new TransformParams() {
+        @Override
+        public TransformParams setProgress(float progress) {
+            super.setProgress(progress);
+            if (mAviumScratchProgressTarget != null) {
+                mAviumScratchProgressTarget.setProgress(progress);
+            }
+            return this;
+        }
+
+        @Override
+        public SurfaceTransaction createSurfaceParams(BuilderProxy proxy) {
+            return null;
+        }
+
+        @Override
+        public void applySurfaceParams(SurfaceTransaction builder) {
+            // Sync TaskViewSimulator internal state without allocating or scheduling a transaction.
+        }
+    };
+    private boolean mAviumHasTouchPos = false;
+    private boolean mAviumAppliedInScrollTransform = false;
+    private float mAviumTouchX = 0f;
+    private float mAviumTouchY = 0f;
+    private float mAviumDownX = 0f;
+    private float mAviumTouchSpeedPxPerMs = 0f;
+    private long mAviumLastTouchTimeMs = 0L;
+    private long mAviumLastSpeedTimeMs = 0L;
+    private float mAviumLastSpeedX = 0f;
+    private float mAviumLastSpeedY = 0f;
+    private boolean mAviumHasBaseRecentsTransform = false;
+    private boolean mAviumRecentsTransformApplied = false;
+    private float mAviumBaseRecentsScale = 1f;
+    private float mAviumBaseRecentsTransX = 0f;
+    private float mAviumBaseRecentsTransY = 0f;
+    private boolean mAviumHoldSpeedRecheckScheduled = false;
+    private final Runnable mAviumHoldSpeedRecheckRunnable = this::onAviumHoldSpeedRecheck;
+    private boolean mAviumSyncReturnActive = false;
+    private float mAviumSyncReturnStartShift = 0f;
+    private float mAviumSyncReturnEndShift = 1f;
+    private float mAviumSyncReturnStartRadius = 0f;
+    private float mAviumSyncReturnStartBlur = 0f;
+    private float mAviumSyncReturnStartDockReveal = 0f;
+    private float mAviumSyncReturnStartSiblingFade = 0f;
+    private long mAviumSyncReturnStartTimeMs = 0L;
+    private long mAviumSyncReturnDurationMs = 260L;
+    private float mAviumSyncReturnCurDockRevealT = 0f;
+    private float mAviumSyncReturnCurBlurT = 0f;
+    private float mAviumSyncReturnCurRecentsFadeT = 0f;
+    @Nullable private ValueAnimator mAviumSyncReturnAnim = null;
+    private final RectF mAviumSyncReturnStartRect = new RectF();
+    private final RectF mAviumHomeStartWindowRect = new RectF();
+    private boolean mAviumCardActive = false;
+    private boolean mAviumCardReturningToBase = false;
+    private float mAviumCardCx = 0f;
+    private float mAviumCardCy = 0f;
+    private float mAviumCardW = 0f;
+    private float mAviumCardH = 0f;
+    private float mAviumCardAspect = 2f;
+    private float mAviumCardCropRadius = 0f;
+    private float mAviumBlurValue = 0f;
+    private float mAviumSiblingFadeValue = 0f;
+    private final FloatValueHolder mAviumCardCxHolder = new FloatValueHolder(0f);
+    private final FloatValueHolder mAviumCardCyHolder = new FloatValueHolder(0f);
+    private final FloatValueHolder mAviumCardWHolder = new FloatValueHolder(0f);
+    private final FloatValueHolder mAviumCardHHolder = new FloatValueHolder(0f);
+    private final FloatValueHolder mAviumCardRadiusHolder = new FloatValueHolder(0f);
+    private final FloatValueHolder mAviumBlurHolder = new FloatValueHolder(0f);
+    private final FloatValueHolder mAviumSiblingFadeHolder = new FloatValueHolder(0f);
+    @Nullable private SpringAnimation mAviumCardCxSpring = null;
+    @Nullable private SpringAnimation mAviumCardCySpring = null;
+    @Nullable private SpringAnimation mAviumCardWSpring = null;
+    @Nullable private SpringAnimation mAviumCardHSpring = null;
+    @Nullable private SpringAnimation mAviumCardRadiusSpring = null;
+    @Nullable private SpringAnimation mAviumBlurSpring = null;
+    @Nullable private SpringAnimation mAviumSiblingFadeSpring = null;
+    private final RectF mAviumCardRectHome = new RectF();
+    private final RectF mAviumBaseRectHome = new RectF();
+    private final RectF mAviumCardCropRectF = new RectF();
+    private final Rect mAviumCardCropRect = new Rect();
+    private final RectF mAviumCardWindowRect = new RectF();
+    private final Matrix mAviumCardHomeToWindowMatrix = new Matrix();
+    private final Matrix mAviumCardDrawMatrix = new Matrix();
+    private final Matrix mAviumHomeToWindowMatrix = new Matrix();
+    private final Matrix mAviumWindowToHomeMatrix = new Matrix();
+    private final RectF mAviumTempWindowRect = new RectF();
+    private final float[] mAviumTempCornerRadius = new float[1];
+    @Nullable private AviumFreeformGestureOverlayView mAviumFreeformOverlay = null;
 
     private static int FLAG_COUNT = 0;
     private static int getNextStateFlag(String name) {
@@ -1038,6 +1228,52 @@ public abstract class AbsSwipeUpHandler<
                 ? mMagneticEffectShiftValue : super.getCurrentShiftValue();
     }
 
+    @Override
+    public void updateAviumTouchPosition(
+            float touchX, float touchY, float horizontalDisplacementPx) {
+        if (isAviumFreeformGestureBlocked()) {
+            return;
+        }
+        long nowMs = SystemClock.uptimeMillis();
+        if (mAviumHasTouchPos) {
+            long dt = nowMs - mAviumLastSpeedTimeMs;
+            if (dt >= 8L) {
+                float dist = (float) Math.hypot(
+                        touchX - mAviumLastSpeedX, touchY - mAviumLastSpeedY);
+                float instSpeed = Math.min(dist / dt, 16f);
+                if (dt > 120L) {
+                    mAviumTouchSpeedPxPerMs = instSpeed;
+                } else {
+                    float alpha = Math.min(1f, dt / 60f);
+                    mAviumTouchSpeedPxPerMs += (instSpeed - mAviumTouchSpeedPxPerMs) * alpha;
+                }
+                mAviumLastSpeedTimeMs = nowMs;
+                mAviumLastSpeedX = touchX;
+                mAviumLastSpeedY = touchY;
+            }
+        } else {
+            mAviumTouchSpeedPxPerMs = 0f;
+            mAviumLastSpeedTimeMs = nowMs;
+            mAviumLastSpeedX = touchX;
+            mAviumLastSpeedY = touchY;
+        }
+        mAviumTouchX = touchX;
+        mAviumTouchY = touchY;
+        mAviumDownX = touchX - horizontalDisplacementPx;
+        mAviumLastTouchTimeMs = nowMs;
+        mAviumHasTouchPos = true;
+
+        if (!mAviumGestureEnded
+                && !mAviumFreeformPullAnimating
+                && !isAviumFreeformGestureBlocked()) {
+            if (!mAviumSmallWindowInitialized
+                    && mRecentsAnimationTargets != null
+                    && computeAviumSwipePer() > AVIUM_SMALL_WINDOW_INIT_PER) {
+                mAviumSmallWindowInitialized = true;
+            }
+        }
+    }
+
     /**
      * Called when the value of {@link #mCurrentShift} changes
      */
@@ -1046,7 +1282,19 @@ public abstract class AbsSwipeUpHandler<
         if (mHasSplitScreenGestureStarted) {
             return;
         }
+        mAviumAppliedInScrollTransform = false;
         super.updateDisplacement(displacement);
+        if (!mAviumGestureEnded
+                && !mAviumFreeformPullAnimating
+                && !mAviumFreeformCommitPending
+                && !mAviumFreeformLaunched
+                && !isAviumFreeformGestureBlocked()
+                && (mAviumCardActive || mAviumSmallWindowInitialized)) {
+            updateAviumFreeformGestureHint();
+            if (!mAviumAppliedInScrollTransform && mRecentsAnimationTargets != null) {
+                updateAviumUnifiedCardTarget();
+            }
+        }
     }
 
     @UiThread
@@ -1063,11 +1311,1846 @@ public abstract class AbsSwipeUpHandler<
         applyScrollAndTransform();
 
         updateLauncherTransitionProgress();
+        updateAviumFreeformGestureHint();
+    }
+
+    private boolean isAviumGestureEnabled() {
+        if (mAviumGestureEnabledCache == null) {
+            final boolean backendAvium = mContext != null && Settings.System.getInt(
+                    mContext.getContentResolver(),
+                    SETTING_FREEFORM_BACKEND, 0) == FREEFORM_BACKEND_AVIUM;
+            mAviumGestureEnabledCache = backendAvium
+                    && android.os.SystemProperties.getBoolean(
+                            "persist.avium.launchergesture", true);
+        }
+        return mAviumGestureEnabledCache;
+    }
+
+    private boolean isAviumSideNav() {
+        if (mDeviceState == null) {
+            return false;
+        }
+        NavBarPosition navBarPosition = mDeviceState.getNavBarPosition();
+        return navBarPosition != null
+                && (navBarPosition.isLeftEdge() || navBarPosition.isRightEdge());
+    }
+
+    private boolean isAviumRotationMismatched() {
+        if (mRemoteTargetHandles == null || mRemoteTargetHandles.length == 0) {
+            return false;
+        }
+        RecentsOrientedState orientationState =
+                mRemoteTargetHandles[0].getTaskViewSimulator().getOrientationState();
+        return orientationState.getDisplayRotation()
+                != orientationState.getRecentsActivityRotation();
+    }
+
+    private boolean isAviumFreeformGestureBlocked() {
+        return !isAviumGestureEnabled()
+                || mWasLauncherAlreadyVisible
+                || mIsSwipeForSplit
+                || (mRemoteTargetHandles != null && mRemoteTargetHandles.length > 1)
+                || isAviumRotationMismatched()
+                || isAviumSideNav();
+    }
+
+    private boolean isAviumTablet() {
+        return mDp != null && mDp.getDeviceProperties().isLargeScreen();
+    }
+
+    private boolean isAviumTaskbarPresent() {
+        return mDp != null
+                && mDp.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent();
+    }
+
+    private boolean isAviumTabletLandscapeApp() {
+        TaskInfo taskInfo = null;
+        if (mRecentsAnimationTargets != null && mGestureState != null) {
+            RemoteAnimationTarget runningTarget =
+                    mRecentsAnimationTargets.findTask(mGestureState.getTopRunningTaskId());
+            if (runningTarget != null) {
+                taskInfo = runningTarget.taskInfo;
+            }
+        }
+        if (taskInfo == null && mGestureState != null && mGestureState.getRunningTask() != null) {
+            taskInfo = mGestureState.getRunningTask().getLegacyBaseTask();
+        }
+        if (taskInfo == null || taskInfo.topActivityInfo == null) {
+            return false;
+        }
+        int screenOrientation = taskInfo.topActivityInfo.screenOrientation;
+        return screenOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                || screenOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                || screenOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                || screenOrientation == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
+    }
+
+    private float getAviumScreenWidth() {
+        return mDp != null ? Math.max(1f, mDp.getDeviceProperties().getWidthPx()) : 1080f;
+    }
+
+    private float getAviumScreenHeight() {
+        return mDp != null ? Math.max(1f, mDp.getDeviceProperties().getHeightPx()) : 2400f;
+    }
+
+    private float computeAviumSwipePer() {
+        float screenH = getAviumScreenHeight();
+        if (mAviumHasTouchPos && mDp != null) {
+            return Utilities.boundToRange((screenH - mAviumTouchY) / screenH, 0f, 1f);
+        }
+        return Utilities.boundToRange(mCurrentDisplacement / screenH, 0f, 1f);
+    }
+
+    private static float aviumAfterFrictionValue(float value, float range) {
+        if (range <= 1e-6f) {
+            return 0f;
+        }
+        float sign = value >= 0f ? 1f : -1f;
+        float u = Math.min(1f, Math.abs(value) / range);
+        return sign * ((u * u * u) / 3f - (u * u) + u) * range;
+    }
+
+    private static float aviumLaterFriction(float value, float limit, float range) {
+        if (value < limit) {
+            return value;
+        }
+        return limit + aviumAfterFrictionValue(value - limit, range);
+    }
+
+    private void onAviumHoldSpeedRecheck() {
+        mAviumHoldSpeedRecheckScheduled = false;
+        if (isAviumFreeformGestureBlocked()
+                || mAviumGestureEnded
+                || mAviumFreeformPullAnimating
+                || !mAviumHasTouchPos) {
+            return;
+        }
+        long elapsedMs = SystemClock.uptimeMillis() - mAviumLastTouchTimeMs;
+        if (elapsedMs >= 45L) {
+            mAviumTouchSpeedPxPerMs = 0f;
+            updateAviumFreeformGestureHint();
+            if (mRecentsAnimationTargets != null && mAviumCardActive) {
+                updateAviumUnifiedCardTarget();
+            }
+        }
+    }
+
+    private void cancelAviumHoldSpeedRecheck() {
+        if (mAviumHoldSpeedRecheckScheduled) {
+            MAIN_EXECUTOR.getHandler().removeCallbacks(mAviumHoldSpeedRecheckRunnable);
+            mAviumHoldSpeedRecheckScheduled = false;
+        }
+    }
+
+    private void scheduleAviumHoldSpeedRecheck() {
+        if (!mAviumHoldSpeedRecheckScheduled) {
+            mAviumHoldSpeedRecheckScheduled = true;
+            MAIN_EXECUTOR.getHandler().postDelayed(
+                    mAviumHoldSpeedRecheckRunnable, AVIUM_HOLD_SPEED_RECHECK_DELAY_MS);
+        }
+    }
+
+    private float computeAviumRadialCircleProgress() {
+        if (!mAviumHasTouchPos || mDp == null) {
+            return aviumSmoothstep(
+                    CUSTOM_GESTURE_DISARM_THRESHOLD,
+                    CUSTOM_GESTURE_TRIGGER_THRESHOLD,
+                    getCurrentShiftValue());
+        }
+        return AviumFreeformGestureOverlayView.computeRadialCircleProgress(
+                mAviumTouchX, mAviumTouchY, getAviumScreenWidth(), getAviumScreenHeight());
+    }
+
+    private boolean isAviumInTopRightZone(boolean currentlyArmed, float shift) {
+        if (!mAviumHasTouchPos || mDp == null) {
+            return currentlyArmed
+                    ? shift >= CUSTOM_GESTURE_DISARM_THRESHOLD
+                    : shift >= CUSTOM_GESTURE_TRIGGER_THRESHOLD;
+        }
+        float upPer = computeAviumSwipePer();
+        if (!mAviumSmallWindowInitialized && upPer > AVIUM_SMALL_WINDOW_INIT_PER) {
+            mAviumSmallWindowInitialized = true;
+        }
+        if (!mAviumSmallWindowInitialized) {
+            cancelAviumHoldSpeedRecheck();
+            return false;
+        }
+        float radialPer = computeAviumRadialCircleProgress();
+        if (currentlyArmed) {
+            cancelAviumHoldSpeedRecheck();
+            return (radialPer >= 0.88f || upPer >= 0.62f) && upPer >= AVIUM_ORB_FADE_MIN_PER;
+        }
+        float armRadialThresh = isAviumTablet() ? 0.90f : AVIUM_RADIAL_ARM_THRESHOLD;
+        float minTouchXFrac = isAviumTablet() ? 0.55f : 0.45f;
+        if (upPer < AVIUM_SMALL_WINDOW_INIT_PER
+                || radialPer < armRadialThresh
+                || mAviumTouchX < getAviumScreenWidth() * minTouchXFrac) {
+            cancelAviumHoldSpeedRecheck();
+            return false;
+        }
+        float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        float speedCoef = radialPer >= AVIUM_HOLD_DEEP_RADIAL_THRESHOLD
+                ? AVIUM_HOLD_DEEP_ENTER_SPEED_DP_PER_MS
+                : AVIUM_HOLD_MAX_ENTER_SPEED_DP_PER_MS;
+        float maxEnterSpeed = speedCoef * density;
+        long staleMs = SystemClock.uptimeMillis() - mAviumLastTouchTimeMs;
+        float effectiveSpeed = staleMs >= 50L ? 0f : mAviumTouchSpeedPxPerMs;
+        if (effectiveSpeed < maxEnterSpeed) {
+            cancelAviumHoldSpeedRecheck();
+            return true;
+        }
+        scheduleAviumHoldSpeedRecheck();
+        return false;
+    }
+
+    private float computeAviumOrbAppearProgress() {
+        if (isAviumFreeformGestureBlocked()
+                || mAviumFreeformPullAnimating
+                || mAviumGestureEnded) {
+            return 0f;
+        }
+        float upPer = computeAviumSwipePer();
+        if (!mAviumSmallWindowInitialized) {
+            if (mRecentsAnimationTargets == null || upPer <= AVIUM_SMALL_WINDOW_INIT_PER) {
+                return 0f;
+            }
+            mAviumSmallWindowInitialized = true;
+        }
+        float heightFade = aviumSmoothstep(
+                AVIUM_ORB_FADE_MIN_PER, AVIUM_SMALL_WINDOW_INIT_PER, upPer);
+        if (heightFade <= 0.002f) {
+            return 0f;
+        }
+        return computeAviumRadialCircleProgress() * heightFade;
+    }
+
+    private float computeAviumHoverProgress() {
+        if (isAviumFreeformGestureBlocked()
+                || mAviumFreeformPullAnimating) {
+            return 0f;
+        }
+        if (mAviumGestureEnded && !mAviumFreeformCommitPending) {
+            return 0f;
+        }
+        float upPer = computeAviumSwipePer();
+        if (!mAviumSmallWindowInitialized) {
+            if (mRecentsAnimationTargets == null || upPer <= AVIUM_SMALL_WINDOW_INIT_PER) {
+                return 0f;
+            }
+            mAviumSmallWindowInitialized = true;
+        }
+        if (mAviumHasTouchPos && mDp != null) {
+            return aviumSmoothstep(AVIUM_HOVER_START_PER, AVIUM_HOVER_FULL_PER, upPer);
+        }
+        return aviumSmoothstep(
+                CUSTOM_GESTURE_DISARM_THRESHOLD, CUSTOM_GESTURE_TRIGGER_THRESHOLD,
+                getCurrentShiftValue());
+    }
+
+    private float computeAviumOrbProximity(@NonNull AviumFreeformGestureOverlayView overlay) {
+        float screenW = getAviumScreenWidth();
+        float anchorX = overlay.getOrbAnchorX();
+        float anchorY = overlay.getOrbAnchorY();
+        float px;
+        float py;
+        if (mAviumCardActive && !mAviumCardRectHome.isEmpty()) {
+            px = mAviumCardRectHome.centerX();
+            py = mAviumCardRectHome.centerY();
+        } else if (mAviumHasTouchPos) {
+            px = mAviumTouchX;
+            py = mAviumTouchY;
+        } else {
+            return aviumSmoothstep(
+                    CUSTOM_GESTURE_DISARM_THRESHOLD, CUSTOM_GESTURE_TRIGGER_THRESHOLD,
+                    getCurrentShiftValue());
+        }
+        float dist = (float) Math.hypot(px - anchorX, py - anchorY);
+        float innerR = screenW * 0.14f;
+        float outerR = screenW * 0.72f;
+        return 1f - Math.max(0f, Math.min(1f, (dist - innerR) / Math.max(1f, outerR - innerR)));
+    }
+
+    private boolean resolveAviumFullUncroppedBounds(@NonNull RectF outFullCrop) {
+        if (mRecentsAnimationTargets != null && mGestureState != null) {
+            RemoteAnimationTarget running = mRecentsAnimationTargets.findTask(
+                    mGestureState.getTopRunningTaskId());
+            if (running == null && mRecentsAnimationTargets.apps != null
+                    && mRecentsAnimationTargets.apps.length > 0) {
+                running = mRecentsAnimationTargets.apps[0];
+            }
+            if (running != null) {
+                Rect bounds = running.localBounds != null && !running.localBounds.isEmpty()
+                        ? running.localBounds
+                        : (running.startBounds != null && !running.startBounds.isEmpty()
+                                ? running.startBounds : running.screenSpaceBounds);
+                if (bounds != null && bounds.width() > 1 && bounds.height() > 1) {
+                    outFullCrop.set(0f, 0f, bounds.width(), bounds.height());
+                    return true;
+                }
+            }
+        }
+        if (mRemoteTargetHandles != null && mRemoteTargetHandles.length > 0) {
+            RectF crop = mRemoteTargetHandles[0].getTaskViewSimulator().getCurrentCropRect();
+            if (!crop.isEmpty()) {
+                outFullCrop.set(crop);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void ensureAviumCardSprings() {
+        if (mAviumCardCxSpring != null) {
+            return;
+        }
+        mAviumCardCxSpring = new SpringAnimation(mAviumCardCxHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_CARD_POS_STIFFNESS)
+                        .setDampingRatio(AVIUM_CARD_POS_DAMPING));
+        mAviumCardCxSpring.setMinimumVisibleChange(0.5f);
+        mAviumCardCxSpring.addUpdateListener((a, value, v) -> {
+            mAviumCardCx = value;
+            onAviumUnifiedCardSpringTick();
+        });
+
+        mAviumCardCySpring = new SpringAnimation(mAviumCardCyHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_CARD_POS_STIFFNESS)
+                        .setDampingRatio(AVIUM_CARD_POS_DAMPING));
+        mAviumCardCySpring.setMinimumVisibleChange(0.5f);
+        mAviumCardCySpring.addUpdateListener((a, value, v) -> {
+            mAviumCardCy = value;
+            onAviumUnifiedCardSpringTick();
+        });
+
+        mAviumCardWSpring = new SpringAnimation(mAviumCardWHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_CARD_SIZE_STIFFNESS)
+                        .setDampingRatio(AVIUM_CARD_SIZE_DAMPING));
+        mAviumCardWSpring.setMinimumVisibleChange(0.5f);
+        mAviumCardWSpring.addUpdateListener((a, value, v) -> {
+            mAviumCardW = value;
+            onAviumUnifiedCardSpringTick();
+        });
+
+        mAviumCardHSpring = new SpringAnimation(mAviumCardHHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_CARD_SIZE_STIFFNESS)
+                        .setDampingRatio(AVIUM_CARD_SIZE_DAMPING));
+        mAviumCardHSpring.setMinimumVisibleChange(0.5f);
+        mAviumCardHSpring.addUpdateListener((a, value, v) -> {
+            mAviumCardH = value;
+            onAviumUnifiedCardSpringTick();
+        });
+
+        mAviumCardRadiusSpring = new SpringAnimation(mAviumCardRadiusHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_CARD_SIZE_STIFFNESS)
+                        .setDampingRatio(AVIUM_CARD_SIZE_DAMPING));
+        mAviumCardRadiusSpring.setMinimumVisibleChange(0.5f);
+        mAviumCardRadiusSpring.addUpdateListener((a, value, v) -> {
+            mAviumCardCropRadius = value;
+            onAviumUnifiedCardSpringTick();
+        });
+
+        mAviumBlurSpring = new SpringAnimation(mAviumBlurHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_BLUR_SPRING_STIFFNESS)
+                        .setDampingRatio(AVIUM_BLUR_SPRING_DAMPING));
+        mAviumBlurSpring.setMinimumVisibleChange(0.002f);
+        mAviumBlurSpring.addUpdateListener((a, value, v) -> {
+            mAviumBlurValue = Math.max(0f, Math.min(1f, value));
+            if (!mAviumFreeformPullAnimating && mAviumCardActive) {
+                float blurT = mAviumBlurValue;
+                float holdMorphT = mAviumFreeformOverlay != null
+                        ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+                float dockRevealT = computeAviumDockRevealProgress(blurT, holdMorphT);
+                applyAviumDockVisuals(
+                        dockRevealT, blurT, mAviumSiblingFadeValue, /* releaseMode= */ false);
+                checkAviumCardReturnComplete();
+            }
+        });
+
+        mAviumSiblingFadeSpring = new SpringAnimation(mAviumSiblingFadeHolder)
+                .setSpring(new SpringForce(0f)
+                        .setStiffness(AVIUM_SIBLING_HIDE_STIFFNESS)
+                        .setDampingRatio(AVIUM_SIBLING_FADE_DAMPING));
+        mAviumSiblingFadeSpring.setMinimumVisibleChange(0.002f);
+        mAviumSiblingFadeSpring.addUpdateListener((a, value, v) -> {
+            mAviumSiblingFadeValue = Math.max(0f, Math.min(1f, value));
+            if (!mAviumFreeformPullAnimating && mAviumCardActive) {
+                float blurT = mAviumBlurValue;
+                float holdMorphT = mAviumFreeformOverlay != null
+                        ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+                float dockRevealT = computeAviumDockRevealProgress(blurT, holdMorphT);
+                applyAviumDockVisuals(
+                        dockRevealT, blurT, mAviumSiblingFadeValue, /* releaseMode= */ false);
+                checkAviumCardReturnComplete();
+            }
+        });
+    }
+
+    private static void animateAviumSpring(
+            @NonNull SpringAnimation spring, float currentValue, float targetValue) {
+        if (!spring.isRunning()) {
+            spring.setStartValue(currentValue);
+            spring.setStartVelocity(0f);
+        }
+        spring.animateToFinalPosition(targetValue);
+    }
+
+    private void onAviumUnifiedCardSpringTick() {
+        if (!mAviumCardActive || mAviumFreeformPullAnimating || mRecentsAnimationTargets == null) {
+            return;
+        }
+        applyAviumUnifiedCardSurface();
+        checkAviumCardReturnComplete();
+    }
+
+    private void checkAviumCardReturnComplete() {
+        if (!mAviumCardActive || !mAviumCardReturningToBase || mAviumFreeformPullAnimating) {
+            return;
+        }
+        boolean nearBase = Math.abs(mAviumCardCx - mAviumBaseRectHome.centerX()) < 2f
+                && Math.abs(mAviumCardCy - mAviumBaseRectHome.centerY()) < 2f
+                && Math.abs(mAviumCardW - mAviumBaseRectHome.width()) < 2f
+                && Math.abs(mAviumCardH - mAviumBaseRectHome.height()) < 2f
+                && mAviumBlurValue <= 0.015f
+                && mAviumSiblingFadeValue <= 0.015f;
+        if (nearBase) {
+            clearAviumUnifiedCard();
+            if (mRecentsView != null) {
+                mRecentsView.setTranslationX(0f);
+                mRecentsView.setTranslationY(0f);
+                mAviumRecentsTransformApplied = false;
+                updateAviumOtherTaskViewsStyle(0f);
+            }
+            forceReapplyLauncherTransitionProgress();
+            if (getCurrentShiftValue() > 0.015f && !mAviumGestureEnded) {
+                applyAviumEarlyBlurredBackdrop();
+            } else {
+                restoreAviumDockVisuals(/* keepHomeVisible= */ false);
+            }
+            if (mRecentsAnimationTargets != null && mRemoteTargetHandles != null
+                    && mRemoteTargetHandles.length > 0) {
+                mRemoteTargetHandles[0].getTaskViewSimulator()
+                        .apply(mRemoteTargetHandles[0].getTransformParams());
+            }
+        }
+    }
+
+    private void updateAviumUnifiedCardTarget() {
+        if (isAviumFreeformGestureBlocked()
+                || mAviumFreeformPullAnimating
+                || mRecentsAnimationTargets == null
+                || mRemoteTargetHandles == null
+                || mRemoteTargetHandles.length == 0
+                || mDp == null) {
+            return;
+        }
+
+        TaskViewSimulator tvs = mRemoteTargetHandles[0].getTaskViewSimulator();
+        RectF tvsCrop = tvs.getCurrentCropRect();
+        if (tvsCrop.isEmpty()) {
+            return;
+        }
+        mAviumCardHomeToWindowMatrix.reset();
+        tvs.applyWindowToHomeRotation(mAviumCardHomeToWindowMatrix);
+
+        mAviumBaseRectHome.set(tvsCrop);
+        tvs.getCurrentMatrix().mapRect(mAviumBaseRectHome);
+        if (mAviumCardHomeToWindowMatrix.invert(mAviumWindowToHomeMatrix)) {
+            mAviumWindowToHomeMatrix.mapRect(mAviumBaseRectHome);
+        }
+        if (mAviumBaseRectHome.isEmpty()) {
+            return;
+        }
+
+        if (!resolveAviumFullUncroppedBounds(mAviumCardCropRectF)) {
+            mAviumCardCropRectF.set(tvsCrop);
+        }
+        mAviumCardCropRectF.roundOut(mAviumCardCropRect);
+        mAviumCardAspect = mAviumCardCropRectF.height() / Math.max(1f, mAviumCardCropRectF.width());
+
+        float hoverT = computeAviumHoverProgress();
+        float holdMorphT = mAviumFreeformOverlay != null
+                ? mAviumFreeformOverlay.getHoldMorphProgress()
+                : (mAviumGestureArmed ? 1f : 0f);
+        boolean wantActive = hoverT > 0.002f || mAviumGestureArmed || holdMorphT > 0.002f;
+        if (!wantActive && !mAviumCardActive) {
+            return;
+        }
+
+        ensureAviumCardSprings();
+        float baseCx = mAviumBaseRectHome.centerX();
+        float baseCy = mAviumBaseRectHome.centerY();
+        float baseW = mAviumBaseRectHome.width();
+        float baseH = mAviumBaseRectHome.height();
+        float baseRadius = tvs.getCurrentCornerRadius();
+
+        if (!mAviumCardActive) {
+            mAviumCardActive = true;
+            mAviumCardReturningToBase = false;
+            mAviumCardCx = baseCx;
+            mAviumCardCy = baseCy;
+            mAviumCardW = baseW;
+            mAviumCardH = baseH;
+            mAviumCardCropRadius = baseRadius;
+            mAviumBlurValue = 0f;
+            mAviumSiblingFadeValue = 0f;
+            mAviumCardCxHolder.setValue(baseCx);
+            mAviumCardCyHolder.setValue(baseCy);
+            mAviumCardWHolder.setValue(baseW);
+            mAviumCardHHolder.setValue(baseH);
+            mAviumCardRadiusHolder.setValue(baseRadius);
+            mAviumBlurHolder.setValue(0f);
+            mAviumSiblingFadeHolder.setValue(0f);
+            mAviumCardCxSpring.setStartValue(baseCx);
+            mAviumCardCySpring.setStartValue(baseCy);
+            mAviumCardWSpring.setStartValue(baseW);
+            mAviumCardHSpring.setStartValue(baseH);
+            mAviumCardRadiusSpring.setStartValue(baseRadius);
+            mAviumBlurSpring.setStartValue(0f);
+            mAviumSiblingFadeSpring.setStartValue(0f);
+        }
+
+        float targetCx;
+        float targetCy;
+        float targetW;
+        float targetH;
+        float targetRadius;
+        float targetBlur;
+
+        if (!wantActive) {
+            mAviumCardReturningToBase = true;
+            targetCx = baseCx;
+            targetCy = baseCy;
+            targetW = baseW;
+            targetH = baseH;
+            targetRadius = baseRadius;
+            targetBlur = 0f;
+        } else {
+            mAviumCardReturningToBase = false;
+            float screenW = getAviumScreenWidth();
+            float screenH = getAviumScreenHeight();
+            float density = mContext != null
+                    ? mContext.getResources().getDisplayMetrics().density : 1f;
+            boolean tablet = isAviumTablet();
+            float popupAspect;
+            float fullPinnedW;
+            if (tablet) {
+                boolean isLandApp = isAviumTabletLandscapeApp();
+                popupAspect = isLandApp
+                        ? (1f / AVIUM_POPUP_DEFAULT_RATIO) : AVIUM_POPUP_DEFAULT_RATIO;
+                float wmFullW = (isLandApp ? 340f : 220f) * density;
+                float wmFullH = isLandApp
+                        ? (wmFullW / AVIUM_POPUP_DEFAULT_RATIO)
+                        : (wmFullW * AVIUM_POPUP_DEFAULT_RATIO);
+                float gapRight = 24f * density;
+                float gapTop = 56f * density;
+                float maxPadW = (screenW - gapRight * 2f) * 0.42f;
+                float maxPadH = (screenH - gapTop - 52f * density) * 0.56f;
+                float padFit = Math.min(1f, Math.min(
+                        maxPadW / Math.max(1f, wmFullW), maxPadH / Math.max(1f, wmFullH)));
+                fullPinnedW = wmFullW * padFit;
+            } else {
+                boolean landscape = mAviumCardCropRectF.width() > mAviumCardCropRectF.height();
+                popupAspect = landscape
+                        ? (1f / AVIUM_POPUP_DEFAULT_RATIO) : AVIUM_POPUP_DEFAULT_RATIO;
+                float shortEdge = Math.min(screenW, screenH);
+                fullPinnedW = landscape
+                        ? (shortEdge * 0.28f * AVIUM_POPUP_DEFAULT_RATIO)
+                        : (shortEdge * 0.28f);
+            }
+
+            float maxCropRadius = Math.min(
+                    mAviumCardCropRectF.width(), mAviumCardCropRectF.height()) * 0.45f;
+            float upPer = computeAviumSwipePer();
+            float blendT = Math.max(hoverT, holdMorphT);
+
+            float hyperWidthScale = 1f - 0.6f * aviumLaterFriction(upPer / 0.5f, 1f, 1f);
+            float maxHoverW = tablet ? Math.min(screenW * 0.44f, 440f * density) : screenW;
+            float hoverW = Math.max(
+                    fullPinnedW * 0.96f, Math.min(maxHoverW, screenW * hyperWidthScale));
+            float hyperW = Utilities.mapRange(holdMorphT, hoverW, fullPinnedW * 0.96f);
+            float cardW = Utilities.mapRange(blendT, baseW, hyperW);
+
+            float cardAspect = Utilities.mapRange(holdMorphT, mAviumCardAspect, popupAspect);
+            float cardH = cardW * cardAspect;
+
+            float rawFingerX = mAviumHasTouchPos ? mAviumTouchX : baseCx;
+            float downXFrac = Utilities.boundToRange(mAviumDownX / screenW, 0.15f, 0.85f);
+            float hyperCx = rawFingerX + cardW * (0.5f - downXFrac);
+            float hyperBottom = screenH * (1f - 0.85f * aviumLaterFriction(upPer, 1f, 2f));
+            float hyperCy = hyperBottom - cardH * 0.5f;
+
+            float edgePad = Utilities.mapRange(holdMorphT, 14f, tablet ? 24f : 18f) * density;
+            float topInsetPx = mDp.getInsets() != null ? mDp.getInsets().top : 0f;
+            float minCx = cardW * 0.5f + edgePad;
+            float maxCx = Math.max(minCx, screenW - cardW * 0.5f - edgePad);
+            float topClearance = Utilities.mapRange(holdMorphT, 16f, 20f) * density;
+            float minCy = Math.max(topInsetPx + topClearance, 52f * density) + cardH * 0.5f;
+            float maxCy = Math.max(minCy, screenH - cardH * 0.5f - 16f * density);
+            float clampedHyperCx = Utilities.boundToRange(hyperCx, minCx, maxCx);
+            float clampedHyperCy = Utilities.boundToRange(hyperCy, minCy, maxCy);
+
+            targetCx = Utilities.mapRange(blendT, baseCx, clampedHyperCx);
+            targetCy = Utilities.mapRange(blendT, baseCy, clampedHyperCy);
+            targetW = cardW;
+            targetH = cardH;
+            float cardScale = Math.max(0.15f, targetW / Math.max(1f, mAviumCardCropRectF.width()));
+            float plushHoverRadius = Math.min(maxCropRadius,
+                    (AVIUM_HOVER_VISIBLE_CORNER_DP * density) / cardScale);
+            targetRadius = Utilities.mapRange(blendT, baseRadius, plushHoverRadius);
+            targetBlur = Math.max(hoverT * 0.82f, holdMorphT);
+        }
+
+        animateAviumSpring(mAviumCardCxSpring, mAviumCardCx, targetCx);
+        animateAviumSpring(mAviumCardCySpring, mAviumCardCy, targetCy);
+        animateAviumSpring(mAviumCardWSpring, mAviumCardW, targetW);
+        animateAviumSpring(mAviumCardHSpring, mAviumCardH, targetH);
+        animateAviumSpring(mAviumCardRadiusSpring, mAviumCardCropRadius, targetRadius);
+        animateAviumSpring(mAviumBlurSpring, mAviumBlurValue, targetBlur);
+        float targetSiblingFade = (wantActive && mAviumGestureArmed) ? 1f : 0f;
+        mAviumSiblingFadeSpring.getSpring()
+                .setStiffness(targetSiblingFade > 0.5f
+                        ? AVIUM_SIBLING_HIDE_STIFFNESS
+                        : AVIUM_SIBLING_SHOW_STIFFNESS)
+                .setDampingRatio(AVIUM_SIBLING_FADE_DAMPING);
+        animateAviumSpring(mAviumSiblingFadeSpring, mAviumSiblingFadeValue, targetSiblingFade);
+        applyAviumUnifiedCardSurface();
+    }
+
+    private void applyAviumUnifiedCardSurface() {
+        if (!mAviumCardActive
+                || mAviumFreeformPullAnimating
+                || mRecentsAnimationTargets == null
+                || mRemoteTargetHandles == null
+                || mRemoteTargetHandles.length == 0
+                || mAviumCardCropRectF.isEmpty()) {
+            return;
+        }
+        float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        float w = Math.max(24f * density, mAviumCardW);
+        float h = Math.max(24f * density, mAviumCardH);
+        mAviumCardRectHome.set(
+                mAviumCardCx - w * 0.5f, mAviumCardCy - h * 0.5f,
+                mAviumCardCx + w * 0.5f, mAviumCardCy + h * 0.5f);
+
+        mAviumCardHomeToWindowMatrix.mapRect(mAviumCardWindowRect, mAviumCardRectHome);
+        computeAviumUniformCropAndMatrix(
+                mAviumCardCropRectF, mAviumCardWindowRect, mAviumCardCropRect,
+                mAviumCardDrawMatrix);
+
+        TransformParams params = mRemoteTargetHandles[0].getTransformParams();
+        params.setTargetAlpha(1f).setCornerRadius(mAviumCardCropRadius);
+        params.applySurfaceParams(params.createSurfaceParams(
+                (builder, app, p) -> builder
+                        .setMatrix(mAviumCardDrawMatrix)
+                        .setWindowCrop(mAviumCardCropRect)
+                        .setCornerRadius(p.getCornerRadius())));
+
+        if (mAviumFreeformOverlay != null) {
+            float visibleRadius = mAviumCardDrawMatrix.mapRadius(mAviumCardCropRadius);
+            mAviumFreeformOverlay.updateWindowBounds(mAviumCardRectHome, visibleRadius);
+        }
+        syncAviumRecentsTransformToCard();
+    }
+
+    private void captureAviumBaseRecentsTransform() {
+        if (mRecentsView == null || mAviumRecentsTransformApplied) {
+            return;
+        }
+        mAviumBaseRecentsScale = mRecentsView.getScaleX();
+        mAviumBaseRecentsTransX = 0f;
+        mAviumBaseRecentsTransY = 0f;
+        mAviumHasBaseRecentsTransform = true;
+    }
+
+    private void forceReapplyLauncherTransitionProgress() {
+        if (mLauncherTransitionController == null
+                || !canCreateNewOrUpdateExistingLauncherTransitionController()
+                || mAviumFreeformPullAnimating
+                || mAviumFreeformCommitPending
+                || mAviumFreeformLaunched) {
+            return;
+        }
+        float progress = Math.max(getCurrentShiftValue(), getScaleProgressDueToScroll());
+        float nudge = progress > 0.01f ? progress - 0.002f : progress + 0.002f;
+        mLauncherTransitionController.setProgress(nudge, mDragLengthFactor);
+        mLauncherTransitionController.setProgress(progress, mDragLengthFactor);
+        captureAviumBaseRecentsTransform();
+    }
+
+    private void syncAviumRecentsTransformToCard() {
+        if (mRecentsView == null
+                || mAviumFreeformPullAnimating
+                || mAviumFreeformCommitPending
+                || mAviumFreeformLaunched
+                || mAviumCardRectHome.isEmpty()) {
+            return;
+        }
+        if (!mAviumHasBaseRecentsTransform) {
+            captureAviumBaseRecentsTransform();
+        }
+        float rvPivotX = mRecentsView.getLeft() + mRecentsView.getPivotX();
+        float rvPivotY = mRecentsView.getTop() + mRecentsView.getPivotY();
+        TaskView runningTv = mRecentsView.getRunningTaskView();
+        Rect taskSize = mRecentsView.getLastComputedTaskSize();
+        if (runningTv != null && taskSize != null && !taskSize.isEmpty()) {
+            float thumbTopMargin = 0f;
+            float localCx = mRecentsView.getLeft() + runningTv.getLeft()
+                    + runningTv.getTranslationX() + runningTv.getWidth() * 0.5f
+                    - mRecentsView.getScrollX();
+            float localCy = mRecentsView.getTop() + runningTv.getTop()
+                    + runningTv.getTranslationY() + thumbTopMargin
+                    + taskSize.height() * 0.5f - mRecentsView.getScrollY();
+            float newScale = Utilities.boundToRange(
+                    mAviumCardRectHome.width() / Math.max(1f, taskSize.width()),
+                    0.22f, 1.5f);
+            float newTransX = mAviumCardRectHome.centerX() - rvPivotX
+                    - (localCx - rvPivotX) * newScale;
+            float newTransY = mAviumCardRectHome.centerY() - rvPivotY
+                    - (localCy - rvPivotY) * newScale;
+            mRecentsView.setScaleX(newScale);
+            mRecentsView.setScaleY(newScale);
+            mRecentsView.setTranslationX(newTransX);
+            mRecentsView.setTranslationY(newTransY);
+            mAviumRecentsTransformApplied = true;
+            return;
+        }
+        if (mAviumBaseRectHome.isEmpty()) {
+            return;
+        }
+        float relScale = Utilities.boundToRange(
+                mAviumCardRectHome.width() / Math.max(1f, mAviumBaseRectHome.width()),
+                0.22f, 1.5f);
+        float rvScale = Math.max(0.05f, mAviumBaseRecentsScale);
+        float newScale = rvScale * relScale;
+        float newTransX = mAviumCardRectHome.centerX() - rvPivotX
+                - (mAviumBaseRectHome.centerX() - rvPivotX - mAviumBaseRecentsTransX) * relScale;
+        float newTransY = mAviumCardRectHome.centerY() - rvPivotY
+                - (mAviumBaseRectHome.centerY() - rvPivotY - mAviumBaseRecentsTransY) * relScale;
+        mRecentsView.setScaleX(newScale);
+        mRecentsView.setScaleY(newScale);
+        mRecentsView.setTranslationX(newTransX);
+        mRecentsView.setTranslationY(newTransY);
+        mAviumRecentsTransformApplied = true;
+    }
+
+    private void clearAviumUnifiedCard() {
+        if (mAviumCardCxSpring != null) {
+            mAviumCardCxSpring.cancel();
+        }
+        if (mAviumCardCySpring != null) {
+            mAviumCardCySpring.cancel();
+        }
+        if (mAviumCardWSpring != null) {
+            mAviumCardWSpring.cancel();
+        }
+        if (mAviumCardHSpring != null) {
+            mAviumCardHSpring.cancel();
+        }
+        if (mAviumCardRadiusSpring != null) {
+            mAviumCardRadiusSpring.cancel();
+        }
+        if (mAviumBlurSpring != null) {
+            mAviumBlurSpring.cancel();
+        }
+        if (mAviumSiblingFadeSpring != null) {
+            mAviumSiblingFadeSpring.cancel();
+        }
+        if (mAviumSyncReturnAnim != null) {
+            ValueAnimator anim = mAviumSyncReturnAnim;
+            mAviumSyncReturnAnim = null;
+            anim.cancel();
+        }
+        mAviumCardActive = false;
+        mAviumCardReturningToBase = false;
+        mAviumSyncReturnActive = false;
+        mAviumBlurValue = 0f;
+        mAviumBlurHolder.setValue(0f);
+        mAviumSiblingFadeValue = 0f;
+        mAviumSiblingFadeHolder.setValue(0f);
+    }
+
+    private static void computeAviumUniformCropAndMatrix(
+            @NonNull RectF fullBufferBounds,
+            @NonNull RectF targetWindowRect,
+            @NonNull Rect outCrop,
+            @NonNull Matrix outMatrix) {
+        float bufW = Math.max(1f, fullBufferBounds.width());
+        float bufH = Math.max(1f, fullBufferBounds.height());
+        float winW = Math.max(1f, targetWindowRect.width());
+        float winH = Math.max(1f, targetWindowRect.height());
+        float scaleX = winW / bufW;
+        float scaleY = winH / bufH;
+        float scale = Math.max(scaleX, scaleY);
+        int cropW = Math.max(1, Math.min(Math.round(bufW), Math.round(winW / scale)));
+        int cropH = Math.max(1, Math.min(Math.round(bufH), Math.round(winH / scale)));
+        outCrop.set(0, 0, cropW, cropH);
+        outMatrix.setScale(scale, scale);
+        outMatrix.postTranslate(targetWindowRect.left, targetWindowRect.top);
+    }
+
+    private void applyAviumSynchronizedReturnToRecents() {
+        if (!mAviumSyncReturnActive
+                || mRecentsAnimationTargets == null
+                || mRemoteTargetHandles == null
+                || mRemoteTargetHandles.length == 0
+                || mAviumCardCropRectF.isEmpty()) {
+            return;
+        }
+        TaskViewSimulator tvs = mRemoteTargetHandles[0].getTaskViewSimulator();
+        RectF tvsCrop = tvs.getCurrentCropRect();
+        if (tvsCrop.isEmpty()) {
+            return;
+        }
+        mAviumCardHomeToWindowMatrix.reset();
+        tvs.applyWindowToHomeRotation(mAviumCardHomeToWindowMatrix);
+
+        mAviumBaseRectHome.set(tvsCrop);
+        tvs.getCurrentMatrix().mapRect(mAviumBaseRectHome);
+        if (mAviumCardHomeToWindowMatrix.invert(mAviumWindowToHomeMatrix)) {
+            mAviumWindowToHomeMatrix.mapRect(mAviumBaseRectHome);
+        }
+        if (mAviumBaseRectHome.isEmpty()) {
+            return;
+        }
+
+        boolean returningToFullscreen = mAviumSyncReturnEndShift <= 0.01f;
+        float rawT;
+        float t;
+        if (returningToFullscreen) {
+            float span = mAviumSyncReturnStartShift - mAviumSyncReturnEndShift;
+            rawT = Math.abs(span) > 0.01f
+                    ? Utilities.boundToRange(
+                            (mAviumSyncReturnStartShift - getCurrentShiftValue()) / span, 0f, 1f)
+                    : 1f;
+            t = aviumSmoothstep(0f, 1f, rawT);
+        } else {
+            if (mAviumSyncReturnAnim != null) {
+                rawT = mAviumSyncReturnAnim.getAnimatedFraction();
+            } else {
+                long elapsed = Math.max(0L,
+                        SystemClock.uptimeMillis() - mAviumSyncReturnStartTimeMs);
+                rawT = Utilities.boundToRange(
+                        elapsed / (float) Math.max(1L, mAviumSyncReturnDurationMs), 0f, 1f);
+            }
+            t = AVIUM_RECENTS_CROSSFADE_INTERPOLATOR.getInterpolation(rawT);
+        }
+
+        float cx = Utilities.mapRange(t, mAviumSyncReturnStartRect.centerX(), mAviumBaseRectHome.centerX());
+        float cy = Utilities.mapRange(t, mAviumSyncReturnStartRect.centerY(), mAviumBaseRectHome.centerY());
+        float w = Utilities.mapRange(t, mAviumSyncReturnStartRect.width(), mAviumBaseRectHome.width());
+        float h = Utilities.mapRange(t, mAviumSyncReturnStartRect.height(), mAviumBaseRectHome.height());
+        mAviumCardRectHome.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
+
+        float cropRadius = Utilities.mapRange(t, mAviumSyncReturnStartRadius, tvs.getCurrentCornerRadius());
+        mAviumCardHomeToWindowMatrix.mapRect(mAviumCardWindowRect, mAviumCardRectHome);
+        computeAviumUniformCropAndMatrix(
+                mAviumCardCropRectF, mAviumCardWindowRect, mAviumCardCropRect,
+                mAviumCardDrawMatrix);
+
+        TransformParams params = mRemoteTargetHandles[0].getTransformParams();
+        params.setTargetAlpha(1f).setCornerRadius(cropRadius);
+        params.applySurfaceParams(params.createSurfaceParams(
+                (builder, app, p) -> builder
+                        .setMatrix(mAviumCardDrawMatrix)
+                        .setWindowCrop(mAviumCardCropRect)
+                        .setCornerRadius(p.getCornerRadius())));
+
+        float blurT = mAviumSyncReturnStartBlur * (1f - t);
+        float dockRevealT = mAviumSyncReturnStartDockReveal * (1f - t);
+        float recentsFadeT = returningToFullscreen
+                ? 1f
+                : mAviumSyncReturnStartSiblingFade * (1f - t);
+        mAviumSyncReturnCurDockRevealT = dockRevealT;
+        mAviumSyncReturnCurBlurT = blurT;
+        mAviumSyncReturnCurRecentsFadeT = recentsFadeT;
+        applyAviumDockVisuals(dockRevealT, blurT, recentsFadeT, /* releaseMode= */ false);
+        syncAviumRecentsTransformToCard();
+
+        if (rawT >= 0.995f) {
+            clearAviumUnifiedCard();
+            restoreAviumDockVisuals(/* keepHomeVisible= */ false);
+            forceReapplyLauncherTransitionProgress();
+        }
+    }
+
+    private void updateAviumFreeformGestureHint() {
+        if (mAviumGestureEnded
+                || mGestureState.getEndTarget() != null
+                || mAviumFreeformCommitPending
+                || mAviumFreeformPullAnimating) {
+            return;
+        }
+        if (isAviumFreeformGestureBlocked() || mContainer == null) {
+            dismissAviumFreeformOverlay(/* immediate= */ false);
+            return;
+        }
+
+        final float shift = getCurrentShiftValue();
+        final float orbAppear = computeAviumOrbAppearProgress();
+        final boolean armed = isAviumInTopRightZone(mAviumGestureArmed, shift);
+        if (orbAppear <= 0.002f && !armed) {
+            dismissAviumFreeformOverlay(/* immediate= */ false);
+            return;
+        }
+        mAviumGestureArmed = armed;
+        if (armed) {
+            mAviumLastArmedTimeMs = SystemClock.uptimeMillis();
+        }
+
+        AviumFreeformGestureOverlayView overlay = ensureAviumFreeformOverlay();
+        if (overlay == null) {
+            return;
+        }
+        if (!mAviumCardActive) {
+            updateAviumOverlayWindowBounds();
+        }
+
+        final float proximity = computeAviumOrbProximity(overlay);
+
+        AviumFreeformGestureOverlayView.State prevState = overlay.getState();
+        overlay.updateGesture(orbAppear, proximity, armed);
+        AviumFreeformGestureOverlayView.State nextState = overlay.getState();
+        if (prevState != nextState) {
+            if (nextState == AviumFreeformGestureOverlayView.State.ARMED) {
+                playAviumFreeformHaptic(
+                        VibrationEffect.Composition.PRIMITIVE_CLICK,
+                        AVIUM_HAPTIC_ARM_SCALE,
+                        AVIUM_HAPTIC_ARM_FALLBACK);
+                updateAviumUnifiedCardTarget();
+            } else if (prevState == AviumFreeformGestureOverlayView.State.HIDDEN
+                    && nextState == AviumFreeformGestureOverlayView.State.APPROACHING) {
+                playAviumFreeformHaptic(
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                        AVIUM_HAPTIC_APPROACH_SCALE,
+                        AVIUM_HAPTIC_TICK_FALLBACK);
+            } else if (prevState == AviumFreeformGestureOverlayView.State.ARMED
+                    && nextState == AviumFreeformGestureOverlayView.State.APPROACHING) {
+                playAviumFreeformHaptic(
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                        AVIUM_HAPTIC_DISARM_SCALE,
+                        AVIUM_HAPTIC_TICK_FALLBACK);
+                updateAviumUnifiedCardTarget();
+            }
+        }
+    }
+
+    private float getAviumPinnedBufferCornerRadiusPx() {
+        if (mContext != null) {
+            try {
+                Resources popUpRes = mContext.getPackageManager()
+                        .getResourcesForApplication("org.avium.popupview.res");
+                int apexResId = popUpRes.getIdentifier(
+                        "pinned_window_corner_radius", "dimen", "org.avium.popupview.res");
+                if (apexResId != 0) {
+                    return popUpRes.getDimensionPixelSize(apexResId);
+                }
+            } catch (Exception ignored) {
+                // Fall back to framework resource or dp constant below.
+            }
+        }
+        int resId = Resources.getSystem().getIdentifier(
+                "pinned_window_corner_radius", "dimen", "android");
+        if (resId != 0) {
+            return Resources.getSystem().getDimensionPixelSize(resId);
+        }
+        float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        return AVIUM_PINNED_BUFFER_CORNER_RADIUS_DP * density;
+    }
+
+    private static float aviumSmoothstep(float edge0, float edge1, float x) {
+        if (Math.abs(edge1 - edge0) < 1e-6f) {
+            return x >= edge1 ? 1f : 0f;
+        }
+        float t = Math.max(0f, Math.min(1f, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static float computeAviumDockRevealProgress(float blurT, float holdMorphT) {
+        return 1f;
+    }
+
+    private void cancelAnyPreviousAviumBackdropExit() {
+        if (sAviumActiveBackdropExitOwner != null) {
+            AbsSwipeUpHandler<?, ?, ?> prev = sAviumActiveBackdropExitOwner.get();
+            sAviumActiveBackdropExitOwner = null;
+            if (prev != null && prev != this) {
+                prev.finishOrCancelAviumBackdropExitImmediate();
+            }
+        }
+    }
+
+    private boolean isAviumBackdropExitStateValid(
+            @Nullable QuickstepLauncher launcher, boolean toHome) {
+        if (launcher == null || launcher.isDestroyed()) {
+            return false;
+        }
+        StateManager<LauncherState, ?> stateManager = launcher.getStateManager();
+        if (stateManager == null) {
+            return false;
+        }
+        LauncherState expectedState = toHome ? LauncherState.NORMAL : LauncherState.OVERVIEW;
+        LauncherState currentState = stateManager.getState();
+        LauncherState targetState = stateManager.getTargetState();
+        if (currentState == expectedState) {
+            mAviumBackdropExitReachedExpectedState = true;
+        }
+        if (mHasEndedLauncherTransition || mAviumBackdropExitReachedExpectedState) {
+            return currentState == expectedState
+                    && (targetState == null || targetState == expectedState);
+        }
+        if (toHome) {
+            boolean currentAllowed = currentState == LauncherState.NORMAL
+                    || currentState == LauncherState.BACKGROUND_APP
+                    || currentState == LauncherState.OVERVIEW;
+            boolean targetAllowed = targetState == null
+                    || targetState == LauncherState.NORMAL
+                    || targetState == LauncherState.BACKGROUND_APP
+                    || targetState == LauncherState.OVERVIEW;
+            return currentAllowed && targetAllowed;
+        }
+        boolean currentAllowed = currentState == LauncherState.OVERVIEW
+                || currentState == LauncherState.BACKGROUND_APP;
+        boolean targetAllowed = targetState == null
+                || targetState == LauncherState.OVERVIEW
+                || targetState == LauncherState.BACKGROUND_APP;
+        return currentAllowed && targetAllowed;
+    }
+
+    private void unregisterAviumBackdropExitStateListener() {
+        if (mAviumBackdropExitStateListener != null
+                && mAviumBackdropExitListenerLauncher != null) {
+            StateManager<LauncherState, ?> stateManager =
+                    mAviumBackdropExitListenerLauncher.getStateManager();
+            if (stateManager != null) {
+                stateManager.removeStateListener(mAviumBackdropExitStateListener);
+            }
+        }
+        mAviumBackdropExitStateListener = null;
+        mAviumBackdropExitListenerLauncher = null;
+    }
+
+    private void clearAviumWorkspaceBlurOnly(@Nullable QuickstepLauncher launcher) {
+        if (launcher != null && !launcher.isDestroyed()) {
+            List<View> blurTargets = launcher.getDepthBlurTargets();
+            if (blurTargets != null) {
+                for (View target : blurTargets) {
+                    if (target != null) {
+                        target.setRenderEffect(null);
+                    }
+                }
+            }
+        }
+        mAviumDockEffectsActive = false;
+        mAviumSavedWorkspaceSnapshot = false;
+        mAviumRecentsTransformApplied = false;
+        mAviumHasBaseRecentsTransform = false;
+        mAviumLastAppliedBlurPx = -1f;
+        mAviumCachedBlurEffect = null;
+    }
+
+    private void abortAviumBackdropExitDueToStateChange(@Nullable QuickstepLauncher launcher) {
+        cancelAviumBackdropExitAnim();
+        clearAviumWorkspaceBlurOnly(launcher);
+    }
+
+    private void finishOrCancelAviumBackdropExitImmediate() {
+        boolean keepHome = mAviumBackdropExitToHome;
+        QuickstepLauncher launcher = (mContainer instanceof QuickstepLauncher)
+                ? (QuickstepLauncher) mContainer : null;
+        if (!isAviumBackdropExitStateValid(launcher, keepHome)) {
+            abortAviumBackdropExitDueToStateChange(launcher);
+            return;
+        }
+        cancelAviumBackdropExitAnim();
+        restoreAviumDockVisuals(/* keepHomeVisible= */ keepHome);
+    }
+
+    private void cancelAviumBackdropExitAnim() {
+        unregisterAviumBackdropExitStateListener();
+        if (mAviumBackdropExitAnim != null) {
+            ValueAnimator anim = mAviumBackdropExitAnim;
+            mAviumBackdropExitAnim = null;
+            anim.cancel();
+        }
+        mAviumBackdropExitReachedExpectedState = false;
+        if (sAviumActiveBackdropExitOwner != null && sAviumActiveBackdropExitOwner.get() == this) {
+            sAviumActiveBackdropExitOwner = null;
+        }
+    }
+
+    private void applyAviumEarlyBlurredBackdrop() {
+        if (!(mContainer instanceof QuickstepLauncher)
+                || isAviumFreeformGestureBlocked()
+                || mAviumFreeformPullAnimating
+                || mAviumFreeformCommitPending
+                || mAviumFreeformLaunched) {
+            return;
+        }
+        cancelAnyPreviousAviumBackdropExit();
+        cancelAviumBackdropExitAnim();
+        QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
+        Workspace<?> workspace = launcher.getWorkspace();
+        Hotseat hotseat = launcher.getHotseat();
+        DepthController<?, ?> depthController = launcher.getDepthController();
+
+        if (!mAviumSavedWorkspaceSnapshot) {
+            mAviumSavedWorkspaceSnapshot = true;
+            if (depthController != null) {
+                mAviumSavedDepth = depthController.stateDepth.getValue();
+            }
+            if (workspace != null) {
+                mAviumSavedWorkspaceScale = workspace.getScaleX();
+                mAviumSavedWorkspaceTransY = workspace.getTranslationY();
+                mAviumSavedWorkspaceAlpha = workspace.getAlpha();
+                mAviumSavedShortcutsAlpha = 0f;
+                int savedPage = workspace.getCurrentPage();
+                if (savedPage >= 0 && savedPage < workspace.getChildCount()) {
+                    View savedChild = workspace.getChildAt(savedPage);
+                    if (savedChild instanceof CellLayout) {
+                        View savedShortcuts = ((CellLayout) savedChild).getShortcutsAndWidgets();
+                        if (savedShortcuts != null) {
+                            mAviumSavedShortcutsAlpha = savedShortcuts.getAlpha();
+                        }
+                    }
+                }
+                View pageIndicator = workspace.getPageIndicator();
+                if (pageIndicator != null) {
+                    mAviumSavedPageIndicatorAlpha = pageIndicator.getAlpha();
+                }
+            }
+            if (hotseat != null) {
+                mAviumSavedHotseatScale = hotseat.getScaleX();
+                mAviumSavedHotseatTransY = hotseat.getTranslationY();
+                mAviumSavedHotseatAlpha = hotseat.getAlpha();
+                mAviumSavedHotseatVis = hotseat.getVisibility();
+            }
+        }
+        mAviumDockEffectsActive = true;
+
+        View scrimView = launcher.getScrimView();
+        if (scrimView != null) {
+            scrimView.setAlpha(0f);
+        }
+        if (workspace != null) {
+            workspace.setScaleX(1f);
+            workspace.setScaleY(1f);
+            workspace.setTranslationY(0f);
+            workspace.setAlpha(1f);
+            int currentPage = workspace.getCurrentPage();
+            int childCount = workspace.getChildCount();
+            for (int i = 0; i < childCount; i++) {
+                View child = workspace.getChildAt(i);
+                if (child instanceof CellLayout) {
+                    View shortcuts = ((CellLayout) child).getShortcutsAndWidgets();
+                    if (shortcuts != null && i == currentPage) {
+                        shortcuts.setAlpha(1f);
+                    }
+                }
+            }
+            View pageIndicator = workspace.getPageIndicator();
+            if (pageIndicator != null) {
+                pageIndicator.setAlpha(1f);
+            }
+        }
+        if (hotseat != null && !isAviumTaskbarPresent()) {
+            hotseat.setVisibility(View.VISIBLE);
+            hotseat.setScaleX(1f);
+            hotseat.setScaleY(1f);
+            hotseat.setTranslationY(0f);
+            hotseat.setAlpha(1f);
+        }
+        float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        applyAviumWorkspaceBlur(launcher, AVIUM_DOCK_MAX_BLUR_DP * density);
+    }
+
+    private void startAviumBackdropExitAnim(boolean toHome) {
+        startAviumBackdropExitAnim(toHome, 1f, 1f, mAviumSiblingFadeValue);
+    }
+
+    private void startAviumBackdropExitAnim(
+            boolean toHome, float startRevealT, float startBlurT, float startSiblingFadeT) {
+        cancelAnyPreviousAviumBackdropExit();
+        cancelAviumBackdropExitAnim();
+        if (!mAviumDockEffectsActive || !(mContainer instanceof QuickstepLauncher)) {
+            restoreAviumDockVisuals(/* keepHomeVisible= */ toHome);
+            return;
+        }
+        final QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
+        mAviumBackdropExitReachedExpectedState = false;
+        if (!isAviumBackdropExitStateValid(launcher, toHome)) {
+            clearAviumWorkspaceBlurOnly(launcher);
+            return;
+        }
+        final DepthController<?, ?> depthController = launcher.getDepthController();
+        final float startDepth = depthController != null
+                ? depthController.stateDepth.getValue() : mAviumSavedDepth;
+        final float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        final float startBlurPx = mAviumLastAppliedBlurPx > 0.5f
+                ? mAviumLastAppliedBlurPx : (AVIUM_DOCK_MAX_BLUR_DP * density);
+        final float clampedStartReveal = Math.max(0f, Math.min(1f, startRevealT));
+        final float clampedStartBlur = Math.max(0f, Math.min(1f, startBlurT));
+        final float clampedStartSiblingFade = Math.max(0f, Math.min(1f, startSiblingFadeT));
+
+        mAviumBackdropExitToHome = toHome;
+        mAviumBackdropExitRevealT = clampedStartReveal;
+        mAviumBackdropExitBlurT = clampedStartBlur;
+        mAviumBackdropExitSiblingFadeT = clampedStartSiblingFade;
+        mAviumBackdropExitDepth = startDepth;
+        mAviumBackdropExitBlurPx = startBlurPx;
+
+        final LauncherState expectedState = toHome ? LauncherState.NORMAL : LauncherState.OVERVIEW;
+        StateManager<LauncherState, ?> stateManager = launcher.getStateManager();
+        if (stateManager != null) {
+            mAviumBackdropExitListenerLauncher = launcher;
+            mAviumBackdropExitStateListener = new StateManager.StateListener<LauncherState>() {
+                @Override
+                public void onStateTransitionStart(LauncherState toState) {
+                    if (toState == expectedState) {
+                        mAviumBackdropExitReachedExpectedState = true;
+                        return;
+                    }
+                    if (!isAviumBackdropExitStateValid(launcher, toHome)) {
+                        abortAviumBackdropExitDueToStateChange(launcher);
+                    }
+                }
+
+                @Override
+                public void onStateTransitionComplete(LauncherState finalState) {
+                    if (finalState == expectedState) {
+                        mAviumBackdropExitReachedExpectedState = true;
+                        return;
+                    }
+                    if (!isAviumBackdropExitStateValid(launcher, toHome)) {
+                        abortAviumBackdropExitDueToStateChange(launcher);
+                    }
+                }
+            };
+            stateManager.addStateListener(mAviumBackdropExitStateListener);
+        }
+
+        ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
+        long exitDuration = toHome
+                ? 190L
+                : Math.max(120L, Math.round(280L * Math.max(0.25f, clampedStartReveal)));
+        anim.setDuration(exitDuration);
+        anim.setInterpolator(toHome
+                ? AVIUM_PULL_INTERPOLATOR
+                : AVIUM_RECENTS_CROSSFADE_INTERPOLATOR);
+        anim.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            if (toHome) {
+                mAviumBackdropExitDepth = Utilities.mapRange(t, startDepth, 0f);
+                mAviumBackdropExitBlurPx = Utilities.mapRange(t, startBlurPx, 0f);
+            } else {
+                mAviumBackdropExitRevealT = clampedStartReveal * (1f - t);
+                mAviumBackdropExitBlurT = clampedStartBlur * (1f - t);
+                mAviumBackdropExitSiblingFadeT = clampedStartSiblingFade * (1f - t);
+            }
+            reapplyAviumBackdropExitFrame();
+        });
+        anim.addListener(new AnimatorListenerAdapter() {
+            private boolean mAnimCanceled = false;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                mAnimCanceled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (mAviumBackdropExitAnim == animation) {
+                    mAviumBackdropExitAnim = null;
+                }
+                unregisterAviumBackdropExitStateListener();
+                if (sAviumActiveBackdropExitOwner != null
+                        && sAviumActiveBackdropExitOwner.get() == AbsSwipeUpHandler.this) {
+                    sAviumActiveBackdropExitOwner = null;
+                }
+                if (!mAnimCanceled) {
+                    if (isAviumBackdropExitStateValid(launcher, toHome)) {
+                        restoreAviumDockVisuals(/* keepHomeVisible= */ toHome);
+                    } else {
+                        clearAviumWorkspaceBlurOnly(launcher);
+                    }
+                }
+                mAviumBackdropExitReachedExpectedState = false;
+            }
+        });
+        mAviumBackdropExitAnim = anim;
+        sAviumActiveBackdropExitOwner = new WeakReference<>(this);
+        reapplyAviumBackdropExitFrame();
+        if (mAviumBackdropExitAnim == anim) {
+            anim.start();
+        }
+    }
+
+    private void reapplyAviumBackdropExitFrame() {
+        if (!mAviumDockEffectsActive || !(mContainer instanceof QuickstepLauncher)) {
+            return;
+        }
+        QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
+        if (!isAviumBackdropExitStateValid(launcher, mAviumBackdropExitToHome)) {
+            abortAviumBackdropExitDueToStateChange(launcher);
+            return;
+        }
+        if (mAviumBackdropExitToHome) {
+            DepthController<?, ?> depthController = launcher.getDepthController();
+            if (depthController != null) {
+                depthController.stateDepth.setValue(mAviumBackdropExitDepth);
+            }
+            Workspace<?> workspace = launcher.getWorkspace();
+            if (workspace != null) {
+                workspace.setScaleX(1f);
+                workspace.setScaleY(1f);
+                workspace.setTranslationY(0f);
+                workspace.setAlpha(1f);
+                int currentPage = workspace.getCurrentPage();
+                int childCount = workspace.getChildCount();
+                for (int i = 0; i < childCount; i++) {
+                    View child = workspace.getChildAt(i);
+                    if (child instanceof CellLayout) {
+                        View shortcuts = ((CellLayout) child).getShortcutsAndWidgets();
+                        if (shortcuts != null && i == currentPage) {
+                            shortcuts.setAlpha(1f);
+                        }
+                    }
+                }
+                View pageIndicator = workspace.getPageIndicator();
+                if (pageIndicator != null) {
+                    pageIndicator.setAlpha(1f);
+                }
+            }
+            Hotseat hotseat = launcher.getHotseat();
+            if (hotseat != null && !isAviumTaskbarPresent()) {
+                hotseat.setVisibility(View.VISIBLE);
+                hotseat.setScaleX(1f);
+                hotseat.setScaleY(1f);
+                hotseat.setTranslationY(0f);
+                hotseat.setAlpha(1f);
+            }
+            applyAviumWorkspaceBlur(launcher, mAviumBackdropExitBlurPx);
+        } else {
+            applyAviumDockVisuals(
+                    mAviumBackdropExitRevealT,
+                    mAviumBackdropExitBlurT,
+                    mAviumBackdropExitSiblingFadeT,
+                    /* releaseMode= */ false);
+        }
+    }
+
+    private void applyAviumDockVisuals(
+            float dockRevealT, float blurStrengthT, float recentsFadeT, boolean releaseMode) {
+        if (!(mContainer instanceof QuickstepLauncher)) {
+            updateAviumOtherTaskViewsAlpha(Math.max(0f, 1f - recentsFadeT));
+            return;
+        }
+        if (!mAviumSavedWorkspaceSnapshot) {
+            cancelAnyPreviousAviumBackdropExit();
+        }
+        QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
+        Workspace<?> workspace = launcher.getWorkspace();
+        Hotseat hotseat = launcher.getHotseat();
+        DepthController<?, ?> depthController = launcher.getDepthController();
+
+        if (!mAviumSavedWorkspaceSnapshot) {
+            mAviumSavedWorkspaceSnapshot = true;
+            if (depthController != null) {
+                mAviumSavedDepth = depthController.stateDepth.getValue();
+            }
+            if (workspace != null) {
+                mAviumSavedWorkspaceScale = workspace.getScaleX();
+                mAviumSavedWorkspaceTransY = workspace.getTranslationY();
+                mAviumSavedWorkspaceAlpha = workspace.getAlpha();
+                mAviumSavedShortcutsAlpha = 0f;
+                int savedPage = workspace.getCurrentPage();
+                if (savedPage >= 0 && savedPage < workspace.getChildCount()) {
+                    View savedChild = workspace.getChildAt(savedPage);
+                    if (savedChild instanceof CellLayout) {
+                        View savedShortcuts = ((CellLayout) savedChild).getShortcutsAndWidgets();
+                        if (savedShortcuts != null) {
+                            mAviumSavedShortcutsAlpha = savedShortcuts.getAlpha();
+                        }
+                    }
+                }
+                View pageIndicator = workspace.getPageIndicator();
+                if (pageIndicator != null) {
+                    mAviumSavedPageIndicatorAlpha = pageIndicator.getAlpha();
+                }
+            }
+            if (hotseat != null) {
+                mAviumSavedHotseatScale = hotseat.getScaleX();
+                mAviumSavedHotseatTransY = hotseat.getTranslationY();
+                mAviumSavedHotseatAlpha = hotseat.getAlpha();
+                mAviumSavedHotseatVis = hotseat.getVisibility();
+            }
+        }
+        mAviumDockEffectsActive = true;
+
+        float chromeAlpha = Math.max(0f, 1f - recentsFadeT);
+        float scrimAlpha = releaseMode
+                ? chromeAlpha
+                : Math.min(chromeAlpha, Math.max(0f, 1f - dockRevealT));
+        float actionsAlpha = (!releaseMode && mAviumGestureEnded && recentsFadeT <= 0.01f)
+                ? Math.min(chromeAlpha, aviumSmoothstep(0f, 0.72f, 1f - dockRevealT))
+                : scrimAlpha;
+        if (mRecentsView != null) {
+            if (mAviumCardActive || mAviumFreeformPullAnimating || mAviumSyncReturnActive) {
+                mRecentsView.setRunningTaskHidden(true);
+            }
+            mRecentsView.setAlpha(releaseMode ? chromeAlpha : 1f);
+            View clearAll = mRecentsView.getClearAllButton();
+            if (clearAll != null) {
+                clearAll.setAlpha(actionsAlpha);
+            }
+        }
+        updateAviumOtherTaskViewsStyle(recentsFadeT);
+        View actionsView = launcher.getActionsView();
+        if (actionsView != null) {
+            actionsView.setAlpha(actionsAlpha);
+        }
+        View scrimView = launcher.getScrimView();
+        if (scrimView != null) {
+            scrimView.setAlpha(scrimAlpha);
+        }
+
+        if (workspace != null) {
+            float wsScale = Utilities.mapRange(dockRevealT, mAviumSavedWorkspaceScale, 1f);
+            float wsTransY = Utilities.mapRange(dockRevealT, mAviumSavedWorkspaceTransY, 0f);
+            float wsAlpha = Utilities.mapRange(dockRevealT, mAviumSavedWorkspaceAlpha, 1f);
+            workspace.setScaleX(wsScale);
+            workspace.setScaleY(wsScale);
+            workspace.setTranslationY(wsTransY);
+            workspace.setAlpha(wsAlpha);
+            int currentPage = workspace.getCurrentPage();
+            int childCount = workspace.getChildCount();
+            for (int i = 0; i < childCount; i++) {
+                View child = workspace.getChildAt(i);
+                if (child instanceof CellLayout) {
+                    View shortcuts = ((CellLayout) child).getShortcutsAndWidgets();
+                    if (shortcuts != null && i == currentPage) {
+                        shortcuts.setAlpha(Utilities.mapRange(
+                                dockRevealT, mAviumSavedShortcutsAlpha, 1f));
+                    }
+                }
+            }
+            View pageIndicator = workspace.getPageIndicator();
+            if (pageIndicator != null) {
+                pageIndicator.setAlpha(
+                        Utilities.mapRange(dockRevealT, mAviumSavedPageIndicatorAlpha, 1f));
+            }
+        }
+        if (hotseat != null && !isAviumTaskbarPresent()) {
+            float hsScale = Utilities.mapRange(dockRevealT, mAviumSavedHotseatScale, 1f);
+            float hsTransY = Utilities.mapRange(dockRevealT, mAviumSavedHotseatTransY, 0f);
+            float hsAlpha = Utilities.mapRange(dockRevealT, mAviumSavedHotseatAlpha, 1f);
+            hotseat.setVisibility(hsAlpha > 0.01f ? View.VISIBLE : mAviumSavedHotseatVis);
+            hotseat.setScaleX(hsScale);
+            hotseat.setScaleY(hsScale);
+            hotseat.setTranslationY(hsTransY);
+            hotseat.setAlpha(hsAlpha);
+        }
+
+        if (depthController != null) {
+            float targetDepth = releaseMode
+                    ? AVIUM_DOCK_WALLPAPER_DEPTH * Math.max(0f, Math.min(1f, blurStrengthT))
+                    : Utilities.mapRange(
+                            Math.max(0f, Math.min(1f, blurStrengthT)),
+                            mAviumSavedDepth,
+                            AVIUM_DOCK_WALLPAPER_DEPTH);
+            depthController.stateDepth.setValue(targetDepth);
+        }
+
+        float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        float effectiveBlurFactor = releaseMode
+                ? Math.max(0f, Math.min(1f, blurStrengthT))
+                : (dockRevealT > 0.002f ? 1f : 0f);
+        float targetBlurPx = AVIUM_DOCK_MAX_BLUR_DP * density * effectiveBlurFactor;
+        applyAviumWorkspaceBlur(launcher, targetBlurPx);
+    }
+
+    private void applyAviumWorkspaceBlur(@NonNull QuickstepLauncher launcher, float blurPx) {
+        List<View> blurTargets = launcher.getDepthBlurTargets();
+        if (blurTargets == null || blurTargets.isEmpty()) {
+            return;
+        }
+        if (blurPx <= 0.5f) {
+            mAviumCachedBlurEffect = null;
+            if (mAviumLastAppliedBlurPx != 0f) {
+                for (View target : blurTargets) {
+                    if (target != null) {
+                        target.setRenderEffect(null);
+                    }
+                }
+                mAviumLastAppliedBlurPx = 0f;
+            }
+            return;
+        }
+        float quantized = Math.round(blurPx / 2.0f) * 2.0f;
+        if (quantized < 1.0f) {
+            quantized = 1.0f;
+        }
+        if (mAviumCachedBlurEffect != null
+                && mAviumLastAppliedBlurPx > 0.5f
+                && Math.abs(quantized - mAviumLastAppliedBlurPx) < 2.0f) {
+            return;
+        }
+        mAviumCachedBlurEffect = RenderEffect.createBlurEffect(
+                quantized, quantized, Shader.TileMode.CLAMP);
+        mAviumLastAppliedBlurPx = quantized;
+        for (View target : blurTargets) {
+            if (target != null) {
+                target.setRenderEffect(mAviumCachedBlurEffect);
+            }
+        }
+    }
+
+    private void finishAviumReleaseBlur() {
+        if (!(mContainer instanceof QuickstepLauncher)) {
+            return;
+        }
+        QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
+        DepthController<?, ?> depthController = launcher.getDepthController();
+        if (depthController != null) {
+            depthController.stateDepth.setValue(0f);
+        }
+        applyAviumWorkspaceBlur(launcher, 0f);
+    }
+
+    private void restoreAviumDockVisuals(boolean keepHomeVisible) {
+        cancelAviumBackdropExitAnim();
+        if (!mAviumDockEffectsActive
+                && !mAviumSavedWorkspaceSnapshot
+                && !mAviumRecentsTransformApplied
+                && mAviumLastAppliedBlurPx < 0f) {
+            return;
+        }
+        mAviumDockEffectsActive = false;
+        final boolean isGoingHome = keepHomeVisible
+                || (mGestureState != null && mGestureState.getEndTarget() == HOME);
+        if (mRecentsView != null) {
+            mRecentsView.setTranslationX(0f);
+            mRecentsView.setTranslationY(0f);
+            if (mAviumRecentsTransformApplied) {
+                if (!isGoingHome && !mAviumFreeformLaunched && mAviumHasBaseRecentsTransform) {
+                    mRecentsView.setScaleX(mAviumBaseRecentsScale);
+                    mRecentsView.setScaleY(mAviumBaseRecentsScale);
+                } else if (isGoingHome || mAviumFreeformLaunched) {
+                    mRecentsView.setScaleX(1f);
+                    mRecentsView.setScaleY(1f);
+                }
+                mAviumRecentsTransformApplied = false;
+            }
+            mRecentsView.setAlpha(
+                    (mAviumFreeformLaunched && mContainer instanceof QuickstepLauncher)
+                            ? 0f : 1f);
+            View clearAll = mRecentsView.getClearAllButton();
+            if (clearAll != null) {
+                clearAll.setAlpha(1f);
+            }
+            updateAviumOtherTaskViewsStyle(0f);
+        }
+        mAviumHasBaseRecentsTransform = false;
+        if (mContainer instanceof QuickstepLauncher) {
+            QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
+            if (launcher.isDestroyed()) {
+                mAviumSavedWorkspaceSnapshot = false;
+                mAviumLastAppliedBlurPx = -1f;
+                mAviumCachedBlurEffect = null;
+                return;
+            }
+            List<View> blurTargets = launcher.getDepthBlurTargets();
+            if (blurTargets != null) {
+                for (View target : blurTargets) {
+                    if (target != null) {
+                        target.setRenderEffect(null);
+                    }
+                }
+            }
+            View actionsView = launcher.getActionsView();
+            if (actionsView != null) {
+                actionsView.setAlpha(1f);
+            }
+            View scrimView = launcher.getScrimView();
+            if (scrimView != null) {
+                scrimView.setAlpha(1f);
+            }
+            Workspace<?> workspace = launcher.getWorkspace();
+            Hotseat hotseat = launcher.getHotseat();
+            DepthController<?, ?> depthController = launcher.getDepthController();
+            if (mAviumSavedWorkspaceSnapshot) {
+                if (workspace != null) {
+                    workspace.setScaleX(isGoingHome ? 1f : mAviumSavedWorkspaceScale);
+                    workspace.setScaleY(isGoingHome ? 1f : mAviumSavedWorkspaceScale);
+                    workspace.setTranslationY(isGoingHome ? 0f : mAviumSavedWorkspaceTransY);
+                    workspace.setAlpha(isGoingHome ? 1f : mAviumSavedWorkspaceAlpha);
+                    int currentPage = workspace.getCurrentPage();
+                    int childCount = workspace.getChildCount();
+                    for (int i = 0; i < childCount; i++) {
+                        View child = workspace.getChildAt(i);
+                        if (child instanceof CellLayout) {
+                            View shortcuts = ((CellLayout) child).getShortcutsAndWidgets();
+                            if (shortcuts != null && i == currentPage) {
+                                shortcuts.setAlpha(isGoingHome ? 1f : mAviumSavedShortcutsAlpha);
+                            }
+                        }
+                    }
+                    View pageIndicator = workspace.getPageIndicator();
+                    if (pageIndicator != null) {
+                        pageIndicator.setAlpha(
+                                isGoingHome ? 1f : mAviumSavedPageIndicatorAlpha);
+                    }
+                }
+                if (hotseat != null && !isAviumTaskbarPresent()) {
+                    hotseat.setVisibility(isGoingHome ? View.VISIBLE : mAviumSavedHotseatVis);
+                    hotseat.setScaleX(isGoingHome ? 1f : mAviumSavedHotseatScale);
+                    hotseat.setScaleY(isGoingHome ? 1f : mAviumSavedHotseatScale);
+                    hotseat.setTranslationY(isGoingHome ? 0f : mAviumSavedHotseatTransY);
+                    hotseat.setAlpha(isGoingHome ? 1f : mAviumSavedHotseatAlpha);
+                }
+                if (depthController != null) {
+                    depthController.stateDepth.setValue(isGoingHome ? 0f : mAviumSavedDepth);
+                }
+            }
+        }
+        mAviumSavedWorkspaceSnapshot = false;
+        mAviumLastAppliedBlurPx = -1f;
+        mAviumCachedBlurEffect = null;
+    }
+
+    private void updateAviumOtherTaskViewsStyle(float fadeOutT) {
+        if (mRecentsView == null) {
+            return;
+        }
+        float clampedFade = Math.max(0f, Math.min(1f, fadeOutT));
+        float easedAlphaFade = aviumSmoothstep(0f, 1f, clampedFade);
+        float targetAlpha = 1f - easedAlphaFade;
+        mAviumOtherTaskViewsDimmed = clampedFade > 0.01f;
+        float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        float recentsScale = Math.max(0.25f, mRecentsView.getScaleX());
+        float pushOffsetPx = (140f * density / recentsScale) * clampedFade;
+        float cardScale = Utilities.mapRange(clampedFade, 1f, 0.92f);
+        TaskView runningTaskView = mRecentsView.getRunningTaskView();
+        int runningIdx = mRecentsView.getRunningTaskIndex();
+        int count = mRecentsView.getTaskViewCount();
+        for (int i = 0; i < count; i++) {
+            TaskView tv = mRecentsView.getTaskViewAt(i);
+            if (tv == null || tv == runningTaskView) {
+                continue;
+            }
+            tv.animate().cancel();
+            tv.setAlpha(targetAlpha);
+            tv.setScaleX(cardScale);
+            tv.setScaleY(cardScale);
+            float dir = (runningIdx >= 0 && i > runningIdx) ? 1f : -1f;
+            tv.setTranslationX(dir * pushOffsetPx);
+        }
+    }
+
+    private void updateAviumOtherTaskViewsAlpha(float targetAlpha) {
+        updateAviumOtherTaskViewsStyle(1f - Math.max(0f, Math.min(1f, targetAlpha)));
+    }
+
+    private boolean computeAviumRunningWindowBounds(
+            @NonNull RectF outWindowRect, @NonNull float[] outCornerRadius) {
+        if (mRecentsAnimationTargets == null
+                || mRemoteTargetHandles == null
+                || mRemoteTargetHandles.length == 0
+                || mDp == null) {
+            return false;
+        }
+        TaskViewSimulator tvs = mRemoteTargetHandles[0].getTaskViewSimulator();
+        RectF cropRect = tvs.getCurrentCropRect();
+        if (cropRect.isEmpty()) {
+            return false;
+        }
+        outWindowRect.set(cropRect);
+        Matrix currentMatrix = tvs.getCurrentMatrix();
+        currentMatrix.mapRect(outWindowRect);
+
+        mAviumHomeToWindowMatrix.reset();
+        tvs.applyWindowToHomeRotation(mAviumHomeToWindowMatrix);
+        if (mAviumHomeToWindowMatrix.invert(mAviumWindowToHomeMatrix)) {
+            mAviumWindowToHomeMatrix.mapRect(outWindowRect);
+        }
+        outCornerRadius[0] = currentMatrix.mapRadius(tvs.getCurrentCornerRadius());
+        return !outWindowRect.isEmpty();
+    }
+
+    private void updateAviumOverlayWindowBounds() {
+        if (mAviumFreeformOverlay == null) {
+            return;
+        }
+        if (computeAviumRunningWindowBounds(mAviumTempWindowRect, mAviumTempCornerRadius)) {
+            mAviumFreeformOverlay.updateWindowBounds(
+                    mAviumTempWindowRect, mAviumTempCornerRadius[0]);
+        }
+    }
+
+    private void playAviumFreeformHaptic(
+            int primitiveId, float primitiveScale, VibrationEffect fallbackEffect) {
+        if (mContext == null) {
+            return;
+        }
+        VibratorWrapper.INSTANCE.get(mContext)
+                .vibrate(primitiveId, primitiveScale, fallbackEffect);
+    }
+
+    @Nullable
+    private AviumFreeformGestureOverlayView ensureAviumFreeformOverlay() {
+        if (mContainer == null) {
+            return null;
+        }
+        View dragLayerView = mContainer.getDragLayer();
+        if (!(dragLayerView instanceof BaseDragLayer<?>)) {
+            return null;
+        }
+        BaseDragLayer<?> dragLayer = (BaseDragLayer<?>) dragLayerView;
+        if (mAviumFreeformOverlay == null) {
+            mAviumFreeformOverlay = new AviumFreeformGestureOverlayView(dragLayer.getContext());
+            mAviumFreeformOverlay.setOnHoldMorphUpdateListener(() -> {
+                if (!mAviumFreeformPullAnimating && !mAviumGestureEnded && mAviumCardActive) {
+                    updateAviumUnifiedCardTarget();
+                    float blurT = mAviumBlurValue;
+                    float holdMorphT = mAviumFreeformOverlay != null
+                            ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+                    float dockRevealT = computeAviumDockRevealProgress(blurT, holdMorphT);
+                    applyAviumDockVisuals(
+                            dockRevealT, blurT, mAviumSiblingFadeValue, /* releaseMode= */ false);
+                }
+            });
+        }
+        mAviumFreeformOverlay.setTabletLandscapeApp(isAviumTabletLandscapeApp());
+        mAviumFreeformOverlay.attachTo(dragLayer);
+        return mAviumFreeformOverlay;
+    }
+
+    private void dismissAviumFreeformOverlay(boolean immediate) {
+        cancelAviumHoldSpeedRecheck();
+        mAviumGestureArmed = false;
+        if (immediate) {
+            mAviumHomeStartWindowRect.setEmpty();
+            mAviumSmallWindowInitialized = false;
+            mAviumFreeformCommitPending = false;
+            mAviumFreeformPullAnimating = false;
+            mAviumFreeformFinishToHome = false;
+            clearAviumUnifiedCard();
+            restoreAviumDockVisuals(/* keepHomeVisible= */ mAviumFreeformLaunched);
+        } else if (mAviumCardActive) {
+            updateAviumUnifiedCardTarget();
+        }
+        if (immediate || !mAviumCardActive) {
+            setAviumOtherTaskViewsDimmed(false, immediate);
+        }
+        if (mAviumFreeformOverlay != null) {
+            mAviumFreeformOverlay.dismiss(immediate);
+            if (immediate) {
+                mAviumFreeformOverlay = null;
+            }
+        }
+        if (immediate && mContainer != null) {
+            View dragLayerView = mContainer.getDragLayer();
+            if (dragLayerView instanceof BaseDragLayer<?>) {
+                AviumFreeformGestureOverlayView.removeAllFrom((BaseDragLayer<?>) dragLayerView);
+            }
+        }
+    }
+
+    private void dismissAviumOverlayPreserveBackdropExit() {
+        if (mAviumSyncReturnActive
+                && !mAnimationCanceled
+                && (mAviumSyncReturnCurDockRevealT > 0.02f
+                        || mAviumSyncReturnCurRecentsFadeT > 0.02f)
+                && mGestureState != null
+                && mGestureState.getEndTarget() == RECENTS) {
+            float remReveal = mAviumSyncReturnCurDockRevealT;
+            float remBlur = mAviumSyncReturnCurBlurT;
+            float remSiblingFade = mAviumSyncReturnCurRecentsFadeT;
+            clearAviumUnifiedCard();
+            startAviumBackdropExitAnim(/* toHome= */ false, remReveal, remBlur, remSiblingFade);
+        }
+        if (!mAviumFreeformLaunched
+                && mAviumBackdropExitAnim != null
+                && mAviumBackdropExitAnim.isRunning()
+                && !mAnimationCanceled) {
+            cancelAviumHoldSpeedRecheck();
+            mAviumGestureArmed = false;
+            mAviumHomeStartWindowRect.setEmpty();
+            mAviumSmallWindowInitialized = false;
+            mAviumFreeformCommitPending = false;
+            mAviumFreeformPullAnimating = false;
+            mAviumFreeformFinishToHome = false;
+            clearAviumUnifiedCard();
+            if (mAviumFreeformOverlay != null) {
+                mAviumFreeformOverlay.dismiss(/* immediate= */ true);
+                mAviumFreeformOverlay = null;
+            }
+            if (mContainer != null) {
+                View dragLayerView = mContainer.getDragLayer();
+                if (dragLayerView instanceof BaseDragLayer<?>) {
+                    AviumFreeformGestureOverlayView.removeAllFrom(
+                            (BaseDragLayer<?>) dragLayerView);
+                }
+            }
+            return;
+        }
+        dismissAviumFreeformOverlay(/* immediate= */ true);
+    }
+
+    private void setAviumOtherTaskViewsDimmed(boolean dimmed, boolean immediate) {
+        if (mAviumOtherTaskViewsDimmed == dimmed && !immediate) {
+            return;
+        }
+        mAviumOtherTaskViewsDimmed = dimmed;
+        if (mRecentsView == null) {
+            return;
+        }
+        TaskView runningTaskView = mRecentsView.getRunningTaskView();
+        int count = mRecentsView.getTaskViewCount();
+        float targetAlpha = dimmed ? 0f : 1f;
+        for (int i = 0; i < count; i++) {
+            TaskView tv = mRecentsView.getTaskViewAt(i);
+            if (tv == null || tv == runningTaskView) {
+                continue;
+            }
+            tv.animate().cancel();
+            if (immediate) {
+                tv.setAlpha(targetAlpha);
+                if (!dimmed) {
+                    tv.setTranslationX(0f);
+                    tv.setScaleX(1f);
+                    tv.setScaleY(1f);
+                }
+            } else {
+                tv.animate()
+                        .alpha(targetAlpha)
+                        .translationX(0f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(AVIUM_TASK_DIM_DURATION_MS)
+                        .setInterpolator(EMPHASIZED)
+                        .start();
+            }
+        }
     }
 
     private void updateLauncherTransitionProgress() {
         if (mLauncherTransitionController == null
-                || !canCreateNewOrUpdateExistingLauncherTransitionController()) {
+                || !canCreateNewOrUpdateExistingLauncherTransitionController()
+                || mAviumFreeformPullAnimating
+                || mAviumFreeformCommitPending
+                || mAviumFreeformLaunched) {
             return;
         }
         mLauncherTransitionController.setProgress(
@@ -1075,6 +3158,39 @@ public abstract class AbsSwipeUpHandler<
                 isKeyboardTaskFocusPending()
                         ? 1f : Math.max(getCurrentShiftValue(), getScaleProgressDueToScroll()),
                 mDragLengthFactor);
+        captureAviumBaseRecentsTransform();
+        if (mContainer instanceof QuickstepLauncher) {
+            if (!mAviumGestureEnded) {
+                if (mAviumCardActive) {
+                    float blurT = mAviumBlurValue;
+                    float holdMorphT = mAviumFreeformOverlay != null
+                            ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+                    float dockRevealT = computeAviumDockRevealProgress(blurT, holdMorphT);
+                    applyAviumDockVisuals(
+                            dockRevealT, blurT, mAviumSiblingFadeValue, /* releaseMode= */ false);
+                } else if (getCurrentShiftValue() > 0.015f) {
+                    applyAviumEarlyBlurredBackdrop();
+                }
+            } else if (mAviumDockEffectsActive
+                    && !mAviumFreeformPullAnimating
+                    && !mAviumFreeformCommitPending
+                    && !mAviumFreeformLaunched) {
+                if (mAviumSyncReturnActive) {
+                    applyAviumDockVisuals(
+                            mAviumSyncReturnCurDockRevealT,
+                            mAviumSyncReturnCurBlurT,
+                            mAviumSyncReturnCurRecentsFadeT,
+                            /* releaseMode= */ false);
+                } else if (mAviumBackdropExitAnim != null) {
+                    reapplyAviumBackdropExitFrame();
+                } else if (mGestureState != null && mGestureState.getEndTarget() == LAST_TASK) {
+                    applyAviumEarlyBlurredBackdrop();
+                }
+            }
+        }
+        if (mAviumCardActive || mAviumSyncReturnActive) {
+            syncAviumRecentsTransformToCard();
+        }
     }
 
     /**
@@ -1171,8 +3287,32 @@ public abstract class AbsSwipeUpHandler<
 
     @Override
     public void onRecentsAnimationCanceled(HashMap<Integer, ThumbnailData> thumbnailDatas) {
+        mAnimationCanceled = true;
+        mAviumGestureEnded = true;
+        if (mAviumFreeformPullAnim != null) {
+            ValueAnimator pullAnim = mAviumFreeformPullAnim;
+            mAviumFreeformPullAnim = null;
+            pullAnim.cancel();
+        }
         ActiveGestureProtoLogProxy.logAbsSwipeUpHandlerOnRecentsAnimationCanceled();
+        if (mAviumFreeformLaunched
+                && mContainer instanceof QuickstepLauncher
+                && mRecentsView != null) {
+            mRecentsView.setAlpha(0f);
+        }
         cleanUpOnFailedRecentsAnimation("AbsSwipeUpHandler.onRecentsAnimationCanceled");
+        if (mAviumFreeformLaunched && mContainer instanceof QuickstepLauncher) {
+            endLauncherTransitionController();
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+            ((QuickstepLauncher) mContainer).getStateManager()
+                    .goToState(LauncherState.NORMAL, /* animated= */ false);
+            finishAviumReleaseBlur();
+            if (mRecentsView != null) {
+                mRecentsView.setAlpha(1f);
+            }
+        } else {
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+        }
     }
 
     @Override
@@ -1646,10 +3786,120 @@ public abstract class AbsSwipeUpHandler<
             PointF velocityPxPerMs,
             boolean isCancel,
             boolean horizontalTouchSlopPassed) {
+        mAviumGestureEnded = true;
+        cancelAviumHoldSpeedRecheck();
         long duration = MAX_SWIPE_DURATION;
         float currentShift = getCurrentShiftValue();
-        final GestureEndTarget endTarget = calculateEndTarget(
+        final GestureEndTarget calculatedEndTarget = calculateEndTarget(
                 velocityPxPerMs, endVelocityPxPerMs, isFling, isCancel, horizontalTouchSlopPassed);
+        final GestureEndTarget endTarget;
+        boolean isAviumGestureAllowed = !isAviumFreeformGestureBlocked();
+        float releaseRadialPer = computeAviumRadialCircleProgress();
+        boolean recentlyArmedLiftGrace = mAviumLastArmedTimeMs > 0L
+                && (SystemClock.uptimeMillis() - mAviumLastArmedTimeMs)
+                <= AVIUM_ARM_LIFT_GRACE_MS
+                && releaseRadialPer >= 0.92f;
+        boolean triggerAviumFreeform = !isCancel
+                && isAviumGestureAllowed
+                && (mAviumGestureArmed || recentlyArmedLiftGrace);
+
+        if (triggerAviumFreeform) {
+            mAviumGestureArmed = false;
+            mAviumFreeformCommitPending = true;
+            mAviumFreeformLaunched = false;
+            playAviumFreeformHaptic(
+                    VibrationEffect.Composition.PRIMITIVE_THUD,
+                    AVIUM_HAPTIC_COMMIT_SCALE,
+                    AVIUM_HAPTIC_COMMIT_FALLBACK);
+            endTarget = GestureState.GestureEndTarget.REJECT_HOME;
+        } else {
+            boolean smoothHoverExit = !isCancel
+                    && mAviumCardActive
+                    && (calculatedEndTarget == RECENTS || calculatedEndTarget == LAST_TASK);
+            if (smoothHoverExit) {
+                mAviumGestureArmed = false;
+                if (mAviumFreeformOverlay != null) {
+                    mAviumFreeformOverlay.dismiss(/* immediate= */ false);
+                }
+                if (calculatedEndTarget == RECENTS && mRecentsView != null) {
+                    int runningIdx = mRecentsView.getRunningTaskIndex();
+                    if (runningIdx >= 0 && mRecentsView.getNextPage() != runningIdx) {
+                        mRecentsView.snapToPage(runningIdx);
+                    }
+                }
+                float savedRadius = mAviumCardCropRadius;
+                float savedBlur = mAviumBlurValue;
+                float savedSiblingFade = mAviumSiblingFadeValue;
+                float savedHoldMorph = mAviumFreeformOverlay != null
+                        ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+                mAviumSyncReturnStartRect.set(mAviumCardRectHome);
+                clearAviumUnifiedCard();
+                mAviumSyncReturnActive = !mAviumSyncReturnStartRect.isEmpty();
+                mAviumSyncReturnStartShift = getCurrentShiftValue();
+                mAviumSyncReturnEndShift = calculatedEndTarget.isLauncher ? 1f : 0f;
+                mAviumSyncReturnStartRadius = savedRadius;
+                mAviumSyncReturnStartBlur = savedBlur;
+                mAviumSyncReturnStartDockReveal = computeAviumDockRevealProgress(
+                        savedBlur, savedHoldMorph);
+                mAviumSyncReturnStartSiblingFade = savedSiblingFade;
+                mAviumSyncReturnStartTimeMs = SystemClock.uptimeMillis();
+                mAviumSyncReturnDurationMs = 260L;
+                mAviumSyncReturnCurDockRevealT = mAviumSyncReturnStartDockReveal;
+                mAviumSyncReturnCurBlurT = mAviumSyncReturnStartBlur;
+                mAviumSyncReturnCurRecentsFadeT = calculatedEndTarget == LAST_TASK
+                        ? 1f : savedSiblingFade;
+                if (mAviumSyncReturnActive && calculatedEndTarget == RECENTS) {
+                    ValueAnimator syncAnim = ValueAnimator.ofFloat(0f, 1f);
+                    syncAnim.setDuration(mAviumSyncReturnDurationMs);
+                    syncAnim.setInterpolator(LINEAR);
+                    syncAnim.addUpdateListener(a -> {
+                        if (mAviumSyncReturnActive) {
+                            applyAviumSynchronizedReturnToRecents();
+                        }
+                    });
+                    mAviumSyncReturnAnim = syncAnim;
+                    syncAnim.start();
+                }
+            } else if (!isCancel && calculatedEndTarget == HOME) {
+                mAviumGestureArmed = false;
+                if (mAviumCardActive && !mAviumCardWindowRect.isEmpty()) {
+                    mAviumHomeStartWindowRect.set(mAviumCardWindowRect);
+                }
+                clearAviumUnifiedCard();
+                if (mRecentsView != null) {
+                    mRecentsView.setTranslationX(0f);
+                    mRecentsView.setTranslationY(0f);
+                    if (mAviumRecentsTransformApplied) {
+                        mRecentsView.setScaleX(1f);
+                        mRecentsView.setScaleY(1f);
+                        mAviumRecentsTransformApplied = false;
+                    }
+                    mRecentsView.setAlpha(1f);
+                }
+                setAviumOtherTaskViewsDimmed(false, /* immediate= */ true);
+                if (mAviumFreeformOverlay != null) {
+                    mAviumFreeformOverlay.dismiss(/* immediate= */ false);
+                }
+                startAviumBackdropExitAnim(/* toHome= */ true);
+            } else if (!isCancel && calculatedEndTarget == RECENTS && mAviumDockEffectsActive) {
+                mAviumGestureArmed = false;
+                float savedSiblingFade = mAviumSiblingFadeValue;
+                clearAviumUnifiedCard();
+                if (mAviumFreeformOverlay != null) {
+                    mAviumFreeformOverlay.dismiss(/* immediate= */ false);
+                }
+                startAviumBackdropExitAnim(/* toHome= */ false, 1f, 1f, savedSiblingFade);
+            } else if (!isCancel && calculatedEndTarget == LAST_TASK && mAviumDockEffectsActive) {
+                mAviumGestureArmed = false;
+                clearAviumUnifiedCard();
+                if (mAviumFreeformOverlay != null) {
+                    mAviumFreeformOverlay.dismiss(/* immediate= */ false);
+                }
+            } else {
+                dismissAviumFreeformOverlay(/* immediate= */ true);
+            }
+            endTarget = calculatedEndTarget;
+        }
         // Set the state, but don't notify until the animation completes
         mGestureState.setEndTarget(endTarget, false /* isAtomic */);
         mAnimationFactory.setEndTarget(endTarget);
@@ -1709,7 +3959,7 @@ public abstract class AbsSwipeUpHandler<
                     : StaggeredWorkspaceAnim.DURATION_MS;
             SystemUiProxy.INSTANCE.get(mContext).updateContextualEduStats(
                     mGestureState.isTrackpadGesture(), GestureType.HOME);
-        } else if (endTarget == REJECT_HOME) {
+        } else if (endTarget == REJECT_HOME && !mAviumFreeformCommitPending) {
             interpolator = ACCELERATE_DECELERATE;
             duration = Math.max(REJECT_HOME_ANIM_DURATION_MS, duration);
         } else if (endTarget == RECENTS) {
@@ -1735,6 +3985,9 @@ public abstract class AbsSwipeUpHandler<
                 }
                 if (!mGestureState.isHandlingAtomicEvent() || isScrolling) {
                     duration = Math.max(duration, mRecentsView.getScroller().getDuration());
+                }
+                if (mAviumSyncReturnActive) {
+                    duration = Math.max(duration, mAviumSyncReturnDurationMs);
                 }
             }
             SystemUiProxy.INSTANCE.get(mContext).updateContextualEduStats(
@@ -2053,48 +4306,52 @@ public abstract class AbsSwipeUpHandler<
                 animatorSet.setDuration(0).start();
             }
         } else if (mGestureState.getEndTarget() == REJECT_HOME) {
-            AnimatorSet animatorSet = new AnimatorSet();
-            AnimationSuccessListener successListener = new AnimationSuccessListener() {
-                @Override
-                public void onAnimationSuccess(Animator animator) {
-                    mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
-                }
-            };
-            if (start > REJECT_HOME_ANIM_MINIMUM_SHIFT) {
-                // Animate directly from start to 0
-                ValueAnimator directAnim = mCurrentShift.animateToValue(start, 0f);
-                directAnim.setDuration(duration);
-                directAnim.setInterpolator(interpolator);
-                directAnim.addListener(successListener);
-                animatorSet.play(directAnim);
+            if (mAviumFreeformCommitPending) {
+                startAviumFreeformPullAnimation(start, velocityPxPerMs);
             } else {
-                // Animate from start to REJECT_HOME_ANIM_MINIMUM_SHIFT
-                // Then from REJECT_HOME_ANIM_MINIMUM_SHIFT to 0
-                //
-                // Calculate the duration of each animation based on the proportion of the total
-                // effect. EG down and up should go at the same rate (~handwaving interpolation~)
-                // Down displacement is always MINIMUM_SHIFT to 0
-                // Up displacement is from start to MINIMUM_SHIFT
-                float goingUpDistance = REJECT_HOME_ANIM_MINIMUM_SHIFT - start;
-                float goingDownDistance = REJECT_HOME_ANIM_MINIMUM_SHIFT;
-                float totalDistanceToCover = goingUpDistance + goingDownDistance;
-                long goingUpDuration =
-                        (long) (duration * (goingUpDistance / totalDistanceToCover));
-                long goingDownDuration = duration - goingUpDuration;
+                AnimatorSet animatorSet = new AnimatorSet();
+                AnimationSuccessListener successListener = new AnimationSuccessListener() {
+                    @Override
+                    public void onAnimationSuccess(Animator animator) {
+                        mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
+                    }
+                };
+                if (start > REJECT_HOME_ANIM_MINIMUM_SHIFT) {
+                    // Animate directly from start to 0
+                    ValueAnimator directAnim = mCurrentShift.animateToValue(start, 0f);
+                    directAnim.setDuration(duration);
+                    directAnim.setInterpolator(interpolator);
+                    directAnim.addListener(successListener);
+                    animatorSet.play(directAnim);
+                } else {
+                    // Animate from start to REJECT_HOME_ANIM_MINIMUM_SHIFT
+                    // Then from REJECT_HOME_ANIM_MINIMUM_SHIFT to 0
+                    //
+                    // Calculate the duration of each animation based on the proportion of the total
+                    // effect. EG down and up should go at the same rate (~handwaving interpolation~)
+                    // Down displacement is always MINIMUM_SHIFT to 0
+                    // Up displacement is from start to MINIMUM_SHIFT
+                    float goingUpDistance = REJECT_HOME_ANIM_MINIMUM_SHIFT - start;
+                    float goingDownDistance = REJECT_HOME_ANIM_MINIMUM_SHIFT;
+                    float totalDistanceToCover = goingUpDistance + goingDownDistance;
+                    long goingUpDuration =
+                            (long) (duration * (goingUpDistance / totalDistanceToCover));
+                    long goingDownDuration = duration - goingUpDuration;
 
-                ValueAnimator goingUpAnim = mCurrentShift.animateToValue(
-                        start, REJECT_HOME_ANIM_MINIMUM_SHIFT);
-                ValueAnimator goingDownAnim = mCurrentShift.animateToValue(
-                        REJECT_HOME_ANIM_MINIMUM_SHIFT, 0f);
-                goingUpAnim.setDuration(goingUpDuration);
-                goingDownAnim.setDuration(goingDownDuration);
-                goingDownAnim.addListener(successListener);
-                animatorSet.play(goingUpAnim);
-                animatorSet.play(goingDownAnim).after(goingUpAnim);
+                    ValueAnimator goingUpAnim = mCurrentShift.animateToValue(
+                            start, REJECT_HOME_ANIM_MINIMUM_SHIFT);
+                    ValueAnimator goingDownAnim = mCurrentShift.animateToValue(
+                            REJECT_HOME_ANIM_MINIMUM_SHIFT, 0f);
+                    goingUpAnim.setDuration(goingUpDuration);
+                    goingDownAnim.setDuration(goingDownDuration);
+                    goingDownAnim.addListener(successListener);
+                    animatorSet.play(goingUpAnim);
+                    animatorSet.play(goingDownAnim).after(goingUpAnim);
+                }
+                animatorSet.setInterpolator(interpolator);
+                animatorSet.start();
+                mRunningWindowAnim = new RunningWindowAnim[]{RunningWindowAnim.wrap(animatorSet)};
             }
-            animatorSet.setInterpolator(interpolator);
-            animatorSet.start();
-            mRunningWindowAnim = new RunningWindowAnim[]{RunningWindowAnim.wrap(animatorSet)};
         } else {
             AnimatorSet animatorSet = new AnimatorSet();
             ValueAnimator windowAnim = mCurrentShift.animateToValue(start, end);
@@ -2428,12 +4685,15 @@ public abstract class AbsSwipeUpHandler<
             ActiveGestureProtoLogProxy.logEarlyExitForCanceledAnimation("finishRejectHome");
             return;
         }
+        final boolean toHome = mAviumFreeformFinishToHome;
+        mAviumFreeformFinishToHome = false;
         if (mRecentsAnimationController != null) {
             mRecentsAnimationController.finish(
-                    /* toHome=  */ false,
+                    /* toHome= */ toHome,
                     /* onFinishComplete= */ null,
                     /* reason= */ new ActiveGestureLog.CompoundString(
-                            "AbsSwipeUpHandler.finishRejectHome"));
+                            toHome ? "AbsSwipeUpHandler.finishAviumFreeform"
+                                   : "AbsSwipeUpHandler.finishRejectHome"));
         }
         doLogGesture(REJECT_HOME, null);
         reset();
@@ -2494,6 +4754,8 @@ public abstract class AbsSwipeUpHandler<
     private void cancelCurrentAnimation() {
         ActiveGestureProtoLogProxy.logAbsSwipeUpHandlerCancelCurrentAnimation();
         mAnimationCanceled = true;
+        mAviumGestureEnded = true;
+        dismissAviumFreeformOverlay(/* immediate= */ true);
         mCurrentShift.cancelAnimation();
         resetOverviewGestureState();
 
@@ -2540,10 +4802,31 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void invalidateHandlerWithLauncher() {
+        mAviumGestureEnded = true;
+        if (mAviumFreeformLaunched
+                && mContainer instanceof QuickstepLauncher
+                && mRecentsView != null) {
+            mRecentsView.setAlpha(0f);
+        }
         endLauncherTransitionController();
+        dismissAviumOverlayPreserveBackdropExit();
+        if (!mAviumFreeformLaunched
+                && mAviumBackdropExitAnim != null
+                && mAviumBackdropExitAnim.isRunning()) {
+            reapplyAviumBackdropExitFrame();
+        }
+
+        if (mAviumFreeformLaunched && mContainer instanceof QuickstepLauncher) {
+            ((QuickstepLauncher) mContainer).getStateManager()
+                    .goToState(LauncherState.NORMAL, /* animated= */ false);
+            finishAviumReleaseBlur();
+        }
 
         if (mRecentsView != null) {
             mRecentsView.onGestureAnimationEnd();
+            if (mAviumFreeformLaunched) {
+                mRecentsView.setAlpha(1f);
+            }
         }
         runGestureAnimationEndCallback(GestureAnimationEndResult.NORMAL);
         resetLauncherListeners();
@@ -2577,10 +4860,14 @@ public abstract class AbsSwipeUpHandler<
         mHasEndedLauncherTransition = true;
 
         if (mLauncherTransitionController != null) {
-            // End the animation, but stay at the same visual progress.
-            mLauncherTransitionController.getNormalController().dispatchSetInterpolator(
-                    t -> Utilities.boundToRange(getCurrentShiftValue(), 0, 1));
-            mLauncherTransitionController.getNormalController().getAnimationPlayer().end();
+            if (mAviumFreeformLaunched) {
+                mLauncherTransitionController.getNormalController().getAnimationPlayer().cancel();
+            } else {
+                // End the animation, but stay at the same visual progress.
+                mLauncherTransitionController.getNormalController().dispatchSetInterpolator(
+                        t -> Utilities.boundToRange(getCurrentShiftValue(), 0, 1));
+                mLauncherTransitionController.getNormalController().getAnimationPlayer().end();
+            }
             mLauncherTransitionController = null;
         }
 
@@ -2607,8 +4894,19 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void resetStateForAnimationCancel() {
-        boolean wasVisible = mWasLauncherAlreadyVisible || mGestureStarted;
-        mContainerInterface.onTransitionCancelled(wasVisible, mGestureState.getEndTarget());
+        if (mAviumFreeformLaunched && mContainer instanceof QuickstepLauncher) {
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+            ((QuickstepLauncher) mContainer).getStateManager()
+                    .goToState(LauncherState.NORMAL, /* animated= */ false);
+            finishAviumReleaseBlur();
+            if (mRecentsView != null) {
+                mRecentsView.setAlpha(1f);
+            }
+        } else {
+            boolean wasVisible = mWasLauncherAlreadyVisible || mGestureStarted;
+            mContainerInterface.onTransitionCancelled(wasVisible, mGestureState.getEndTarget());
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+        }
 
         // Leave the pending invisible flag, as it may be used by wallpaper open animation.
         if (mContainer != null) {
@@ -2677,6 +4975,8 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void finishCurrentTransitionToRecents() {
+        mAviumGestureEnded = true;
+        dismissAviumOverlayPreserveBackdropExit();
         mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED);
         if (mRecentsAnimationController != null) {
             mRecentsAnimationController.detachNavigationBarFromApp(true);
@@ -2684,6 +4984,8 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void finishCurrentTransitionToHome() {
+        mAviumGestureEnded = true;
+        dismissAviumOverlayPreserveBackdropExit();
         if (!hasTargets() || mRecentsAnimationController == null) {
             // If there are no targets or the animation not started, then there is nothing to finish
             mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED);
@@ -2860,7 +5162,8 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void updateOverviewGestureProgress(float windowProgress) {
-        if (!isOverviewGestureEnabled()) {
+        if (!isOverviewGestureEnabled()
+                || (isAviumGestureEnabled() && !isSplitScreenOverviewGestureAction())) {
             return;
         }
 
@@ -2933,6 +5236,9 @@ public abstract class AbsSwipeUpHandler<
 
     private GestureEndTarget maybeStartOverviewGestureAction() {
         if (!isOverviewGestureEnabled()) {
+            return null;
+        }
+        if (!isSplitScreenOverviewGestureAction() && isAviumGestureEnabled()) {
             return null;
         }
         if (isSplitScreenOverviewGestureAction()) {
@@ -3447,7 +5753,10 @@ public abstract class AbsSwipeUpHandler<
         //    swipe-to-pip handles the leash solely
         //    swipe-to-icon animation is handled by RectFSpringAnim anim
         boolean notSwipingToHome = mRecentsAnimationTargets != null
-                && mGestureState.getEndTarget() != HOME;
+                && mGestureState.getEndTarget() != HOME
+                && !mAviumFreeformPullAnimating
+                && !mAviumFreeformCommitPending
+                && !mAviumFreeformLaunched;
         boolean setRecentsScroll = shouldLinkRecentsViewScroll() && mRecentsView != null;
         float progress = Math.max(getCurrentShiftValue(), getScaleProgressDueToScroll());
 
@@ -3456,6 +5765,11 @@ public abstract class AbsSwipeUpHandler<
             mStartMovingTasks = true;
             startInterceptingTouchesForGesture();
         }
+        float hoverT = notSwipingToHome ? computeAviumHoverProgress() : 0f;
+        boolean syncReturnOverride = notSwipingToHome && mAviumSyncReturnActive;
+        boolean unifiedCardOverride = notSwipingToHome && !syncReturnOverride
+                && (mAviumCardActive || hoverT > 0.002f || mAviumGestureArmed);
+        boolean customOverride = syncReturnOverride || unifiedCardOverride;
         for (RemoteTargetHandle remoteHandle : mRemoteTargetHandles) {
             AnimatorControllerWithResistance playbackController =
                     remoteHandle.getPlaybackController();
@@ -3463,7 +5777,7 @@ public abstract class AbsSwipeUpHandler<
                 playbackController.setProgress(progress, mDragLengthFactor);
             }
 
-            if (notSwipingToHome) {
+            if (notSwipingToHome && !customOverride) {
                 TaskViewSimulator taskViewSimulator = remoteHandle.getTaskViewSimulator();
                 if (setRecentsScroll) {
                     taskViewSimulator.setScroll(scrollOffset);
@@ -3477,7 +5791,27 @@ public abstract class AbsSwipeUpHandler<
                     continue;
                 }
                 taskViewSimulator.apply(transformParams);
+            } else if (notSwipingToHome && customOverride) {
+                TaskViewSimulator taskViewSimulator = remoteHandle.getTaskViewSimulator();
+                if (setRecentsScroll) {
+                    taskViewSimulator.setScroll(scrollOffset);
+                }
+                mAviumScratchProgressTarget = remoteHandle.getTransformParams();
+                try {
+                    taskViewSimulator.apply(mAviumScratchTransformParams);
+                } finally {
+                    mAviumScratchProgressTarget = null;
+                }
             }
+        }
+        if (syncReturnOverride) {
+            applyAviumSynchronizedReturnToRecents();
+            mAviumAppliedInScrollTransform = true;
+        } else if (unifiedCardOverride) {
+            updateAviumUnifiedCardTarget();
+            mAviumAppliedInScrollTransform = true;
+        } else if (notSwipingToHome && mAviumFreeformOverlay != null) {
+            updateAviumOverlayWindowBounds();
         }
     }
 
@@ -3621,6 +5955,348 @@ public abstract class AbsSwipeUpHandler<
         @UiThread
         void unregister() {
             TaskStackChangeListeners.getInstance().unregisterTaskStackListener(this);
+        }
+    }
+
+    @Override
+    protected RectF[] updateProgressForStartRect(Matrix[] outMatrix, float startProgress) {
+        RectF[] startRects = super.updateProgressForStartRect(outMatrix, startProgress);
+        if (!mAviumHomeStartWindowRect.isEmpty() && startRects != null && startRects.length > 0) {
+            startRects[0].set(mAviumHomeStartWindowRect);
+            mAviumHomeStartWindowRect.setEmpty();
+        }
+        return startRects;
+    }
+
+    private void startAviumFreeformPullAnimation(
+            float startProgress, @Nullable PointF velocityPxPerMs) {
+        if (isAviumFreeformGestureBlocked()
+                || mAnimationCanceled
+                || mStateCallback.hasStates(
+                        STATE_GESTURE_CANCELLED | STATE_HANDLER_INVALIDATED)) {
+            mAviumFreeformCommitPending = false;
+            mAviumFreeformPullAnimating = false;
+            clearAviumUnifiedCard();
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+            mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
+            return;
+        }
+        if (!hasTargets()
+                || mRemoteTargetHandles == null
+                || mRemoteTargetHandles.length == 0
+                || mDp == null) {
+            mAviumFreeformCommitPending = false;
+            mAviumFreeformPullAnimating = false;
+            clearAviumUnifiedCard();
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+            mAviumFreeformFinishToHome = true;
+            launchAviumFreeformOnce();
+            mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
+            return;
+        }
+
+        final RectF fullCropRectF = new RectF();
+        final RectF startRectHome = new RectF();
+        final Matrix primaryHomeToWindow = new Matrix();
+        final float startCropRadius;
+        cancelAviumBackdropExitAnim();
+        final float initialBlurLevel;
+        final float startDockReveal;
+        final boolean wasNearCradle;
+        final float currentHoldMorph = mAviumFreeformOverlay != null
+                ? mAviumFreeformOverlay.getHoldMorphProgress() : 0f;
+
+        if (mAviumCardActive && !mAviumCardRectHome.isEmpty() && !mAviumCardCropRectF.isEmpty()) {
+            fullCropRectF.set(mAviumCardCropRectF);
+            startRectHome.set(mAviumCardRectHome);
+            primaryHomeToWindow.set(mAviumCardHomeToWindowMatrix);
+            startCropRadius = mAviumCardCropRadius;
+            startDockReveal = 1f;
+            initialBlurLevel = 1f;
+            wasNearCradle = currentHoldMorph >= 0.65f;
+            clearAviumUnifiedCard();
+        } else {
+            clearAviumUnifiedCard();
+            final Matrix[] homeToWindowMaps = new Matrix[mRemoteTargetHandles.length];
+            final RectF[] startRectsWindow =
+                    updateProgressForStartRect(homeToWindowMaps, startProgress);
+            final TaskViewSimulator primarySimulator =
+                    mRemoteTargetHandles[0].getTaskViewSimulator();
+            if (!resolveAviumFullUncroppedBounds(fullCropRectF)) {
+                fullCropRectF.set(primarySimulator.getCurrentCropRect());
+            }
+            startCropRadius = primarySimulator.getCurrentCornerRadius();
+            primaryHomeToWindow.set(homeToWindowMaps[0]);
+
+            final Matrix windowToHomeMap = new Matrix();
+            startRectHome.set(startRectsWindow[0]);
+            if (primaryHomeToWindow.invert(windowToHomeMap)) {
+                windowToHomeMap.mapRect(startRectHome);
+            }
+            startDockReveal = mAviumDockEffectsActive ? 1f : 0f;
+            initialBlurLevel = mAviumDockEffectsActive ? 1f : 0.75f;
+            wasNearCradle = false;
+        }
+
+        if (fullCropRectF.isEmpty() || startRectHome.isEmpty()) {
+            mAviumFreeformCommitPending = false;
+            mAviumFreeformPullAnimating = false;
+            dismissAviumFreeformOverlay(/* immediate= */ true);
+            mAviumFreeformFinishToHome = true;
+            launchAviumFreeformOnce();
+            mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
+            return;
+        }
+
+        final AviumFreeformGestureOverlayView overlay = ensureAviumFreeformOverlay();
+        final RectF targetRectHome = new RectF();
+        final Rect fullCropRect = new Rect();
+        fullCropRectF.roundOut(fullCropRect);
+        final float screenW = Math.max(1f, mDp.getDeviceProperties().getAvailableWidthPx());
+        final float screenH = Math.max(1f, mDp.getDeviceProperties().getAvailableHeightPx());
+        if (overlay != null) {
+            overlay.setTabletLandscapeApp(isAviumTabletLandscapeApp());
+            overlay.computeTopRightLandingRect(fullCropRectF, targetRectHome);
+            overlay.beginReleaseAnimation();
+        } else {
+            float fallbackDensity = mContext != null
+                    ? mContext.getResources().getDisplayMetrics().density : 1f;
+            float wmFullW;
+            float wmFullH;
+            float gapRight;
+            float gapTop;
+            if (isAviumTablet()) {
+                boolean isLandApp = isAviumTabletLandscapeApp();
+                wmFullW = (isLandApp ? 340f : 220f) * fallbackDensity;
+                wmFullH = isLandApp
+                        ? (wmFullW / AVIUM_POPUP_DEFAULT_RATIO)
+                        : (wmFullW * AVIUM_POPUP_DEFAULT_RATIO);
+                gapRight = 24f * fallbackDensity;
+                gapTop = 56f * fallbackDensity;
+                float maxPadW = (screenW - gapRight * 2f) * 0.42f;
+                float maxPadH = (screenH - gapTop - 52f * fallbackDensity) * 0.56f;
+                float padFit = Math.min(1f, Math.min(
+                        maxPadW / Math.max(1f, wmFullW), maxPadH / Math.max(1f, wmFullH)));
+                wmFullW *= padFit;
+                wmFullH *= padFit;
+            } else {
+                wmFullW = screenH >= screenW
+                        ? screenW * 0.28f : screenH * 0.28f * AVIUM_POPUP_DEFAULT_RATIO;
+                wmFullH = screenH >= screenW
+                        ? screenW * 0.28f * AVIUM_POPUP_DEFAULT_RATIO : screenH * 0.28f;
+                gapRight = 44f;
+                gapTop = 88f;
+            }
+            float startLeft = (screenW - gapRight) - wmFullW + wmFullW * 0.02f;
+            float startTop = gapTop + wmFullH * 0.02f;
+            targetRectHome.set(startLeft, startTop,
+                    startLeft + wmFullW * 0.96f, startTop + wmFullH * 0.96f);
+        }
+
+        final float density = mContext != null
+                ? mContext.getResources().getDisplayMetrics().density : 1f;
+        final float maxCropRadius = Math.min(
+                fullCropRectF.width(), fullCropRectF.height()) * 0.5f;
+        final float endCropRadius = Math.min(
+                maxCropRadius, getAviumPinnedBufferCornerRadiusPx());
+
+        final float startCx = startRectHome.centerX();
+        final float startCy = startRectHome.centerY();
+        final float startW = startRectHome.width();
+        final float startH = startRectHome.height();
+        final float endCx = targetRectHome.centerX();
+        final float endCy = targetRectHome.centerY();
+        final float endW = targetRectHome.width();
+        final float endH = targetRectHome.height();
+
+        final float vx = velocityPxPerMs != null ? velocityPxPerMs.x : 0f;
+        final float vy = velocityPxPerMs != null ? velocityPxPerMs.y : 0f;
+        final float speedPxPerMs = (float) Math.hypot(vx, vy);
+
+        final float distToTarget = (float) Math.hypot(endCx - startCx, endCy - startCy);
+        final float distNorm = Utilities.boundToRange(distToTarget / (screenW * 0.75f), 0f, 1f);
+        final long pullDurationMs = Math.round(Utilities.mapRange(
+                distNorm,
+                AVIUM_RELEASE_DOCKED_DURATION_MS,
+                AVIUM_RELEASE_FLICK_MAX_DURATION_MS));
+        final float preLaunchFraction = 0.94f;
+
+        final float dist = (float) Math.hypot(endCx - startCx, endCy - startCy);
+        final float arcScale = Math.min(1f, dist / (140f * density));
+        float baseCtrlX = startCx + (endCx - startCx) * 0.42f + 14f * density * arcScale;
+        float baseCtrlY = Math.min(startCy, endCy) - 12f * density * arcScale;
+        if (!wasNearCradle && speedPxPerMs > 0.25f) {
+            float throwScaleMs = pullDurationMs * 0.14f;
+            float throwX = Utilities.boundToRange(vx * throwScaleMs, -72f * density, 72f * density);
+            float throwY = Utilities.boundToRange(vy * throwScaleMs, -85f * density, 32f * density);
+            baseCtrlX = Utilities.boundToRange(baseCtrlX + throwX, 0.15f * screenW, 0.92f * screenW);
+            baseCtrlY = Utilities.boundToRange(baseCtrlY + throwY, 0.06f * screenH, 0.85f * screenH);
+        }
+        final float ctrlX = baseCtrlX;
+        final float ctrlY = baseCtrlY;
+
+        final Matrix drawMatrix = new Matrix();
+        final RectF currentHomeRect = new RectF();
+        final RectF currentWindowRect = new RectF();
+
+        mAviumFreeformPullAnimating = true;
+
+        ValueAnimator pullAnim = ValueAnimator.ofFloat(0f, 1f);
+        pullAnim.setDuration(pullDurationMs);
+        pullAnim.setInterpolator(LINEAR);
+        pullAnim.addUpdateListener(anim -> {
+            if (!mAviumFreeformPullAnimating || mRemoteTargetHandles == null) {
+                return;
+            }
+            float rawT = (float) anim.getAnimatedValue();
+            float moveT = AVIUM_PULL_INTERPOLATOR.getInterpolation(rawT);
+
+            if (!mAnimationCanceled
+                    && !mStateCallback.hasStates(
+                            STATE_GESTURE_CANCELLED | STATE_HANDLER_INVALIDATED)
+                    && !mAviumFreeformLaunched
+                    && rawT >= preLaunchFraction) {
+                mAviumFreeformFinishToHome = true;
+                launchAviumFreeformOnce();
+            }
+
+            float revealT = Utilities.mapRange(
+                    aviumSmoothstep(0.0f, 0.35f, rawT), startDockReveal, 1f);
+            float unblurT = aviumSmoothstep(0.0f, 0.96f, rawT);
+            float blurT = initialBlurLevel * (1f - unblurT);
+            applyAviumDockVisuals(revealT, blurT, 1f, /* releaseMode= */ true);
+
+            float invU = 1f - moveT;
+            float cx = invU * invU * startCx + 2f * invU * moveT * ctrlX + moveT * moveT * endCx;
+            float cy = invU * invU * startCy + 2f * invU * moveT * ctrlY + moveT * moveT * endCy;
+            float w = Utilities.mapRange(moveT, startW, endW);
+            float h = Utilities.mapRange(moveT, startH, endH);
+            currentHomeRect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
+
+            for (int i = 0; i < mRemoteTargetHandles.length; i++) {
+                TransformParams params = mRemoteTargetHandles[i].getTransformParams();
+                if (i == 0) {
+                    primaryHomeToWindow.mapRect(currentWindowRect, currentHomeRect);
+                    computeAviumUniformCropAndMatrix(
+                            fullCropRectF, currentWindowRect, fullCropRect, drawMatrix);
+                    float cropRadius = Utilities.mapRange(moveT, startCropRadius, endCropRadius);
+                    params.setTargetAlpha(1f).setCornerRadius(cropRadius);
+                    params.applySurfaceParams(params.createSurfaceParams(
+                            (builder, app, p) -> builder
+                                    .setMatrix(drawMatrix)
+                                    .setWindowCrop(fullCropRect)
+                                    .setCornerRadius(p.getCornerRadius())));
+                    if (overlay != null) {
+                        float visibleRadius = drawMatrix.mapRadius(cropRadius);
+                        overlay.updateReleaseAnimation(currentHomeRect, visibleRadius, rawT);
+                    }
+                } else {
+                    float secondaryAlpha = Math.max(0f, 1f - rawT * 2.5f);
+                    params.setTargetAlpha(secondaryAlpha);
+                    params.applySurfaceParams(params.createSurfaceParams(
+                            mRemoteTargetHandles[i].getTaskViewSimulator()));
+                }
+            }
+        });
+        pullAnim.addListener(new AnimationSuccessListener() {
+            @Override
+            public void onAnimationSuccess(Animator animator) {
+                if (mAviumFreeformPullAnim == animator) {
+                    mAviumFreeformPullAnim = null;
+                }
+                mAviumFreeformPullAnimating = false;
+                mAviumFreeformCommitPending = false;
+                finishAviumReleaseBlur();
+                if (mAviumFreeformOverlay != null) {
+                    mAviumFreeformOverlay.finishReleaseAnimation();
+                    mAviumFreeformOverlay = null;
+                }
+                if (mContainer != null && mContainer.getDragLayer() instanceof BaseDragLayer<?>) {
+                    AviumFreeformGestureOverlayView.removeAllFrom(
+                            (BaseDragLayer<?>) mContainer.getDragLayer());
+                }
+                if (!mAnimationCanceled
+                        && !mStateCallback.hasStates(
+                                STATE_GESTURE_CANCELLED | STATE_HANDLER_INVALIDATED)) {
+                    mAviumFreeformFinishToHome = true;
+                    launchAviumFreeformOnce();
+                    MAIN_EXECUTOR.getHandler().postDelayed(() -> {
+                        if (!mStateCallback.hasStates(STATE_HANDLER_INVALIDATED)) {
+                            mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
+                        }
+                    }, AVIUM_LAUNCH_FINISH_FALLBACK_MS);
+                } else {
+                    mGestureState.setState(STATE_END_TARGET_ANIMATION_FINISHED);
+                }
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                super.onAnimationCancel(animation);
+                if (mAviumFreeformPullAnim == animation) {
+                    mAviumFreeformPullAnim = null;
+                }
+                mAviumFreeformPullAnimating = false;
+                mAviumFreeformCommitPending = false;
+                if (mAviumFreeformLaunched) {
+                    finishAviumReleaseBlur();
+                }
+                dismissAviumFreeformOverlay(/* immediate= */ true);
+            }
+        });
+        mAviumFreeformPullAnim = pullAnim;
+        pullAnim.start();
+        mRunningWindowAnim = new RunningWindowAnim[]{RunningWindowAnim.wrap(pullAnim)};
+    }
+
+    private void launchAviumFreeformOnce() {
+        if (mAviumFreeformLaunched) {
+            return;
+        }
+        mAviumFreeformLaunched = true;
+        onAviumFloatWindowGesture();
+    }
+
+    private void onAviumFloatWindowGesture() {
+        if (mContext == null) {
+            return;
+        }
+
+        int taskId = mGestureState != null ? mGestureState.getTopRunningTaskId() : -1;
+        if (taskId <= 0) {
+            final ActivityManager am =
+                    (ActivityManager) mContext.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) {
+                return;
+            }
+            final List<ActivityManager.RecentTaskInfo> recentTasks =
+                    am.getRecentTasks(2, ActivityManager.RECENT_WITH_EXCLUDED);
+
+            if (recentTasks == null || recentTasks.isEmpty()) {
+                return;
+            }
+            final ActivityManager.RecentTaskInfo currentTask = recentTasks.get(0);
+            final String launcherPackageName = mContext.getPackageName();
+            if (currentTask.baseIntent != null
+                    && currentTask.baseIntent.getComponent() != null
+                    && launcherPackageName.equals(
+                            currentTask.baseIntent.getComponent().getPackageName())) {
+                return;
+            }
+            taskId = currentTask.id;
+        }
+
+        if (taskId <= 0) {
+            return;
+        }
+
+        final ActivityOptions options = ActivityOptions.makeBasic();
+        options.setLaunchWindowingMode(WindowConfiguration.WINDOWING_MODE_PINNED_WINDOW_EXT);
+
+        try {
+            ActivityTaskManager.getService().startActivityFromRecents(taskId, options.toBundle());
+        } catch (Exception e) {
+            Log.w("AviumLauncher", "Failed to launch task " + taskId + " in freeform", e);
         }
     }
 }

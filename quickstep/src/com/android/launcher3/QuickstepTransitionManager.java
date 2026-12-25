@@ -268,6 +268,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private final float mMaxShadowRadius;
     private final int mMaxBlurRadius;
     private final boolean mIsAppLaunchBlurEnabled;
+    @Nullable private RectFSpringAnim mActiveClosingSpringAnim;
 
     private final StartingWindowListener mStartingWindowListener = new StartingWindowListener();
 
@@ -1596,7 +1597,16 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
     }
 
+    private void endActiveClosingSpringAnim() {
+        RectFSpringAnim springAnim = mActiveClosingSpringAnim;
+        if (springAnim != null) {
+            mActiveClosingSpringAnim = null;
+            springAnim.end();
+        }
+    }
+
     public void onActivityDestroyed() {
+        endActiveClosingSpringAnim();
         mCleanupTask.executeAllAndDestroy();
         unregisterRemoteAnimations();
         unregisterRemoteTransitions();
@@ -1974,15 +1984,41 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     startWindowCornerRadius));
         }
 
+        anim.addAnimatorListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animator) {
+                if (mActiveClosingSpringAnim == anim) {
+                    mActiveClosingSpringAnim = null;
+                }
+            }
+        });
         animation.addListener(new AnimatorListenerAdapter() {
+            private boolean mCancelled = false;
+
             @Override
             public void onAnimationStart(Animator animation) {
+                if (mActiveClosingSpringAnim != null && mActiveClosingSpringAnim != anim) {
+                    endActiveClosingSpringAnim();
+                }
+                mActiveClosingSpringAnim = anim;
                 anim.start(mLauncher, mDeviceProfile, velocityPxPerS);
             }
 
             @Override
             public void onAnimationCancel(Animator animation) {
+                mCancelled = true;
+                if (mActiveClosingSpringAnim == anim) {
+                    mActiveClosingSpringAnim = null;
+                }
                 anim.end();
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (mCancelled && mActiveClosingSpringAnim == anim) {
+                    mActiveClosingSpringAnim = null;
+                    anim.end();
+                }
             }
         });
         return anim;
@@ -2355,6 +2391,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 RemoteAnimationTarget[] wallpaperTargets,
                 RemoteAnimationTarget[] nonAppTargets,
                 LauncherAnimationRunner.AnimationResult result) {
+            endActiveClosingSpringAnim();
             if (mLauncher.isDestroyed()) {
                 AnimatorSet anim = new AnimatorSet();
                 anim.play(getFallbackClosingWindowAnimators(appTargets));
@@ -2391,6 +2428,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             splitRecentsAnimUtils.fadeOutDivider(/* immediate= */ true);
             mLauncher.clearForceInvisibleFlag(INVISIBLE_ALL);
             bankAnimState.applyToAnimationResult(result, mLauncher);
+        }
+
+        @Override
+        public void onAnimationCancelled() {
+            endActiveClosingSpringAnim();
         }
     }
 

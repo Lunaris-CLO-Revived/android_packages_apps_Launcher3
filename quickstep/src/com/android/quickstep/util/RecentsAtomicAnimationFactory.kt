@@ -91,8 +91,8 @@ open class RecentsAtomicAnimationFactory<CONTAINER, STATE_TYPE : BaseState<STATE
             INDEX_RECENTS_TRANSLATE_X_ANIM -> {
                 SpringAnimationBuilder(container)
                     .setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
-                    .setDampingRatio(0.8f)
-                    .setStiffness(250f)
+                    .setDampingRatio(0.95f)
+                    .setStiffness(320f)
                     .setValues(*values)
                     .build(
                         container.getOverviewPanel(),

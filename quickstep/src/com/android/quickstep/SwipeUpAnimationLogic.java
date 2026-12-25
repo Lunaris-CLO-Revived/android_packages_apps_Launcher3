@@ -148,8 +148,9 @@ public abstract class SwipeUpAnimationLogic implements
     }
 
     @UiThread
-    public void updateAviumHorizontalDisplacement(float horizontalDisplacementPx) {
-        // Optional hook for subclasses tracking horizontal drag bias and 2D cradle follow.
+    public void updateAviumTouchPosition(
+            float touchX, float touchY, float horizontalDisplacementPx) {
+        // Optional hook for subclasses tracking 2D finger position during swipe-up gestures.
     }
 
     @UiThread
