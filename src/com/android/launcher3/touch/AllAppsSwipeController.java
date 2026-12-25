@@ -55,6 +55,9 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
     // Depth to apply behind All Apps when it's presented on a sheet.
     private static final Interpolator ALL_APPS_SHEET_DEPTH = DECELERATED_EASE;
 
+    private boolean mCanCloseAllAppsFromTop;
+    private boolean mCanCloseAllAppsFromBottom;
+
     public AllAppsSwipeController(Launcher l) {
         super(l, SingleAxisSwipeDetector.VERTICAL);
     }
@@ -75,8 +78,12 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
             // Don't listen for the swipe gesture if we are already in some other state.
             return false;
         }
-        if (mLauncher.isInState(ALL_APPS) && !mLauncher.getAppsView().shouldContainerScroll(ev)) {
-            return false;
+        if (mLauncher.isInState(ALL_APPS)) {
+            mCanCloseAllAppsFromTop = mLauncher.getAppsView().shouldContainerScroll(ev);
+            mCanCloseAllAppsFromBottom = mLauncher.getAppsView().canBottomSwipeUpToClose(ev);
+            if (!mCanCloseAllAppsFromTop && !mCanCloseAllAppsFromBottom) {
+                return false;
+            }
         }
         return true;
     }
@@ -85,8 +92,13 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
     protected LauncherState getTargetState(LauncherState fromState, boolean isDragTowardPositive) {
         if (fromState == NORMAL && shouldOpenAllApps(isDragTowardPositive)) {
             return mLauncher.canOpenAllApps() ? ALL_APPS : NORMAL;
-        } else if (fromState == ALL_APPS && !isDragTowardPositive) {
-            return NORMAL;
+        } else if (fromState == ALL_APPS) {
+            if (!isDragTowardPositive && mCanCloseAllAppsFromTop) {
+                return NORMAL;
+            }
+            if (isDragTowardPositive && mCanCloseAllAppsFromBottom) {
+                return NORMAL;
+            }
         }
         return fromState;
     }
@@ -102,6 +114,9 @@ public class AllAppsSwipeController extends AbstractStateChangeTouchController {
         float startVerticalShift = mFromState.getVerticalProgress(mLauncher) * range;
         float endVerticalShift = mToState.getVerticalProgress(mLauncher) * range;
         float totalShift = endVerticalShift - startVerticalShift;
+        if (mFromState == ALL_APPS && mToState == NORMAL && mDetector.wasInitialTouchPositive()) {
+            totalShift = -totalShift;
+        }
         return 1 / totalShift;
     }
 

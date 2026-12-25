@@ -48,6 +48,8 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
     private static final String TAG = "PortraitStatesTouchCtrl";
 
     private final PortraitOverviewStateTouchHelper mOverviewPortraitStateTouchHelper;
+    private boolean mCanCloseAllAppsFromTop;
+    private boolean mCanCloseAllAppsFromBottom;
 
     public PortraitStatesTouchController(Launcher l) {
         super(l, SingleAxisSwipeDetector.VERTICAL);
@@ -73,8 +75,10 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
             return false;
         }
         if (mLauncher.isInState(ALL_APPS)) {
-            // In all-apps only listen if the container cannot scroll itself
-            if (!mLauncher.getAppsView().shouldContainerScroll(ev)) {
+            mCanCloseAllAppsFromTop = mLauncher.getAppsView().shouldContainerScroll(ev);
+            mCanCloseAllAppsFromBottom = mLauncher.getAppsView().canBottomSwipeUpToClose(ev);
+            // In all-apps only listen if the container cannot scroll itself in the target direction
+            if (!mCanCloseAllAppsFromTop && !mCanCloseAllAppsFromBottom) {
                 return false;
             }
         } else if (mLauncher.isInState(OVERVIEW)) {
@@ -95,8 +99,14 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
 
     @Override
     protected LauncherState getTargetState(LauncherState fromState, boolean isDragTowardPositive) {
-        if (fromState == ALL_APPS && !isDragTowardPositive) {
-            return NORMAL;
+        if (fromState == ALL_APPS) {
+            if (!isDragTowardPositive && mCanCloseAllAppsFromTop) {
+                return NORMAL;
+            }
+            if (isDragTowardPositive && mCanCloseAllAppsFromBottom) {
+                return NORMAL;
+            }
+            return fromState;
         } else if (fromState == NORMAL && shouldOpenAllApps(isDragTowardPositive)) {
             return mLauncher.canOpenAllApps() ? ALL_APPS : NORMAL;
         }
@@ -143,6 +153,9 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         if (totalShift == 0) {
             totalShift = Math.signum(mFromState.ordinal - mToState.ordinal)
                     * OverviewState.getDefaultSwipeHeight(mLauncher);
+        } else if (mFromState == ALL_APPS && mToState == NORMAL
+                && mDetector.wasInitialTouchPositive()) {
+            totalShift = -totalShift;
         }
         return 1 / totalShift;
     }

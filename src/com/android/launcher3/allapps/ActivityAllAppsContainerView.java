@@ -535,6 +535,26 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     /**
+     * Returns whether swiping up from the bottom of the app drawer should return to home screen.
+     */
+    public boolean canBottomSwipeUpToClose(MotionEvent ev) {
+        if (!LauncherPrefs.ALL_APPS_BOTTOM_SWIPE_UP.get(getContext())) {
+            return false;
+        }
+        BaseDragLayer dragLayer = mActivityContext.getDragLayer();
+        AllAppsRecyclerView rv = getActiveRecyclerView();
+        if (rv == null || rv.getParent() == null || rv.getWindowId() == null) {
+            return false;
+        }
+        if (rv.getScrollbar() != null
+                && rv.getScrollbar().getThumbOffsetY() >= 0
+                && dragLayer.isEventOverView(rv.getScrollbar(), ev)) {
+            return false;
+        }
+        return !rv.canScrollVertically(1);
+    }
+
+    /**
      * Resets the UI to be ready for fresh interactions in the future. Exits search and returns to
      * A-Z apps list.
      *

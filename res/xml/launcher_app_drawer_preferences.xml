@@ -341,4 +341,12 @@
         android:dependency="pref_drawer_show_labels"
         launcher:iconSpaceReserved="false" />
 
+    <SwitchPreferenceCompat
+        android:key="pref_all_apps_bottom_swipe_up"
+        android:title="@string/pref_all_apps_bottom_swipe_up_title"
+        android:summary="@string/pref_all_apps_bottom_swipe_up_summary"
+        android:defaultValue="false"
+        android:persistent="true"
+        launcher:iconSpaceReserved="false" />
+
 </androidx.preference.PreferenceScreen>
