@@ -161,7 +161,7 @@ class PopupFolderOverlayView(
         isClickable = true
         isFocusableInTouchMode = true
 
-        val items = folderIcon.folder.info.contents
+        val items = folderIcon.folder.info.getContents()
         entries = items.mapNotNull { info ->
             if (info is WorkspaceItemInfo) {
                 val drawable = info.newIcon(launcher)
@@ -418,7 +418,7 @@ class PopupFolderOverlayView(
         folderIcon.scaleX = 1f
         folderIcon.scaleY = 1f
         releaseBackdrop()
-        (parent as? BaseDragLayer)?.removeView(this)
+        (parent as? BaseDragLayer<*>)?.removeView(this)
     }
 
     override fun onDetachedFromWindow() {
@@ -633,7 +633,7 @@ class PopupFolderOverlayView(
             PILL_GRID -> {
                 close(false)
                 val folder = folderIcon.folder
-                if (!folder.isOpen && !folder.isDestroyed) {
+                if (!folder.isOpen() && !folder.isDestroyed) {
                     folder.animateOpen()
                     launcher.statsLogManager.logger().withItemInfo(folder.mInfo)
                         .log(LAUNCHER_FOLDER_OPEN)
@@ -918,7 +918,7 @@ class PopupFolderOverlayView(
             val style = PopupFolderConfig.getStyle(ctx)
             if (style == Style.GRID) return false
             val folder = folderIcon.folder ?: return false
-            if (folder.isDestroyed || folder.info.contents.size <= 1) return false
+            if (folder.isDestroyed || folder.info.getContents().size <= 1) return false
             val launcher = Launcher.getLauncher(ctx)
             closeOpenViews(launcher, false, TYPE_POPUP_FOLDER or TYPE_FOLDER)
 

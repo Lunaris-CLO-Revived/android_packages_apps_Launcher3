@@ -21,10 +21,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Rect
+import android.graphics.Shader
 import com.android.launcher3.icons.DotRenderer
-import com.android.launcher3.icons.ShadowGenerator
-import com.android.systemui.shared.Flags.notificationDotContrastBorder
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -92,9 +92,18 @@ object NotificationDotAvatarRenderer {
         if (shadowSizeSecondary == diameter) {
             shadowBitmapSecondary?.let { return it }
         }
-        val builder = ShadowGenerator.Builder(Color.TRANSPARENT)
-        builder.ambientShadowAlpha = if (notificationDotContrastBorder()) 255 else 88
-        val created = builder.setupBlurForSize(diameter).createPill(diameter, diameter)
+        val created = Bitmap.createBitmap(diameter, diameter, Bitmap.Config.ARGB_8888)
+        val r = diameter * 0.5f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            alpha = 88
+            shader = RadialGradient(
+                r, r, r,
+                intArrayOf(Color.BLACK, Color.TRANSPARENT),
+                floatArrayOf(0.3f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        Canvas(created).drawCircle(r, r, r, paint)
         shadowSizeSecondary = shadowSizePrimary
         shadowBitmapSecondary = shadowBitmapPrimary
         shadowSizePrimary = diameter

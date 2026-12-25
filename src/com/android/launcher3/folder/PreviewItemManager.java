@@ -548,7 +548,7 @@ public class PreviewItemManager {
         float half = targetSize / 2f;
         PreviewBackground bg = mIcon.getFolderBackground();
         float homeIconSize = mIcon.mActivity.getDeviceProfile()
-                .getWorkspaceIconProfile().getIconSizePx();
+                .getWorkspaceProfile().getIconSizePx();
         mLandingImpact.prepare(target, bg.getPreviewLeft() + target.transX + half,
                 bg.getPreviewTop() + target.transY + half, dx, dy, speedPxPerMs,
                 mContext.getResources().getDisplayMetrics().density,

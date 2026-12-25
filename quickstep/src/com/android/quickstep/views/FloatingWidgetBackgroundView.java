@@ -209,8 +209,7 @@ final class FloatingWidgetBackgroundView extends View {
         return mWidgetGlassEnabled
                 && CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled()
                 && (mBackdropBlur.resolveBlurRadiusPx(mWidgetBlurDepth) > 0f
-                        || mBackdropBlur.isTintOverrideEnabled()
-                        || mBackdropBlur.isLiquidGlassActive())
+                        || mBackdropBlur.isTintOverrideEnabled())
                 && isAttachedToWindow() && isHardwareAccelerated()
                 && getWidth() > 0 && getHeight() > 0;
     }

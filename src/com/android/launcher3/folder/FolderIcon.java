@@ -1200,8 +1200,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     private boolean isPreviewBlurAvailable() {
         return mPreviewBlurEnabled && mCrossWindowBlurEnabled && isHardwareAccelerated()
-                && (getFolderBlurRadius() > 0 || mPreviewBlur.isTintOverrideEnabled()
-                        || mPreviewBlur.isLiquidGlassActive());
+                && (getFolderBlurRadius() > 0 || mPreviewBlur.isTintOverrideEnabled());
     }
 
     private void updatePreviewBlurPreferences() {

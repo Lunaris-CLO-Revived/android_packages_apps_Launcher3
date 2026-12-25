@@ -368,8 +368,7 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         return mActionsBlur && mCrossWindowBlurEnabled && isAttachedToWindow()
                 && isHardwareAccelerated() && !mBlurTargets.isEmpty()
                 && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                        || mBackdropBlur.isTintOverrideEnabled()
-                        || mBackdropBlur.isLiquidGlassActive());
+                        || mBackdropBlur.isTintOverrideEnabled());
     }
 
     private void updateBlurState() {

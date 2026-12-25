@@ -12,10 +12,10 @@
 
     <!-- Drag handle -->
     <View
-        android:layout_width="36dp"
+        android:layout_width="40dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
-        android:layout_marginBottom="14dp"
+        android:layout_marginBottom="16dp"
         android:background="@drawable/widget_stack_sheet_handle" />
 
     <!-- Header -->
@@ -35,15 +35,17 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.01"
                 android:text="@string/edit_widget_stack"
                 android:textColor="@color/widget_stack_sheet_text_primary"
-                android:textSize="18sp" />
+                android:textSize="20sp" />
 
             <TextView
                 android:id="@+id/widget_stack_edit_count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:alpha="0.82"
                 android:textColor="@color/widget_stack_sheet_text_secondary"
                 android:textSize="12.5sp" />
         </LinearLayout>
@@ -51,68 +53,83 @@
         <TextView
             android:id="@+id/widget_stack_edit_add_btn"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="38dp"
             android:background="@drawable/widget_stack_add_btn_bg"
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
             android:text="@string/widget_stack_add"
             android:textColor="@color/widget_stack_sheet_accent_text"
-            android:textSize="13sp" />
+            android:textSize="13.5sp" />
     </LinearLayout>
 
-    <!-- Swipe orientation toggle -->
+    <!-- Swipe orientation segmented control -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="16dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
             android:text="@string/widget_stack_swipe_direction"
             android:textColor="@color/widget_stack_sheet_text_secondary"
-            android:textSize="12.5sp" />
+            android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/widget_stack_dir_horizontal"
+        <LinearLayout
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="6dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/widget_stack_swipe_horizontal"
-            android:textSize="12sp" />
+            android:layout_height="36dp"
+            android:background="@drawable/widget_stack_seg_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="3dp">
 
-        <TextView
-            android:id="@+id/widget_stack_dir_vertical"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/widget_stack_swipe_vertical"
-            android:textSize="12sp" />
+            <TextView
+                android:id="@+id/widget_stack_dir_horizontal"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
+                android:text="@string/widget_stack_swipe_horizontal"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/widget_stack_dir_vertical"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:paddingStart="13dp"
+                android:paddingEnd="13dp"
+                android:text="@string/widget_stack_swipe_vertical"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="14dp"
+        android:background="@color/widget_stack_sheet_divider" />
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
         android:overScrollMode="ifContentScrolls">
 
         <LinearLayout

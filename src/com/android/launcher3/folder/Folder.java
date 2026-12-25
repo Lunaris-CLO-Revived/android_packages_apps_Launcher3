@@ -632,8 +632,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             mBackdropBlur.setEnabled(isAttachedToWindow() && isHardwareAccelerated()
                     && getWindowVisibility() == VISIBLE && crossWindowBlurEnabled
                     && (mBackdropBlur.resolveBlurRadiusPx(mFolderBlurRadius) > 0
-                            || mBackdropBlur.isTintOverrideEnabled()
-                            || mBackdropBlur.isLiquidGlassActive()));
+                            || mBackdropBlur.isTintOverrideEnabled()));
         }
     }
 

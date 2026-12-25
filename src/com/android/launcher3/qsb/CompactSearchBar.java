@@ -274,8 +274,7 @@ public class CompactSearchBar extends FrameLayout
     private boolean isBlurAvailable() {
         return mBlurEnabled && mCrossWindowBlurEnabled
                 && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                        || mBackdropBlur.isTintOverrideEnabled()
-                        || mBackdropBlur.isLiquidGlassActive())
+                        || mBackdropBlur.isTintOverrideEnabled())
                 && isHardwareAccelerated();
     }
 

@@ -67,11 +67,20 @@
 
     <!-- Widget stack edit sheet -->
     <color name="widget_stack_sheet_bg">@android:color/system_neutral1_900</color>
+    <color name="widget_stack_sheet_stroke">#1FFFFFFF</color>
     <color name="widget_stack_sheet_handle">@android:color/system_neutral2_600</color>
     <color name="widget_stack_sheet_row_bg">@android:color/system_neutral2_800</color>
     <color name="widget_stack_sheet_row_active_bg">@android:color/system_accent2_700</color>
+    <color name="widget_stack_sheet_row_active_stroke">@android:color/system_accent2_500</color>
+    <color name="widget_stack_sheet_icon_bg">#14FFFFFF</color>
+    <color name="widget_stack_sheet_seg_bg">@android:color/system_neutral2_800</color>
+    <color name="widget_stack_sheet_seg_active_bg">@android:color/system_accent2_700</color>
+    <color name="widget_stack_sheet_seg_active_text">@android:color/system_neutral1_50</color>
     <color name="widget_stack_sheet_text_primary">@android:color/system_neutral1_50</color>
     <color name="widget_stack_sheet_text_secondary">@android:color/system_neutral2_200</color>
     <color name="widget_stack_sheet_accent">@android:color/system_accent1_200</color>
     <color name="widget_stack_sheet_accent_text">@android:color/system_accent1_900</color>
+    <color name="widget_stack_sheet_badge_bg">@android:color/system_accent1_200</color>
+    <color name="widget_stack_sheet_badge_text">@android:color/system_accent1_900</color>
+    <color name="widget_stack_sheet_divider">#1AFFFFFF</color>
 </resources>

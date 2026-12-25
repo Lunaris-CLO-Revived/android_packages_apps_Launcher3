@@ -902,8 +902,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public boolean hasLiveBlurBackground() {
         return mShowHotseatBg && mHotseatBlur && mCrossWindowBlurEnabled
                 && (mBackdropBlur.resolveBlurRadiusPx(mBlurDepth) > 0
-                        || mBackdropBlur.isTintOverrideEnabled()
-                        || mBackdropBlur.isLiquidGlassActive());
+                        || mBackdropBlur.isTintOverrideEnabled());
     }
 
     private float getEffectiveBackgroundAlpha() {

@@ -10,21 +10,29 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="12dp"
-    android:paddingTop="10dp"
+    android:paddingTop="11dp"
     android:paddingEnd="8dp"
-    android:paddingBottom="10dp">
+    android:paddingBottom="11dp">
 
-    <ImageView
-        android:id="@+id/widget_stack_item_icon"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:contentDescription="@null"
-        android:scaleType="fitCenter" />
+    <FrameLayout
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/widget_stack_icon_bg"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/widget_stack_item_icon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
+        android:layout_marginEnd="6dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -36,43 +44,74 @@
             android:fontFamily="sans-serif-medium"
             android:singleLine="true"
             android:textColor="@color/widget_stack_sheet_text_primary"
-            android:textSize="14sp" />
+            android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/widget_stack_item_subtitle"
+        <LinearLayout
+            android:id="@+id/widget_stack_item_meta_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:singleLine="true"
-            android:textColor="@color/widget_stack_sheet_accent"
-            android:textSize="11.5sp"
-            android:visibility="gone" />
+            android:layout_marginTop="2dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_stack_item_active_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/widget_stack_active_badge_bg"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.04"
+                android:paddingStart="6dp"
+                android:paddingTop="1dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="1dp"
+                android:text="@string/widget_stack_active"
+                android:textAllCaps="true"
+                android:textColor="@color/widget_stack_sheet_badge_text"
+                android:textSize="9.5sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/widget_stack_item_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:alpha="0.78"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:textColor="@color/widget_stack_sheet_text_secondary"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 
     <ImageButton
         android:id="@+id/widget_stack_item_move_up"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginEnd="2dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/widget_stack_move_up"
-        android:padding="6dp"
+        android:padding="5dp"
         android:src="@drawable/ic_stack_arrow_up" />
 
     <ImageButton
         android:id="@+id/widget_stack_item_move_down"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginEnd="2dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/widget_stack_move_down"
-        android:padding="6dp"
+        android:padding="5dp"
         android:src="@drawable/ic_stack_arrow_down" />
 
     <ImageButton
         android:id="@+id/widget_stack_item_remove"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
         android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/widget_stack_remove_item"
-        android:padding="7dp"
-        android:src="@drawable/ic_reminder_close" />
+        android:padding="6dp"
+        android:src="@drawable/ic_reminder_close"
+        android:tint="@color/widget_stack_sheet_text_secondary" />
 </LinearLayout>

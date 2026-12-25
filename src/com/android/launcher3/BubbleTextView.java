@@ -1033,7 +1033,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                 || !mIcon.isAnimationEnabled() || !ValueAnimator.areAnimatorsEnabled()
                 || !(getTag() instanceof ItemInfoWithIcon) || isMultiSpan()
                 || !(mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                        || displayIsAppDrawer())) {
+                        || mDisplay == DISPLAY_ALL_APPS)) {
             return;
         }
 

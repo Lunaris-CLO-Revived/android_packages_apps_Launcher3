@@ -80,16 +80,23 @@ object WidgetStackEditDialog {
 
         fun updateOrientationButtons() {
             val isVertical = stack.isVerticalSwipe
-            val selectedBg = R.drawable.widget_stack_add_btn_bg
-            val unselectedBg = R.drawable.widget_stack_row_bg
-            val selectedText = ContextCompat.getColor(launcher, R.color.widget_stack_sheet_accent_text)
+            val selectedBg = R.drawable.widget_stack_seg_active_bg
+            val selectedText =
+                ContextCompat.getColor(launcher, R.color.widget_stack_sheet_seg_active_text)
             val unselectedText =
-                ContextCompat.getColor(launcher, R.color.widget_stack_sheet_text_primary)
+                ContextCompat.getColor(launcher, R.color.widget_stack_sheet_text_secondary)
 
-            horizontalBtn.setBackgroundResource(if (!isVertical) selectedBg else unselectedBg)
-            horizontalBtn.setTextColor(if (!isVertical) selectedText else unselectedText)
-            verticalBtn.setBackgroundResource(if (isVertical) selectedBg else unselectedBg)
-            verticalBtn.setTextColor(if (isVertical) selectedText else unselectedText)
+            if (!isVertical) {
+                horizontalBtn.setBackgroundResource(selectedBg)
+                verticalBtn.background = null
+                horizontalBtn.setTextColor(selectedText)
+                verticalBtn.setTextColor(unselectedText)
+            } else {
+                horizontalBtn.background = null
+                verticalBtn.setBackgroundResource(selectedBg)
+                horizontalBtn.setTextColor(unselectedText)
+                verticalBtn.setTextColor(selectedText)
+            }
         }
 
         horizontalBtn.setOnClickListener {
@@ -135,17 +142,23 @@ object WidgetStackEditDialog {
                     else R.drawable.widget_stack_row_bg
                 )
 
-                val (label, icon) = resolveMeta(launcher, pm, widgetHelper, widgetInfo)
-                row.findViewById<ImageView>(R.id.widget_stack_item_icon).setImageDrawable(icon)
-                row.findViewById<TextView>(R.id.widget_stack_item_title).text = label
+                val meta = resolveMeta(launcher, pm, widgetHelper, widgetInfo)
+                row.findViewById<ImageView>(R.id.widget_stack_item_icon).setImageDrawable(meta.icon)
+                row.findViewById<TextView>(R.id.widget_stack_item_title).text = meta.title
 
+                val activeBadge = row.findViewById<TextView>(R.id.widget_stack_item_active_badge)
                 val subtitle = row.findViewById<TextView>(R.id.widget_stack_item_subtitle)
-                if (isActive) {
+                val metaRow = row.findViewById<View>(R.id.widget_stack_item_meta_row)
+
+                activeBadge.visibility = if (isActive) View.VISIBLE else View.GONE
+                val hasSubtitle = !meta.subtitle.isNullOrBlank()
+                if (hasSubtitle) {
                     subtitle.visibility = View.VISIBLE
-                    subtitle.setText(R.string.widget_stack_active)
+                    subtitle.text = meta.subtitle
                 } else {
                     subtitle.visibility = View.GONE
                 }
+                metaRow.visibility = if (isActive || hasSubtitle) View.VISIBLE else View.GONE
 
                 row.setOnClickListener {
                     stackView.snapToPage(index, true)
@@ -197,12 +210,18 @@ object WidgetStackEditDialog {
         dialog.show()
     }
 
+    private data class WidgetMeta(
+        val title: CharSequence,
+        val subtitle: CharSequence?,
+        val icon: Drawable?,
+    )
+
     private fun resolveMeta(
         launcher: Launcher,
         pm: PackageManager,
         widgetHelper: WidgetManagerHelper,
         info: LauncherAppWidgetInfo,
-    ): Pair<CharSequence, Drawable?> {
+    ): WidgetMeta {
         val provider = widgetHelper.getLauncherAppWidgetInfo(info.appWidgetId, info.targetComponent)
         val pkg = info.targetComponent?.packageName
         val appLabel = pkg?.let {
@@ -211,14 +230,15 @@ object WidgetStackEditDialog {
             } catch (_: Exception) {
                 null
             }
-        }
+        }?.takeIf { it.isNotBlank() }
         val widgetLabel = provider?.getLabel()?.takeIf { it.isNotBlank() }
-        val label = when {
-            widgetLabel != null && appLabel != null && widgetLabel != appLabel ->
-                "$appLabel · $widgetLabel"
-            widgetLabel != null -> widgetLabel
-            appLabel != null -> appLabel
-            else -> launcher.getString(R.string.widget_stack_default_item_label)
+        val title = widgetLabel
+            ?: appLabel
+            ?: launcher.getString(R.string.widget_stack_default_item_label)
+        val subtitle = if (widgetLabel != null && appLabel != null && widgetLabel.toString() != appLabel.toString()) {
+            appLabel
+        } else {
+            null
         }
         val icon = provider?.loadIcon(launcher, DisplayMetrics.DENSITY_DEFAULT)
             ?: pkg?.let {
@@ -228,6 +248,6 @@ object WidgetStackEditDialog {
                     null
                 }
             }
-        return label to icon
+        return WidgetMeta(title = title, subtitle = subtitle, icon = icon)
     }
 }

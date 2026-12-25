@@ -282,7 +282,7 @@ public final class IosHomeUnlockReveal
             mHotseatIconsAlpha = null;
         }
 
-        View indicator = mLauncher.findViewById(R.id.page_indicator_container);
+        View indicator = mLauncher.findViewById(R.id.page_indicator);
         if (indicator == null) {
             indicator = workspace.getPageIndicator();
         }

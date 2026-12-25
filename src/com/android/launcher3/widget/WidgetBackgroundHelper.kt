@@ -309,13 +309,7 @@ class WidgetBackgroundHelper(private val hostView: LauncherAppWidgetHostView) {
     }
 
     private fun computeEligible(): Boolean {
-        if (hostView is PendingAppWidgetHostView) return false
-        var current = hostView.parent
-        while (current is View) {
-            if (current is WidgetCell) return false
-            current = current.parent
-        }
-        return true
+        return hostView !is PendingAppWidgetHostView
     }
 
     private fun canBlur(): Boolean {
@@ -325,8 +319,7 @@ class WidgetBackgroundHelper(private val hostView: LauncherAppWidgetHostView) {
             eligible &&
             panelTargets.isNotEmpty() &&
             (backdropBlur.resolveBlurRadiusPx(blurDepth.toFloat()) > 0f ||
-                backdropBlur.isTintOverrideEnabled() ||
-                backdropBlur.isLiquidGlassActive()) &&
+                backdropBlur.isTintOverrideEnabled()) &&
             hostView.isAttachedToWindow &&
             hostView.isHardwareAccelerated &&
             hostView.isShown &&
