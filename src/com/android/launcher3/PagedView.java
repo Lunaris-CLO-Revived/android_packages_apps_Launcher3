@@ -16,6 +16,7 @@
 
 package com.android.launcher3;
 
+import static com.android.app.animation.Interpolators.EMPHASIZED_DECELERATE;
 import static com.android.app.animation.Interpolators.SCROLL;
 import static com.android.launcher3.RemoveAnimationSettingsTracker.WINDOW_ANIMATION_SCALE_URI;
 import static com.android.launcher3.Utilities.shouldEnableMouseInteractionChanges;
@@ -27,7 +28,10 @@ import static com.android.launcher3.touch.OverScroll.OVERSCROLL_DAMP_FACTOR;
 import static com.android.launcher3.touch.PagedOrientationHandler.VIEW_SCROLL_BY;
 import static com.android.launcher3.touch.PagedOrientationHandler.VIEW_SCROLL_TO;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.LayoutTransition;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -97,6 +101,15 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
     private int mMinFlingVelocity;
     private int mMinSnapVelocity;
     private int mPageSnapAnimationDuration;
+
+    private ValueAnimator mLoopAnimator;
+    private View mLoopOutgoing;
+    private View mLoopIncoming;
+    private int mLoopTargetPage = INVALID_PAGE;
+    private int mLoopIncomingSavedVis = VISIBLE;
+    private float mLoopIncomingSavedAlpha = 1f;
+    private float mLoopSavedOutgoingTransX;
+    private float mLoopSavedIncomingTransX;
 
     protected boolean mFirstLayout = true;
 
@@ -286,6 +299,7 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
     }
 
     private void abortScrollerAnimation(boolean resetNextPage) {
+        finishLoopAnimation(false);
         mScroller.abortAnimation();
         mIsSpringScrolling = false;
         mSpringOverscroll = 0;
@@ -520,6 +534,9 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
 
     @Override
     public void onVisibilityAggregated(boolean isVisible) {
+        if (!isVisible) {
+            finishLoopAnimation(true);
+        }
         pageEndTransition();
         super.onVisibilityAggregated(isVisible);
     }
@@ -1157,6 +1174,7 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
             }
 
             case MotionEvent.ACTION_DOWN: {
+                finishLoopAnimation(true);
                 final float x = ev.getX();
                 final float y = ev.getY();
                 // Remember location of down touch
@@ -1346,6 +1364,7 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
 
         switch (action & MotionEvent.ACTION_MASK) {
         case MotionEvent.ACTION_DOWN:
+            finishLoopAnimation(true);
             updateIsBeingDraggedOnTouchDown(ev);
 
             /*
@@ -1511,10 +1530,12 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
                     } else if (wantsNext && shouldLoopPages(true)
                             && mCurrentPage >= (getChildCount() - getPanelCount())) {
                         finalPage = 0;
-                        runOnPageScrollsInitialized(() -> snapToPageImmediately(finalPage));
+                        runOnPageScrollsInitialized(
+                                () -> snapToLoopedPage(finalPage, true, velocity));
                     } else if (wantsPrev && shouldLoopPages(false) && mCurrentPage == 0) {
                         finalPage = Math.max(0, getChildCount() - getPanelCount());
-                        runOnPageScrollsInitialized(() -> snapToPageImmediately(finalPage));
+                        runOnPageScrollsInitialized(
+                                () -> snapToLoopedPage(finalPage, false, velocity));
                     } else {
                         runOnPageScrollsInitialized(this::snapToDestination);
                     }
@@ -1555,8 +1576,10 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
                 onDisallowSwipeToMinusOnePage();
             }
 
-            mEdgeGlowLeft.onRelease(ev);
-            mEdgeGlowRight.onRelease(ev);
+            if (mLoopAnimator == null) {
+                mEdgeGlowLeft.onRelease(ev);
+                mEdgeGlowRight.onRelease(ev);
+            }
             // End any intermediate reordering states
             resetTouchState();
             break;
@@ -1825,6 +1848,122 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
         return snapToPage(whichPage, getSnapAnimationDuration(), true);
     }
 
+    /**
+     * Smoothly wraps directly between the last page and the first page in the swipe direction
+     * instead of jumping abruptly or sweeping back across intermediate pages.
+     */
+    private void snapToLoopedPage(int targetPage, boolean forward, int velocity) {
+        finishLoopAnimation(false);
+        targetPage = validateNewPage(targetPage);
+        View outgoing = getPageAt(mCurrentPage);
+        View incoming = getPageAt(targetPage);
+        if (outgoing == null || incoming == null || outgoing == incoming
+                || getPanelCount() > 1 || !isPageScrollsInitialized()) {
+            snapToPageImmediately(targetPage);
+            return;
+        }
+
+        int fromScroll = getScrollForPage(mCurrentPage);
+        int toScroll = getScrollForPage(targetPage);
+        int pageSpan = getChildCount() > 1
+                ? Math.abs(getScrollForPage(1) - getScrollForPage(0))
+                : mOrientationHandler.getMeasuredSize(this);
+        if (pageSpan <= 0) {
+            snapToPageImmediately(targetPage);
+            return;
+        }
+
+        if (!mScroller.isFinished()) {
+            abortScrollerAnimation(true);
+        }
+        mEdgeGlowLeft.finish();
+        mEdgeGlowRight.finish();
+
+        final int dir = forward ? (mIsRtl ? 1 : -1) : (mIsRtl ? -1 : 1);
+        final float incomingStartOffset = (fromScroll - toScroll) - dir * pageSpan;
+
+        mLoopOutgoing = outgoing;
+        mLoopIncoming = incoming;
+        mLoopTargetPage = targetPage;
+        mLoopIncomingSavedVis = incoming.getVisibility();
+        mLoopIncomingSavedAlpha = incoming.getAlpha();
+        mLoopSavedOutgoingTransX = outgoing.getTranslationX();
+        mLoopSavedIncomingTransX = incoming.getTranslationX();
+
+        incoming.setVisibility(VISIBLE);
+        incoming.setAlpha(1f);
+        outgoing.setTranslationX(0f);
+        incoming.setTranslationX(incomingStartOffset);
+
+        int absVel = Math.max(mMinSnapVelocity, Math.abs(velocity));
+        int maxDuration = Math.max(280, Math.min(420, getSnapAnimationDuration()));
+        int duration = Utilities.boundToRange(
+                Math.round(1000f * (pageSpan * 0.85f) / Math.max(absVel, 1)), 220, maxDuration);
+        InteractionBoost.request(duration);
+        pageBeginTransition();
+
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(duration);
+        animator.setInterpolator(EMPHASIZED_DECELERATE);
+        final boolean[] cancelled = {false};
+        animator.addUpdateListener(anim -> {
+            float progress = (float) anim.getAnimatedValue();
+            float shift = dir * pageSpan * progress;
+            outgoing.setTranslationX(shift);
+            incoming.setTranslationX(incomingStartOffset + shift);
+            invalidate();
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                cancelled[0] = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (!cancelled[0] && mLoopAnimator == animator) {
+                    finishLoopAnimation(true);
+                }
+            }
+        });
+        mLoopAnimator = animator;
+        animator.start();
+    }
+
+    private void finishLoopAnimation(boolean jumpToTarget) {
+        ValueAnimator animator = mLoopAnimator;
+        View outgoing = mLoopOutgoing;
+        View incoming = mLoopIncoming;
+        int targetPage = mLoopTargetPage;
+        int savedVis = mLoopIncomingSavedVis;
+        float savedAlpha = mLoopIncomingSavedAlpha;
+        float savedOutgoingTransX = mLoopSavedOutgoingTransX;
+        float savedIncomingTransX = mLoopSavedIncomingTransX;
+
+        if (animator == null && outgoing == null && incoming == null) {
+            return;
+        }
+        mLoopAnimator = null;
+        mLoopOutgoing = null;
+        mLoopIncoming = null;
+        mLoopTargetPage = INVALID_PAGE;
+
+        if (animator != null) {
+            animator.cancel();
+        }
+        if (outgoing != null) {
+            outgoing.setTranslationX(jumpToTarget ? 0f : savedOutgoingTransX);
+        }
+        if (incoming != null) {
+            incoming.setTranslationX(jumpToTarget ? 0f : savedIncomingTransX);
+            incoming.setAlpha(jumpToTarget ? 1f : savedAlpha);
+            incoming.setVisibility(jumpToTarget ? VISIBLE : savedVis);
+        }
+        if (jumpToTarget && targetPage != INVALID_PAGE) {
+            snapToPageImmediately(targetPage);
+        }
+    }
+
     public boolean snapToPage(int whichPage, int duration) {
         return snapToPage(whichPage, duration, false);
     }
@@ -1842,6 +1981,7 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
     }
 
     protected boolean snapToPage(int whichPage, int delta, int duration, boolean immediate) {
+        finishLoopAnimation(false);
         if (mFirstLayout) {
             setCurrentPage(whichPage);
             return false;
