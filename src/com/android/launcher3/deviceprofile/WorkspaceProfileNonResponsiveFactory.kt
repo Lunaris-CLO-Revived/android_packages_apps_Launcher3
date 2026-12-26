@@ -95,7 +95,8 @@ object WorkspaceProfileNonResponsiveFactory {
                     /*Left */
                     desiredWorkspaceHorizontalMarginPx,
                     /*Top */
-                    workspaceTopPadding + (if (isScalableGrid) 0 else edgeMarginPx),
+                    if (isScalableGrid) max(workspaceTopPadding, edgeMarginPx)
+                    else workspaceTopPadding + edgeMarginPx,
                     /*Right */
                     desiredWorkspaceHorizontalMarginPx,
                     /*Bottom */

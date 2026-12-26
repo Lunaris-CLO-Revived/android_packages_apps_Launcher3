@@ -22,6 +22,7 @@ import android.view.animation.PathInterpolator;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.android.launcher3.anim.AnimatorListeners;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.deviceprofile.parser.GridOption;
 import com.android.launcher3.dragndrop.DragOptions;
@@ -54,6 +55,8 @@ import java.util.function.Predicate;
 public final class WorkspaceBatchEditor {
     private static final int TOOLBAR_ENTER_DURATION = 367;
     private static final int TOOLBAR_ENTER_OFFSET_DP = 64;
+    private static final int TOOLBAR_EXIT_DURATION = 160;
+    private static final int TOOLBAR_EXIT_OFFSET_DP = 48;
 
     private final Launcher mLauncher;
     private final Workspace<?> mWorkspace;
@@ -62,6 +65,7 @@ public final class WorkspaceBatchEditor {
     private final Map<View, NonSelectableState> mNonSelectableViews = new LinkedHashMap<>();
     private final ArrayList<BubbleTextView> mDragged = new ArrayList<>();
     private View mToolbar;
+    private View mExitingToolbar;
     private View mPanel;
     private PagePreviewStrip mStrip;
     private TextView mCount;
@@ -74,6 +78,7 @@ public final class WorkspaceBatchEditor {
     private boolean mActive;
     private boolean mDragging;
     private boolean mClosing;
+    private boolean mAnimateClose = true;
     private boolean mBlockTouch;
     private boolean mPendingCleanup;
     private boolean[][] mLastOccupied;
@@ -130,12 +135,16 @@ public final class WorkspaceBatchEditor {
         if (state == LauncherState.EDIT_MODE) {
             if (!mActive) enter();
         } else {
-            close();
+            boolean animate = mAnimateClose;
+            mAnimateClose = true;
+            close(animate);
         }
     }
 
     private void enter() {
+        removeExitingToolbar();
         mActive = true;
+        mAnimateClose = true;
         mPendingCleanup = false;
         ensureToolbar();
         mPanel = mToolbar.findViewById(R.id.batch_edit_panel);
@@ -167,31 +176,26 @@ public final class WorkspaceBatchEditor {
         mRemove = mToolbar.findViewById(R.id.batch_edit_remove);
         mCustomizeBar = mToolbar.findViewById(R.id.batch_edit_customize_bar);
         mActionsBar = mToolbar.findViewById(R.id.batch_edit_actions_bar);
-        mToolbar.findViewById(R.id.batch_edit_wallpapers).setOnClickListener(v -> {
-            finish(false);
-            WorkspaceLongPressOptions.startWallpaperPicker(mLauncher, v);
-        });
-        mToolbar.findViewById(R.id.batch_edit_widgets).setOnClickListener(v -> {
-            finish(false);
-            WorkspaceLongPressOptions.openWidgetPicker(mLauncher);
-        });
-        mToolbar.findViewById(R.id.batch_edit_icons).setOnClickListener(v -> {
-            finish(false);
-            mLauncher.startActivity(new Intent(mLauncher, SettingsIcons.class));
-        });
+        mToolbar.findViewById(R.id.batch_edit_wallpapers).setOnClickListener(v ->
+                finishAndRun(() -> WorkspaceLongPressOptions.startWallpaperPicker(
+                        mLauncher, mWorkspace)));
+        mToolbar.findViewById(R.id.batch_edit_widgets).setOnClickListener(v ->
+                finishAndRun(() -> WorkspaceLongPressOptions.openWidgetPicker(mLauncher)));
+        mToolbar.findViewById(R.id.batch_edit_icons).setOnClickListener(v ->
+                finishAndRun(() -> mLauncher.startActivity(
+                        new Intent(mLauncher, SettingsIcons.class))));
         mToolbar.findViewById(R.id.batch_edit_layout).setOnClickListener(v -> showLayoutPicker());
-        mToolbar.findViewById(R.id.batch_edit_transitions).setOnClickListener(v -> {
-            finish(false);
-            mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class)
-                    .putExtra(SettingsHomescreen.EXTRA_FRAGMENT_HIGHLIGHT_KEY,
-                            "pref_workspace_page_transition"));
-        });
-        mToolbar.findViewById(R.id.batch_edit_more).setOnClickListener(v -> {
-            finish(false);
-            mLauncher.startActivity(new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
-                    .setPackage(mLauncher.getPackageName())
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        });
+        mToolbar.findViewById(R.id.batch_edit_transitions).setOnClickListener(v ->
+                finishAndRun(() -> mLauncher.startActivity(
+                        new Intent(mLauncher, SettingsHomescreen.class)
+                                .putExtra(SettingsHomescreen.EXTRA_FRAGMENT_HIGHLIGHT_KEY,
+                                        "pref_workspace_page_transition"))));
+        mToolbar.findViewById(R.id.batch_edit_more).setOnClickListener(v ->
+                finishAndRun(() -> mLauncher.startActivity(
+                        new Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                                .setPackage(mLauncher.getPackageName())
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                        | Intent.FLAG_ACTIVITY_CLEAR_TASK))));
         mRemove.setOnClickListener(v -> removeSelected());
         mStrip = mToolbar.findViewById(R.id.batch_edit_page_preview);
         mStrip.bind(this);
@@ -219,11 +223,33 @@ public final class WorkspaceBatchEditor {
     }
 
     public void finish(boolean animated) {
-        if (mActive) mLauncher.getStateManager().goToState(LauncherState.NORMAL, animated);
+        if (mActive) {
+            mAnimateClose = animated;
+            mLauncher.getStateManager().goToState(LauncherState.NORMAL, animated);
+        } else if (!animated) {
+            removeExitingToolbar();
+        }
+    }
+
+    private void finishAndRun(Runnable action) {
+        if (!mActive) {
+            action.run();
+            return;
+        }
+        mAnimateClose = true;
+        mLauncher.getStateManager().goToState(LauncherState.NORMAL, true,
+                AnimatorListeners.forSuccessCallback(action));
     }
 
     public void close() {
-        if (!mActive || mClosing) return;
+        close(false);
+    }
+
+    private void close(boolean animated) {
+        if (!mActive || mClosing) {
+            if (!animated) removeExitingToolbar();
+            return;
+        }
         mClosing = true;
         if (mFolderActions != null) mFolderActions.close();
         if (mDragging) mLauncher.getDragController().cancelDrag();
@@ -238,8 +264,7 @@ public final class WorkspaceBatchEditor {
         mLastSpans = mLastPositions = null;
         mLauncher.getDragController().removeDropTarget(mStrip);
         mStrip.unbind();
-        mToolbar.animate().cancel();
-        mLauncher.getDragLayer().removeView(mToolbar);
+        View toolbar = mToolbar;
         mToolbar = null;
         mPanel = null;
         mStrip = null;
@@ -252,6 +277,48 @@ public final class WorkspaceBatchEditor {
         mActive = mDragging = false;
         mClosing = false;
         mPendingCleanup = true;
+        if (toolbar != null) {
+            toolbar.animate().cancel();
+            if (animated && toolbar.isAttachedToWindow()) {
+                removeExitingToolbar();
+                mExitingToolbar = toolbar;
+                disableInteraction(toolbar);
+                toolbar.animate()
+                        .alpha(0f)
+                        .translationY(dp(TOOLBAR_EXIT_OFFSET_DP))
+                        .setDuration(TOOLBAR_EXIT_DURATION)
+                        .setInterpolator(new PathInterpolator(0.33f, 0f, 1f, 1f))
+                        .withEndAction(() -> {
+                            if (mExitingToolbar == toolbar) {
+                                mExitingToolbar = null;
+                            }
+                            mLauncher.getDragLayer().removeView(toolbar);
+                        })
+                        .start();
+            } else {
+                removeExitingToolbar();
+                mLauncher.getDragLayer().removeView(toolbar);
+            }
+        }
+    }
+
+    private void removeExitingToolbar() {
+        if (mExitingToolbar != null) {
+            mExitingToolbar.animate().cancel();
+            mLauncher.getDragLayer().removeView(mExitingToolbar);
+            mExitingToolbar = null;
+        }
+    }
+
+    private static void disableInteraction(View view) {
+        view.setClickable(false);
+        view.setFocusable(false);
+        view.setEnabled(false);
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                disableInteraction(group.getChildAt(i));
+            }
+        }
     }
 
     public void onStateTransitionComplete(LauncherState state) {
@@ -577,8 +644,8 @@ public final class WorkspaceBatchEditor {
         InvariantDeviceProfile idp = InvariantDeviceProfile.INSTANCE.get(mLauncher);
         List<GridOption> options = idp.parseAllGridOptions(mLauncher);
         if (options.isEmpty()) {
-            finish(false);
-            mLauncher.startActivity(new Intent(mLauncher, SettingsHomescreen.class));
+            finishAndRun(() -> mLauncher.startActivity(
+                    new Intent(mLauncher, SettingsHomescreen.class)));
             return;
         }
         CharSequence[] labels = new CharSequence[options.size()];
