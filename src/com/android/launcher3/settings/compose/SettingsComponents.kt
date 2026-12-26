@@ -62,9 +62,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.preference.ListPreference
 import androidx.preference.TwoStatePreference
 import com.android.launcher3.R
+import com.android.launcher3.folder.PopupFolderPreviewPreference
+import com.android.launcher3.folder.PopupFolderPreviewView
 import com.android.launcher3.settings.CaddyCardSelectorPreference
 import com.android.launcher3.settings.preferences.ColorPreference
 import com.android.launcher3.settings.preferences.CustomSeekBarPreference
@@ -189,6 +192,21 @@ internal fun SettingsPreference(
         color = color,
     ) {
         when {
+            pref is PopupFolderPreviewPreference -> {
+                var initialized by remember { mutableStateOf(false) }
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().height(236.dp).padding(12.dp),
+                    factory = { ctx ->
+                        PopupFolderPreviewView(ctx).apply { refresh(animate = false) }
+                    },
+                    update = { view ->
+                        @Suppress("UNUSED_VARIABLE")
+                        val currentRevision = revision
+                        view.refresh(animate = initialized)
+                        initialized = true
+                    },
+                )
+            }
             pref is CustomSeekBarPreference -> SliderPreference(pref, revision, onChanged)
             pref is CaddyCardSelectorPreference -> {
                 val selected = pref.sharedPreferences?.getBoolean(pref.key, true) ?: true

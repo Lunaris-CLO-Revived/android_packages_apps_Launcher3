@@ -10,7 +10,6 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -124,10 +123,7 @@ class PopupFolderOverlayView(
         isFakeBoldText = true
         textSize = dp(10.5f)
     }
-    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
     private var blurredBackdropNode: RenderNode? = null
-    private var backdropBitmap: Bitmap? = null
     private var openProgressRaw = 0f
     private var scrollOffset = 0f
     private var lastDetentSlot = 0
@@ -304,38 +300,34 @@ class PopupFolderOverlayView(
 
     private fun captureBlurredBackdrop() {
         if (!blurEnabled || width <= 0 || height <= 0) return
+        val savedVis = visibility
         try {
-            val scale = 0.25f
-            val bw = max(1, (width * scale).roundToInt())
-            val bh = max(1, (height * scale).roundToInt())
-            val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            canvas.scale(scale, scale)
-            val savedVis = visibility
-            visibility = View.INVISIBLE
-            launcher.dragLayer.draw(canvas)
-            visibility = savedVis
-
-            backdropBitmap = bmp
             val node = RenderNode("PopupFolderBlurBackdrop")
             node.setPosition(0, 0, width, height)
             val blurPx = dp(20f)
-            node.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
+            node.setRenderEffect(
+                RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP),
+            )
+            visibility = View.INVISIBLE
             val rec = node.beginRecording(width, height)
-            rec.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), bitmapPaint)
-            node.endRecording()
+            try {
+                launcher.dragLayer.draw(rec)
+            } finally {
+                node.endRecording()
+            }
+            blurredBackdropNode?.discardDisplayList()
             blurredBackdropNode = node
         } catch (t: Throwable) {
             Log.w(TAG, "Failed to capture popup folder blur backdrop", t)
             blurredBackdropNode = null
+        } finally {
+            visibility = savedVis
         }
     }
 
     private fun releaseBackdrop() {
         blurredBackdropNode?.discardDisplayList()
         blurredBackdropNode = null
-        backdropBitmap?.recycle()
-        backdropBitmap = null
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -437,6 +429,8 @@ class PopupFolderOverlayView(
     override fun isOfType(type: Int): Boolean = (type and TYPE_POPUP_FOLDER) != 0
 
     override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean = mIsOpen
+
+    override fun onControllerTouchEvent(ev: MotionEvent): Boolean = onTouchEvent(ev)
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
