@@ -291,8 +291,8 @@ public abstract class AbsSwipeUpHandler<
     private static final float AVIUM_SIBLING_SHOW_STIFFNESS = 140f;
     private static final float AVIUM_SIBLING_FADE_DAMPING = 1.0f;
     private static final long AVIUM_TASK_DIM_DURATION_MS = 180L;
-    private static final long AVIUM_RELEASE_DOCKED_DURATION_MS = 210L;
-    private static final long AVIUM_RELEASE_FLICK_MAX_DURATION_MS = 265L;
+    private static final long AVIUM_RELEASE_DOCKED_DURATION_MS = 240L;
+    private static final long AVIUM_RELEASE_FLICK_MAX_DURATION_MS = 320L;
     private static final long AVIUM_LAUNCH_FINISH_FALLBACK_MS = 260L;
     private static final float AVIUM_DOCK_MAX_BLUR_DP = 14f;
     private static final float AVIUM_DOCK_WALLPAPER_DEPTH = 1.0f;
@@ -302,7 +302,7 @@ public abstract class AbsSwipeUpHandler<
     private static final float AVIUM_HAPTIC_DISARM_SCALE = 0.35f;
     private static final float AVIUM_HAPTIC_COMMIT_SCALE = 0.85f;
     private static final PathInterpolator AVIUM_PULL_INTERPOLATOR =
-            new PathInterpolator(0.20f, 0f, 0.12f, 1f);
+            new PathInterpolator(0.22f, 0f, 0.08f, 1f);
     private static final PathInterpolator AVIUM_RECENTS_CROSSFADE_INTERPOLATOR =
             new PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
     @Nullable private static WeakReference<AbsSwipeUpHandler<?, ?, ?>> sAviumActiveBackdropExitOwner;
@@ -339,6 +339,7 @@ public abstract class AbsSwipeUpHandler<
     private float mAviumSavedActionsAlpha = 1f;
     private float mAviumSavedClearAllAlpha = 1f;
     private float mAviumLastAppliedBlurPx = -1f;
+    private float mAviumReleaseStartDepth = -1f;
     @Nullable private RenderEffect mAviumCachedBlurEffect = null;
     @Nullable private ValueAnimator mAviumBackdropExitAnim = null;
     private boolean mAviumBackdropExitToHome = false;
@@ -2364,6 +2365,10 @@ public abstract class AbsSwipeUpHandler<
 
     private void clearAviumWorkspaceBlurOnly(@Nullable QuickstepLauncher launcher) {
         if (launcher != null && !launcher.isDestroyed()) {
+            DepthController<?, ?> depthController = launcher.getDepthController();
+            if (depthController != null) {
+                depthController.setWorkspaceBlurOverride(false);
+            }
             List<View> blurTargets = launcher.getDepthBlurTargets();
             if (blurTargets != null) {
                 for (View target : blurTargets) {
@@ -2378,6 +2383,7 @@ public abstract class AbsSwipeUpHandler<
         mAviumRecentsTransformApplied = false;
         mAviumHasBaseRecentsTransform = false;
         mAviumLastAppliedBlurPx = -1f;
+        mAviumReleaseStartDepth = -1f;
         mAviumCachedBlurEffect = null;
     }
 
@@ -2799,12 +2805,23 @@ public abstract class AbsSwipeUpHandler<
         }
 
         if (depthController != null) {
-            float targetDepth = releaseMode
-                    ? AVIUM_DOCK_WALLPAPER_DEPTH * Math.max(0f, Math.min(1f, blurStrengthT))
-                    : Utilities.mapRange(
-                            Math.max(0f, Math.min(1f, blurStrengthT)),
-                            mAviumSavedDepth,
-                            AVIUM_DOCK_WALLPAPER_DEPTH);
+            // Prevent LauncherDepthController from wiping out or replacing our CLAMP RenderEffect
+            // with null/DECAL on the same or subsequent frame.
+            depthController.setWorkspaceBlurOverride(true);
+            float targetDepth;
+            if (releaseMode) {
+                float startDepth = mAviumReleaseStartDepth >= 0f
+                        ? mAviumReleaseStartDepth : AVIUM_DOCK_WALLPAPER_DEPTH;
+                float clampedBlur = Math.max(0f, Math.min(1f, blurStrengthT));
+                float denom = Math.max(0.001f, mAviumBlurValue > 0.001f ? mAviumBlurValue : 1f);
+                float frac = Math.max(0f, Math.min(1f, clampedBlur / denom));
+                targetDepth = startDepth * frac;
+            } else {
+                targetDepth = Utilities.mapRange(
+                        Math.max(0f, Math.min(1f, blurStrengthT)),
+                        mAviumSavedDepth,
+                        AVIUM_DOCK_WALLPAPER_DEPTH);
+            }
             depthController.stateDepth.setValue(targetDepth);
         }
 
@@ -2816,6 +2833,10 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void applyAviumWorkspaceBlur(@NonNull QuickstepLauncher launcher, float blurPx) {
+        DepthController<?, ?> depthController = launcher.getDepthController();
+        if (depthController != null && blurPx > 0.5f) {
+            depthController.setWorkspaceBlurOverride(true);
+        }
         List<View> blurTargets = launcher.getDepthBlurTargets();
         if (blurTargets == null || blurTargets.isEmpty()) {
             return;
@@ -2832,13 +2853,13 @@ public abstract class AbsSwipeUpHandler<
             }
             return;
         }
-        float quantized = Math.round(blurPx / 2.0f) * 2.0f;
+        float quantized = Math.round(blurPx * 2.0f) * 0.5f;
         if (quantized < 1.0f) {
             quantized = 1.0f;
         }
         if (mAviumCachedBlurEffect != null
                 && mAviumLastAppliedBlurPx > 0.5f
-                && Math.abs(quantized - mAviumLastAppliedBlurPx) < 2.0f) {
+                && Math.abs(quantized - mAviumLastAppliedBlurPx) < 0.5f) {
             return;
         }
         mAviumCachedBlurEffect = RenderEffect.createBlurEffect(
@@ -2858,8 +2879,11 @@ public abstract class AbsSwipeUpHandler<
         QuickstepLauncher launcher = (QuickstepLauncher) mContainer;
         DepthController<?, ?> depthController = launcher.getDepthController();
         if (depthController != null) {
+            depthController.setWorkspaceBlurOverride(false);
             depthController.stateDepth.setValue(0f);
         }
+        mAviumReleaseStartDepth = -1f;
+        mAviumBlurValue = 0f;
         applyAviumWorkspaceBlur(launcher, 0f);
     }
 
@@ -2958,12 +2982,18 @@ public abstract class AbsSwipeUpHandler<
                     hotseat.setAlpha(isGoingHome ? 1f : mAviumSavedHotseatAlpha);
                 }
                 if (depthController != null) {
+                    depthController.setWorkspaceBlurOverride(false);
                     depthController.stateDepth.setValue(isGoingHome ? 0f : mAviumSavedDepth);
+                }
+            } else {
+                if (depthController != null) {
+                    depthController.setWorkspaceBlurOverride(false);
                 }
             }
         }
         mAviumSavedWorkspaceSnapshot = false;
         mAviumLastAppliedBlurPx = -1f;
+        mAviumReleaseStartDepth = -1f;
         mAviumCachedBlurEffect = null;
     }
 
@@ -6054,7 +6084,8 @@ public abstract class AbsSwipeUpHandler<
             primaryHomeToWindow.set(mAviumCardHomeToWindowMatrix);
             startCropRadius = mAviumCardCropRadius;
             startDockReveal = computeAviumDockRevealProgress(mAviumBlurValue, currentHoldMorph);
-            initialBlurLevel = Math.max(0.75f, mAviumBlurValue);
+            initialBlurLevel = mAviumBlurValue > 0.02f
+                    ? mAviumBlurValue : (mAviumDockEffectsActive ? 0.75f : 0f);
             wasNearCradle = currentHoldMorph >= 0.65f;
             clearAviumUnifiedCard();
         } else {
@@ -6079,6 +6110,18 @@ public abstract class AbsSwipeUpHandler<
             initialBlurLevel = mAviumDockEffectsActive ? 1f : 0.75f;
             wasNearCradle = false;
         }
+        if (mContainer instanceof QuickstepLauncher) {
+            DepthController<?, ?> releaseDc = ((QuickstepLauncher) mContainer).getDepthController();
+            if (releaseDc != null) {
+                mAviumReleaseStartDepth = releaseDc.stateDepth.getValue();
+                releaseDc.setWorkspaceBlurOverride(true);
+            } else {
+                mAviumReleaseStartDepth = AVIUM_DOCK_WALLPAPER_DEPTH * initialBlurLevel;
+            }
+        } else {
+            mAviumReleaseStartDepth = AVIUM_DOCK_WALLPAPER_DEPTH * initialBlurLevel;
+        }
+        final float releaseBlurDenom = initialBlurLevel;
 
         if (fullCropRectF.isEmpty() || startRectHome.isEmpty()) {
             mAviumFreeformCommitPending = false;
@@ -6203,9 +6246,10 @@ public abstract class AbsSwipeUpHandler<
             }
 
             float revealT = Utilities.mapRange(
-                    aviumSmoothstep(0.0f, 0.35f, rawT), startDockReveal, 1f);
-            float unblurT = aviumSmoothstep(0.0f, 0.96f, rawT);
-            float blurT = initialBlurLevel * (1f - unblurT);
+                    aviumSmoothstep(0.0f, 0.45f, rawT), startDockReveal, 1f);
+            float unblurT = aviumSmoothstep(0.06f, 0.96f, rawT);
+            float blurT = releaseBlurDenom * (1f - unblurT);
+            mAviumBlurValue = releaseBlurDenom;
             applyAviumDockVisuals(revealT, blurT, 1f, /* releaseMode= */ true);
 
             float invU = 1f - moveT;

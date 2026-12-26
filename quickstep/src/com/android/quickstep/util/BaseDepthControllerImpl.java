@@ -141,6 +141,9 @@ public class BaseDepthControllerImpl<
     /** Pause blur but allow transparent, can be used when launch something behind the container. */
     protected boolean mPauseBlurs;
 
+    /** Prevents depth controller updates from overwriting an active workspace RenderEffect blur. */
+    protected boolean mWorkspaceBlurOverrideActive;
+
     /**
      * Last blur value, in pixels, that was applied.
      */
@@ -244,6 +247,14 @@ public class BaseDepthControllerImpl<
 
     public boolean isBlursPaused() {
         return mPauseBlurs;
+    }
+
+    /**
+     * Suppresses {@code LauncherDepthController} from overwriting workspace blur target
+     * {@code RenderEffect}s while an external gesture (e.g. Avium freeform dock) owns them.
+     */
+    public void setWorkspaceBlurOverride(boolean active) {
+        mWorkspaceBlurOverrideActive = active;
     }
 
     protected boolean shouldBlur() {

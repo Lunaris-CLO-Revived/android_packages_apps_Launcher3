@@ -159,6 +159,7 @@ public final class AviumFreeformGestureOverlayView extends View {
     private boolean mReleaseMode = false;
     private boolean mTabletLandscapeApp = false;
     private float mReleaseProgress = 0f;
+    private float mReleaseStartMorphProgress = 1f;
 
     public AviumFreeformGestureOverlayView(@NonNull Context context) {
         super(context);
@@ -602,13 +603,15 @@ public final class AviumFreeformGestureOverlayView extends View {
 
     /** Begins the synchronized release dissolve as the app window flies into top-right pinned. */
     public void beginReleaseAnimation() {
+        float prevMorph = clamp(mHoldMorphProgress, 0f, 1f);
         mState = State.COMMITTED;
         mDetachWhenHidden = false;
         mReleaseMode = true;
         mReleaseProgress = 0f;
+        mReleaseStartMorphProgress = prevMorph > 0.01f ? prevMorph : 1f;
 
         cancelAllAnimations();
-        mHoldMorphProgress = 1f;
+        mHoldMorphProgress = mReleaseStartMorphProgress;
         mMasterAlpha = 1f;
         invalidate();
     }
@@ -690,7 +693,7 @@ public final class AviumFreeformGestureOverlayView extends View {
         final float morphT = clamp(mHoldMorphProgress, 0f, 1f);
         final float effectiveAlpha;
         if (mReleaseMode) {
-            float fadeOut = smoothstep(0.05f, 0.65f, mReleaseProgress);
+            float fadeOut = smoothstep(0.08f, 0.72f, mReleaseProgress);
             effectiveAlpha = mMasterAlpha * (1f - fadeOut);
         } else {
             effectiveAlpha = mMasterAlpha * Math.max(orbAlpha, morphT);
@@ -700,7 +703,8 @@ public final class AviumFreeformGestureOverlayView extends View {
         }
 
         final float currentStroke = mReleaseMode
-                ? lerp(mHoldStrokePx, mReleaseStrokePx, smoothstep(0f, 0.85f, mReleaseProgress))
+                ? lerp(lerp(0f, mHoldStrokePx, mReleaseStartMorphProgress),
+                        mReleaseStrokePx, smoothstep(0f, 0.85f, mReleaseProgress))
                 : mHoldStrokePx;
 
         float displayRadius;

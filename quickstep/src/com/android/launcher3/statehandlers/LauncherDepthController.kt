@@ -43,8 +43,8 @@ class LauncherDepthController(
     /** Returns `true` if the workspace should be blurred. This return value is only for tests. */
     @VisibleForTesting
     fun blurWorkspaceDepthTargets(): Boolean {
-        if (Flags.allAppsSurface()) {
-            // AllApps is in a separate layer, so we use background blur and don't blur views.
+        if (Flags.allAppsSurface() || mWorkspaceBlurOverrideActive) {
+            // AllApps is in a separate layer, or an active gesture owns the workspace RenderEffect.
             return false
         }
         val stateManager = launcher.stateManager
