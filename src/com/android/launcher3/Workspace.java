@@ -826,7 +826,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     public void removeAllWorkspaceScreens() {
-        getBatchEditor().finish(false);
+        if (getBatchEditor().shouldFinishOnRemoveScreens()) {
+            getBatchEditor().finish(false);
+        }
         // Disable all layout transitions before removing all pages to ensure that we don't get the
         // transition animations competing with us changing the scroll when we add pages
         disableLayoutTransitions();

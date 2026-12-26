@@ -26,6 +26,7 @@ import com.android.launcher3.graphics.DragPreviewProvider;
 import com.android.launcher3.graphics.WorkspaceSelectionBadge;
 import com.android.launcher3.icons.BitmapRenderer;
 import com.android.launcher3.icons.FastBitmapDrawable;
+import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.ModelWriter;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
@@ -68,6 +69,7 @@ public final class WorkspaceBatchEditor {
     private boolean mClosing;
     private boolean mBlockTouch;
     private boolean mPendingCleanup;
+    private boolean mPreserveOnReload;
     private boolean[][] mLastOccupied;
     private int[][] mLastSpans;
     private int[][] mLastPositions;
@@ -202,6 +204,7 @@ public final class WorkspaceBatchEditor {
         mRemove = null;
         mActive = mDragging = false;
         mClosing = false;
+        mPreserveOnReload = false;
         mPendingCleanup = true;
     }
 
@@ -378,12 +381,38 @@ public final class WorkspaceBatchEditor {
         return cells;
     }
 
+    boolean shouldFinishOnRemoveScreens() {
+        if (mActive && mPreserveOnReload) {
+            if (mDragging) mLauncher.getDragController().cancelDrag();
+            restoreDraggedViews();
+            mBadges.values().forEach(WorkspaceSelectionBadge::remove);
+            mBadges.clear();
+            mNonSelectableViews.forEach((view, state) -> state.restore(view));
+            mNonSelectableViews.clear();
+            mSelected.clear();
+            mDragged.clear();
+            mLastOccupied = null;
+            mLastSpans = mLastPositions = null;
+            return false;
+        }
+        return true;
+    }
+
+    public void onFinishBindingItems() {
+        if (mPreserveOnReload) {
+            mPreserveOnReload = false;
+            refreshIcons();
+        }
+    }
+
     private void removeSelected() {
         if (mDragging || mSelected.isEmpty() || mLauncher.isWorkspaceLocked()
                 || LauncherPrefs.WORKSPACE_LOCK.get(mLauncher)) return;
         ArrayList<BubbleTextView> icons = new ArrayList<>(mSelected);
         icons.removeIf(icon -> !isSelectable(icon));
         if (icons.isEmpty()) return;
+        UndoDeleteController undoDeleteController = mLauncher.getUndoDeleteController();
+        undoDeleteController.prepareToUndoDelete();
         IntSet pages = new IntSet();
         for (BubbleTextView icon : icons) {
             ItemInfo info = (ItemInfo) icon.getTag();
@@ -392,9 +421,14 @@ public final class WorkspaceBatchEditor {
         }
         mSelected.clear();
         refreshIcons();
-        Snackbar.show(mLauncher, R.string.item_removed, R.string.undo, () -> {},
+        Snackbar.show(mLauncher, R.string.item_removed, R.string.undo,
+                undoDeleteController::commit,
                 () -> {
+                    if (mActive) mPreserveOnReload = true;
                     mLauncher.setPagesToBindSynchronously(pages);
+                    undoDeleteController.abort();
+                    mLauncher.getStatsLogManager().logger().log(
+                            StatsLogManager.LauncherEvent.LAUNCHER_UNDO);
                 });
     }
 

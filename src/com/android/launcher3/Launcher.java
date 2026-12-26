@@ -2422,7 +2422,9 @@ public class Launcher extends StatefulActivity<LauncherState>
      * <p>
      * Implementation of the method from LauncherModel.Callbacks.
      */
-    public void finishBindingItems(IntSet pagesBoundFirst) {}
+    public void finishBindingItems(IntSet pagesBoundFirst) {
+        mWorkspace.getBatchEditor().onFinishBindingItems();
+    }
 
     private boolean canAnimatePageChange() {
         if (mDragController.isDragging()) {
