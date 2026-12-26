@@ -357,7 +357,6 @@ android_library {
         "cuebarlib",
         "SettingsLib",
         "co.aospa.framework",
-        "org.lineageos.platform",
         "chaldea.seraphixgoogle",
     ],
     manifest: "AndroidManifest-common.xml",

@@ -112,8 +112,6 @@ import com.android.systemui.shared.system.QuickStepContract.SystemUiStateFlags;
 import com.android.systemui.unfold.util.ScopedUnfoldTransitionProgressProvider;
 import com.android.wm.shell.shared.desktopmode.DesktopState;
 
-import lineageos.providers.LineageSettings;
-
 import kotlin.Unit;
 
 import kotlinx.coroutines.CoroutineDispatcher;
@@ -154,11 +152,11 @@ public class TaskbarManagerImpl {
     public static final Uri GESTURE_NAVBAR_AUTO_HIDE_URI = Settings.System.getUriFor(
             Settings.System.GESTURE_NAVBAR_AUTO_HIDE);
 
-    public static final Uri ENABLE_TASKBAR_URI = LineageSettings.System.getUriFor(
-            LineageSettings.System.ENABLE_TASKBAR);
+    public static final Uri ENABLE_TASKBAR_URI = Settings.System.getUriFor(
+            Settings.System.ENABLE_TASKBAR);
 
-    public static final Uri FORCE_SHOW_NAVBAR_URI = LineageSettings.System.getUriFor(
-            LineageSettings.System.FORCE_SHOW_NAVBAR);
+    public static final Uri FORCE_SHOW_NAVBAR_URI = Settings.System.getUriFor(
+            Settings.System.FORCE_SHOW_NAVBAR);
 
     public static final Uri NAVIGATIONBAR_KEY_ORDER_URI = Settings.Secure.getUriFor(
             Settings.Secure.NAVIGATIONBAR_KEY_ORDER);

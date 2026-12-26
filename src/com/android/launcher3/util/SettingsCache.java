@@ -36,8 +36,6 @@ import com.android.launcher3.dagger.ApplicationContext;
 import com.android.launcher3.dagger.LauncherAppSingleton;
 import com.android.launcher3.dagger.LauncherBaseAppComponent;
 
-import lineageos.providers.LineageSettings;
-
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,9 +66,9 @@ public class SettingsCache extends ContentObserver {
     /** Hidden field Settings.Secure.NOTIFICATION_BADGING */
     public static final Uri NOTIFICATION_BADGING_URI =
             Settings.Secure.getUriFor("notification_badging");
-    /** LineageSettings.System.NAVIGATION_BAR_HINT (1 = show pill, 0 = hide pill) */
+    /** Settings.Secure.NAVIGATION_BAR_HINT (1 = show pill, 0 = hide pill) */
     public static final Uri NAVIGATION_BAR_HINT_URI =
-            LineageSettings.System.getUriFor(LineageSettings.System.NAVIGATION_BAR_HINT);
+            Settings.Secure.getUriFor(Settings.Secure.NAVIGATION_BAR_HINT);
     /** Settings.System.GESTURE_NAVBAR_AUTO_HIDE (1 = auto-hide pill, 0 = always show) */
     public static final Uri GESTURE_NAVBAR_AUTO_HIDE_URI =
             Settings.System.getUriFor(Settings.System.GESTURE_NAVBAR_AUTO_HIDE);
@@ -91,7 +89,7 @@ public class SettingsCache extends ContentObserver {
     private static final String SYSTEM_URI_PREFIX = Settings.System.CONTENT_URI.toString();
     private static final String GLOBAL_URI_PREFIX = Settings.Global.CONTENT_URI.toString();
     private static final String LINEAGE_SYSTEM_URI_PREFIX =
-            LineageSettings.System.CONTENT_URI.toString();
+            Settings.System.CONTENT_URI.toString();
 
     private final Function<Uri, MutableListenableRef<Boolean>> mListenerMapper = uri -> {
         registerUriAsync(uri);
@@ -203,7 +201,7 @@ public class SettingsCache extends ContentObserver {
         } else if (keyUri.toString().startsWith(GLOBAL_URI_PREFIX)) {
             newVal = Settings.Global.getInt(mResolver, key, defaultValue) == 1;
         } else if (keyUri.toString().startsWith(LINEAGE_SYSTEM_URI_PREFIX)) {
-            newVal = LineageSettings.System.getInt(mResolver, key, defaultValue) == 1;
+            newVal = Settings.System.getInt(mResolver, key, defaultValue) == 1;
         } else { // SETTING_SECURE
             newVal = Settings.Secure.getInt(mResolver, key, defaultValue) == 1;
         }
@@ -219,7 +217,7 @@ public class SettingsCache extends ContentObserver {
         } else if (keyUri.toString().startsWith(GLOBAL_URI_PREFIX)) {
             newVal = Settings.Global.getInt(mResolver, key, defaultValue);
         } else if (keyUri.toString().startsWith(LINEAGE_SYSTEM_URI_PREFIX)) {
-            newVal = LineageSettings.System.getInt(mResolver, key, defaultValue);
+            newVal = Settings.System.getInt(mResolver, key, defaultValue);
         } else { // SETTING_SECURE
             newVal = Settings.Secure.getInt(mResolver, key, defaultValue);
         }
